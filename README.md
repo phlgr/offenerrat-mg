@@ -30,7 +30,7 @@ automatisch erzeugt.
 
 ## Daten neu erzeugen
 
-Zwischenstände der Pipeline liegen in `work/` (PDFs und Texte sind per `.gitignore` ausgeschlossen).
+Zwischenstände der Pipeline liegen in `work/` (Sitzungsliste, PDFs und Texte sind per `.gitignore` ausgeschlossen).
 
 Quelle: <https://ris-moenchengladbach.itk-rheinland.de/sessionnetmglbi/si0041.asp?__kgrnr=83&__cwpall=1>
 
