@@ -1,4 +1,5 @@
-import { ChevronDown, RotateCcw } from 'lucide-react'
+import { ChevronDown, RotateCcw, SlidersHorizontal } from 'lucide-react'
+import { useId, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
 import {
@@ -28,16 +29,47 @@ import { cn } from '@/lib/utils'
 
 import { ChipFilter, Dot, FilterField } from './Shared'
 
-type Props = { f: Filters; set: (f: Filters) => void; reset: () => void; dirty: boolean }
+type Props = { f: Filters; set: (f: Filters) => void; reset: () => void; count: number }
 
-export function FilterBar({ f, set, reset, dirty }: Props) {
+export function FilterBar({ f, set, reset, count }: Props) {
+  const [open, setOpen] = useState(false)
+  const panel = useId()
   const seated = (w: string) => f.parties.length === 0 || f.parties.some(p => partyWps[p].has(w))
+  const resetButton = (className?: string) => (
+    <Button
+      variant="ghost"
+      size="sm"
+      onClick={reset}
+      disabled={count === 0}
+      className={cn('text-muted-foreground', className)}
+    >
+      <RotateCcw />
+      Zurücksetzen
+    </Button>
+  )
   return (
     <div
       role="search"
-      className="sticky top-14 z-10 -mx-4 border-b bg-background/85 px-4 py-3 backdrop-blur supports-[backdrop-filter]:bg-background/70"
+      className="sticky top-14 z-10 -mx-4 border-b bg-background/85 px-4 py-2 backdrop-blur supports-[backdrop-filter]:bg-background/70 sm:py-3"
     >
-      <div className="flex flex-wrap items-end gap-x-5 gap-y-3">
+      <div className="flex items-center justify-between gap-2 sm:hidden">
+        <Button variant="outline" size="sm" onClick={() => setOpen(o => !o)} aria-expanded={open} aria-controls={panel}>
+          <SlidersHorizontal />
+          Filter
+          {count > 0 && (
+            <span className="rounded-full bg-primary px-1.5 text-xs leading-5 text-primary-foreground">{count}</span>
+          )}
+          <ChevronDown className={cn('text-muted-foreground transition-transform', open && 'rotate-180')} />
+        </Button>
+        {resetButton()}
+      </div>
+      <div
+        id={panel}
+        className={cn(
+          'max-h-[calc(100dvh-10rem)] flex-wrap items-end gap-x-5 gap-y-3 overflow-y-auto sm:flex sm:max-h-none sm:overflow-visible',
+          open ? 'mt-3 flex' : 'hidden',
+        )}
+      >
         <TimeFilter
           value={f}
           onChange={r => set({ ...f, ...r })}
@@ -100,10 +132,7 @@ export function FilterBar({ f, set, reset, dirty }: Props) {
             className="w-52"
           />
         </FilterField>
-        <Button variant="ghost" size="sm" onClick={reset} disabled={!dirty} className="text-muted-foreground">
-          <RotateCcw />
-          Zurücksetzen
-        </Button>
+        {resetButton('hidden sm:inline-flex')}
       </div>
     </div>
   )

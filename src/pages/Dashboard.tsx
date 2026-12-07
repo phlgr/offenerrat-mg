@@ -45,7 +45,7 @@ export function Dashboard() {
           ausgewertet aus den öffentlichen Niederschriften.
         </p>
       </div>
-      <FilterBar f={f} set={set} reset={() => set(initialFilters)} dirty={active.length > 0} />
+      <FilterBar f={f} set={set} reset={() => set(initialFilters)} count={active.length} />
       {active.length > 0 && (
         <div className="-mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
           Auswahl:
