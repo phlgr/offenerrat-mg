@@ -27,3 +27,18 @@ There is no separate `tsc` step during development: oxlint runs with `typeAware`
 
 `.claude/settings.json` registers a Stop hook (`.claude/hooks/check.sh`) that runs fix + check when a turn
 changed files and hands remaining problems back before the turn ends.
+
+## Pipeline data in worktrees
+
+The downloaded minutes (`work/<kgrnr>/pdfs/`, `txt/`, `list.html`, `fetched.json`) are gitignored, so a new
+worktree starts without them. The full set lives in the main checkout's `work/`. Copy it before running
+`scripts/fetch.py`, which then only downloads what is new:
+
+```sh
+main=$(git worktree list --porcelain | sed -n '1s/^worktree //p')
+rsync -a --prune-empty-dirs --include='*/' --include='/*/pdfs/**' --include='/*/txt/**' \
+  --include='/*/list.html' --include='/*/fetched.json' --exclude='*' "$main/work/" work/
+```
+
+This leaves the checked-in `sessions.json` and `members.json` alone. After fetching new minutes in a worktree,
+copy them back the same way (swap source and target) so the main checkout stays complete.
