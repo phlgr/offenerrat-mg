@@ -126,7 +126,7 @@ export function Section({
 }
 
 export function Grid({ children }: { children: ReactNode }) {
-  return <div className="grid gap-4 lg:grid-cols-2">{children}</div>
+  return <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">{children}</div>
 }
 
 export function Note({ children, className }: { children: ReactNode; className?: string }) {
