@@ -1,4 +1,4 @@
-import { TOPICS, sessions } from './data'
+import { TOPICS, members, people, sessions, speech } from './data'
 
 export const nf = new Intl.NumberFormat('de-DE')
 export const fmtPct = (x: number) => `${Math.round(x * 100)} %`
@@ -62,4 +62,26 @@ export function cosine(a: number[], b: number[]) {
     y += b[i] * b[i]
   }
   return x && y ? d / Math.sqrt(x * y) : 0
+}
+
+/** People who spoke for more than one Fraktion, as written in the minutes. A spell counts only with Wortmeldungen in
+ * at least `min` sessions, and the spells must follow one another without overlap: a single session under another
+ * Fraktion is far more often a misattribution than a switch. */
+export function partySwitches(min = 2) {
+  const seen = members.map(() => new Set<number>())
+  for (const [s, m] of speech) seen[m].add(s)
+  const out: { person: number; spells: { party: number; from: string; to: string; n: number }[] }[] = []
+  people.forEach((p, person) => {
+    const spells = p.ids
+      .filter(id => seen[id].size >= min)
+      .map(id => {
+        const dates = [...seen[id]].map(s => sessions[s].date).sort()
+        return { party: members[id].party, from: dates[0], to: dates[dates.length - 1], n: dates.length }
+      })
+      .sort((a, b) => a.from.localeCompare(b.from))
+    if (spells.length < 2) return
+    if (spells.some((sp, i) => i > 0 && sp.from <= spells[i - 1].to)) return
+    out.push({ person, spells })
+  })
+  return out.sort((a, b) => b.spells[b.spells.length - 1].to.localeCompare(a.spells[a.spells.length - 1].to))
 }

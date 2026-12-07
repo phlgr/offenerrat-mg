@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react'
 
 import { Council } from '@/components/Council'
 import { ChipFilter, Dot, FilterField, Note, PartyChip, SbMark, Section } from '@/components/Shared'
+import { PartySwitches } from '@/components/Switches'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
@@ -214,6 +215,8 @@ export function MembersIndex() {
         </Table>
         {list.length === 0 && <Note className="py-6 text-center">Keine Treffer.</Note>}
       </Section>
+
+      <PartySwitches />
     </>
   )
 }
