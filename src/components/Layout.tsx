@@ -85,10 +85,8 @@ export function NotFound() {
   )
 }
 
-/** the HTML document around every page (rendered on the server / at build time) */
 export function RootDocument({ children }: { children: ReactNode }) {
   return (
-    // the theme script may add class="dark" before React hydrates
     <html lang="de" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />

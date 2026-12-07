@@ -7,7 +7,6 @@ const years = (rows: typeof speech) => {
   return ys.length ? (Math.min(...ys) === Math.max(...ys) ? `${ys[0]}` : `${Math.min(...ys)}–${Math.max(...ys)}`) : ''
 }
 
-/** title + description meta tags (also used for link previews) */
 export function meta(title: string, description: string) {
   return [
     { title },
@@ -21,7 +20,6 @@ export function meta(title: string, description: string) {
 
 export function memberMeta(person: Person) {
   const rows = speech.filter(r => person.ids.includes(r[1]))
-  // Fraktionen in order of first appearance
   const order = [
     ...new Set(
       rows

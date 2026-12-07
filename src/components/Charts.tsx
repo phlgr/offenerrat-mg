@@ -23,7 +23,7 @@ import {
 } from '@/data'
 import type { Filtered, Filters } from '@/filters'
 import { cn } from '@/lib/utils'
-import { fmtDate, fmtPct } from '@/stats'
+import { fmtDate, fmtPct, focusTopic, substantive, topicCounts } from '@/stats'
 import { axis, memberLink } from '@/ui'
 
 import { BarRow, Dot, Legend, Note, SbMark, Section, Segmented, SourceLink } from './Shared'
@@ -38,10 +38,8 @@ const labels = (keys: string[]): ChartConfig => Object.fromEntries(keys.map(k =>
 const yearLabel = (_: unknown, p: readonly { payload?: { year?: number } }[]) => p[0]?.payload?.year
 const partyConfig = labels(MAIN_PARTIES.map(p => PARTIES[p]))
 
-/** topics shown in the heatmap: procedural ones ("Rat, Gremien & Personal", "Sonstiges") are left out */
-const topicIdx = TOPICS.map((_, i) => i).filter(i => TOPICS[i] !== 'Sonstiges' && !TOPICS[i].startsWith('Rat,'))
+const topicIdx = TOPICS.map((_, i) => i).filter(substantive)
 
-/** Speech contributions per year, stacked by party */
 export function SpeechTimeline({ d }: { d: Filtered }) {
   const data = useMemo(() => {
     const years = [...new Set(d.ses.map(s => s.year))].sort((a, b) => a - b)
@@ -86,7 +84,6 @@ export function SpeechTimeline({ d }: { d: Filtered }) {
   )
 }
 
-/** Party × topic heatmap: what share of a party's activity goes to each topic */
 export function TopicProfile({ d, f, set }: { d: Filtered; f: Filters; set: SetF }) {
   const [metric, setMetric] = useState<'speech' | 'motions'>('speech')
   const { mat, tot } = useMemo(() => {
@@ -100,7 +97,6 @@ export function TopicProfile({ d, f, set }: { d: Filtered; f: Filters; set: SetF
     return { mat: counts, tot: counts.map(r => topicIdx.reduce((a, i) => a + r[i], 0)) }
   }, [d, metric])
   const rows = MAIN_PARTIES.filter(p => tot[p] >= 5)
-  // over-representation vs. council average → highlight focus topics
   const avg = topicIdx.map(
     i =>
       rows.reduce((a, p) => a + mat[p][i], 0) /
@@ -191,7 +187,6 @@ export function TopicProfile({ d, f, set }: { d: Filtered; f: Filters; set: SetF
   )
 }
 
-/** Procedural "disruption" indicators per party */
 export function Disruptions({ d, set, f }: { d: Filtered; f: Filters; set: SetF }) {
   const byParty = useMemo(() => {
     const m = MAIN_PARTIES.map(() => DISRUPT_TYPES.map(() => 0))
@@ -301,10 +296,9 @@ export function Disruptions({ d, set, f }: { d: Filtered; f: Filters; set: SetF 
 const genderLegend = GENDERS.map(g => [GENDER_LABEL[g], genderColor(g)] as [string, string])
 const genderConfig = labels(GENDERS.map(g => GENDER_LABEL[g]))
 
-/** [men, women] Wortmeldungen per group key. Uses spAll, so it ignores the gender filter. */
 function countByGender(d: Filtered, key: (s: number, m: number) => number | null) {
   const out = new Map<number, [number, number]>()
-  for (const [s, m] of d.spAll) {
+  for (const [s, m] of d.spAnyGender) {
     const g = members[m].gender
     const k = key(s, m)
     if (g < 0 || k === null) continue
@@ -315,7 +309,6 @@ function countByGender(d: Filtered, key: (s: number, m: number) => number | null
   return out
 }
 
-/** Women/men share of Wortmeldungen, per year or per Fraktion */
 export function Gender({ d, f, set }: { d: Filtered; f: Filters; set: SetF }) {
   const [view, setView] = useState<'year' | 'party'>('year')
   const toggleGender = (g: number) => set({ ...f, gender: f.gender === g ? null : g })
@@ -334,7 +327,7 @@ export function Gender({ d, f, set }: { d: Filtered; f: Filters; set: SetF }) {
         .sort((a, b) => b.share - a.share),
     [d],
   )
-  const unknown = d.spAll.filter(([, m]) => members[m].gender < 0).length
+  const unknown = d.spAnyGender.filter(([, m]) => members[m].gender < 0).length
   return (
     <Section
       title="Geschlechterverteilung"
@@ -429,7 +422,6 @@ export function Gender({ d, f, set }: { d: Filtered; f: Filters; set: SetF }) {
   )
 }
 
-/** Vote outcome shares per year (100 % stacked) */
 const VOTE_CLS = ['Einstimmig', 'Mehrheitlich', 'Abgelehnt', 'Sonstiges']
 export function VoteOutcomes({ d }: { d: Filtered }) {
   const data = useMemo(() => {
@@ -475,7 +467,6 @@ export function VoteOutcomes({ d }: { d: Filtered }) {
   )
 }
 
-/** Motions per party and their success rate */
 export function MotionSuccess({ d }: { d: Filtered }) {
   const stats = MAIN_PARTIES.map(p => {
     const mine = d.mo.filter(m => m[1].includes(p))
@@ -538,11 +529,10 @@ export function MotionSuccess({ d }: { d: Filtered }) {
   )
 }
 
-/** Most active members, linking to their profiles. Uses spAll, so the list never reacts to the gender filter. */
 export function MemberTable({ d }: { d: Filtered }) {
   const rows = useMemo(() => {
     const m = new Map<number, { n: number; topics: number[]; years: Set<number> }>()
-    for (const [s, mm, t] of d.spAll) {
+    for (const [s, mm, t] of d.spAnyGender) {
       const r = m.get(mm) ?? { n: 0, topics: TOPICS.map(() => 0), years: new Set<number>() }
       m.set(mm, r)
       r.n++
@@ -551,25 +541,17 @@ export function MemberTable({ d }: { d: Filtered }) {
     }
     const dis = new Map<number, number>()
     for (const r of d.di) if (r[2] >= 0) dis.set(r[2], (dis.get(r[2]) ?? 0) + 1)
-    // focus topic = most over-represented vs. the whole selection (lift), ignoring procedural topics
-    const substantive = (i: number) => !TOPICS[i].startsWith('Rat,') && TOPICS[i] !== 'Sonstiges'
-    const all = TOPICS.map(() => 0)
-    for (const [, , t] of d.spAll) all[t]++
-    const allSum = all.reduce((a, v, i) => a + (substantive(i) ? v : 0), 0) || 1
+    const all = topicCounts(d.spAnyGender)
     return [...m.entries()]
       .sort((a, b) => b[1].n - a[1].n)
       .slice(0, 10)
       .map(([mm, r]) => {
-        const sum = r.topics.reduce((a, v, i) => a + (substantive(i) ? v : 0), 0) || 1
-        const ord = r.topics
-          .map((v, i) => [v, i, v / sum / ((all[i] || 1) / allSum)])
-          .filter(([v, i]) => substantive(i) && v >= 3)
-          .sort((a, b) => b[2] - a[2])
+        const top = focusTopic(r.topics, all)
         const ys = [...r.years].sort((a, b) => a - b)
         return {
           mm,
           n: r.n,
-          top: ord[0] ? TOPICS[ord[0][1]] : '–',
+          top: top === null ? '–' : TOPICS[top],
           span: ys.length ? `${ys[0]}–${ys[ys.length - 1]}` : '',
           dis: dis.get(mm) ?? 0,
         }

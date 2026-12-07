@@ -19,12 +19,12 @@ import {
 } from './data'
 
 export type Filters = {
-  from: string // ISO date, inclusive
-  to: string // ISO date, inclusive
-  parties: number[] // empty = all
-  topics: number[] // empty = all
-  gender: number | null // 1 = Frauen, 0 = Männer
-  gremien: number[] // indices into GREMIEN; empty = all (Rat and Ausschüsse)
+  from: string
+  to: string
+  parties: number[]
+  topics: number[]
+  gender: number | null
+  gremien: number[]
 }
 
 export const initialFilters: Filters = {
@@ -36,12 +36,6 @@ export const initialFilters: Filters = {
   gremien: [],
 }
 
-/**
- * Filters as URL search params, readable and shareable:
- * ?von=2014&bis=2020-10-31&fraktion=spd,gruene&thema=verkehr-mobilitaet&geschlecht=frauen&gremium=83
- * Years stand for 1 January / 31 December, Gremien are their ids in the Ratsinformationssystem.
- * Absent params mean "no restriction", so the unfiltered dashboard has a clean URL.
- */
 export type FilterSearch = {
   von?: string
   bis?: string
@@ -57,7 +51,6 @@ const GREMIUM_IDS = GREMIEN.map(g => String(g[0]))
 const GENDER_SLUGS: Record<string, number> = { frauen: 1, maenner: 0 }
 const DATE = /^\d{4}(-\d{2}-\d{2})?$/
 
-/** keeps only the filter params, as strings (for the root route's validateSearch) */
 export function validateFilterSearch(search: Record<string, unknown>): FilterSearch {
   const out: FilterSearch = {}
   for (const k of FILTER_KEYS) {
@@ -67,7 +60,6 @@ export function validateFilterSearch(search: Record<string, unknown>): FilterSea
   return out
 }
 
-/** comma separated slugs -> indices into `slugs`; unknown slugs are dropped */
 const decodeList = (v: string | undefined, slugs: string[]) =>
   [...new Set((v ?? '').split(',').map(s => slugs.indexOf(s.trim().toLowerCase())))].filter(i => i >= 0)
 const encodeList = (v: number[], slugs: string[]) => (v.length ? v.map(i => slugs[i]).join(',') : undefined)
@@ -87,7 +79,6 @@ export function decodeFilters(s: FilterSearch): Filters {
   }
 }
 
-/** every key is present (undefined = remove it from the URL) */
 export function encodeFilters(f: Filters): Record<keyof FilterSearch, string | undefined> {
   return {
     von: f.from <= FIRST_DATE ? undefined : f.from.endsWith('-01-01') ? f.from.slice(0, 4) : f.from,
@@ -104,11 +95,9 @@ export const FULL_RANGE: TimeRange = { from: FIRST_DATE, to: LAST_DATE }
 export const isFullRange = (r: TimeRange) => r.from <= FIRST_DATE && r.to >= LAST_DATE
 export const inRange = (r: TimeRange, date: string) => date >= r.from && date <= r.to
 
-/** Wahlperioden that lie completely inside the range (none while the whole period is selected) */
 export const rangeWps = (r: TimeRange) =>
   isFullRange(r) ? [] : WPS.filter(w => WP_SPAN[w][0] >= r.from && WP_SPAN[w][1] <= r.to)
 
-/** smallest range covering the given Wahlperioden; the whole period when none are given */
 export function wpsRange(wps: readonly string[]): TimeRange {
   if (wps.length === 0) return FULL_RANGE
   const spans = wps.map(w => WP_SPAN[w])
@@ -117,7 +106,6 @@ export function wpsRange(wps: readonly string[]): TimeRange {
   return { from: froms[0], to: tos[tos.length - 1] }
 }
 
-/** "WP VIII", "WP VII–IX" or "2010–2014"; null for the whole period */
 export function rangeLabel(r: TimeRange) {
   if (isFullRange(r)) return null
   const wps = rangeWps(r)
@@ -131,22 +119,18 @@ export function rangeLabel(r: TimeRange) {
 
 export function useFiltered(f: Filters) {
   return useMemo(() => {
-    // with a Fraktion selected, only sessions of Wahlperioden in which it sat in the Rat count
-    // (otherwise e.g. "AfD + 2003" would show all 2003 sessions, votes and durations)
-    const seated = (wp: string) => f.parties.length === 0 || f.parties.some(p => partyWps[p].has(wp))
+    const partySeatedIn = (wp: string) => f.parties.length === 0 || f.parties.some(p => partyWps[p].has(wp))
     const gOk = (g: number) => f.gremien.length === 0 || f.gremien.includes(g)
-    const sOk = sessions.map(s => inRange(f, s.date) && seated(s.wp) && gOk(s.gremium))
+    const sOk = sessions.map(s => inRange(f, s.date) && partySeatedIn(s.wp) && gOk(s.gremium))
     const pOk = (p: number) => f.parties.length === 0 || f.parties.includes(p)
     const tOk = (t: number) => f.topics.length === 0 || f.topics.includes(t)
-    // spAll ignores the gender filter: gender charts and everything that lists persons use it,
-    // so no individual's recorded gender can be read off by toggling the filter
-    const spAll = speech.filter(([s, m, t]) => sOk[s] && tOk(t) && pOk(members[m].party))
-    const sp = f.gender === null ? spAll : spAll.filter(([, m]) => members[m].gender === f.gender)
+    const spAnyGender = speech.filter(([s, m, t]) => sOk[s] && tOk(t) && pOk(members[m].party))
+    const sp = f.gender === null ? spAnyGender : spAnyGender.filter(([, m]) => members[m].gender === f.gender)
     const mo = motions.filter(([s, ps, t]) => sOk[s] && tOk(t) && (f.parties.length === 0 || ps.some(pOk)))
     const vo = votes.filter(([s, , t]) => sOk[s] && tOk(t))
     const di = disrupt.filter(([s, , , p, t]) => sOk[s] && tOk(t) && (f.parties.length === 0 || (p >= 0 && pOk(p))))
     const ses = sessions.map((s, i) => ({ ...s, i })).filter(s => sOk[s.i])
-    return { sp, spAll, mo, vo, di, ses, sOk }
+    return { sp, spAnyGender, mo, vo, di, ses, sOk }
   }, [f])
 }
 export type Filtered = ReturnType<typeof useFiltered>

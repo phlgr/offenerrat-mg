@@ -15,8 +15,6 @@ export default defineConfig({
   plugins: [
     tailwindcss(),
     tanstackStart({
-      // every page is rendered to static HTML at build time; the crawler follows links from "/",
-      // which reaches /mitglieder and from there every member and Fraktion page
       prerender: { enabled: true, crawlLinks: true, failOnError: true },
     }),
     react(), // must come after tanstackStart()

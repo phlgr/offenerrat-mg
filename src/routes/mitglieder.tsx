@@ -6,7 +6,6 @@ import { MembersIndex } from '@/pages/MembersIndex'
 const str = (v: unknown) => (typeof v === 'string' && v ? v : undefined)
 
 export const Route = createFileRoute('/mitglieder')({
-  // the page's own filters, separate from the dashboard's: ?suche=…&partei=spd&rolle=sb&wp=VIII,IX
   validateSearch: (s: Record<string, unknown>): { suche?: string; partei?: string; rolle?: string; wp?: string } => ({
     suche: str(s.suche),
     partei: str(s.partei),
