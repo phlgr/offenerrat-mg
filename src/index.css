@@ -111,3 +111,4 @@ a { color: inherit; }
   .topnav .brand { flex-basis: 100%; }
   .hbar.wide { grid-template-columns: 120px 1fr 32px; }
 }
+.chip:disabled { opacity: .35; cursor: not-allowed; }
