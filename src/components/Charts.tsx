@@ -24,8 +24,8 @@ const partyConfig = labels(MAIN_PARTIES.map(p => PARTIES[p]))
 /** Speech contributions per year, stacked by party */
 export function SpeechTimeline({ d }: { d: Filtered }) {
   const data = useMemo(() => {
-    const years = [...new Set(d.ses.map(s => s.year))].sort()
-    const rows = new Map(years.map(y => [y, { year: y } as Record<string, number>]))
+    const years = [...new Set(d.ses.map(s => s.year))].sort((a, b) => a - b)
+    const rows = new Map<number, Record<string, number>>(years.map(y => [y, { year: y }]))
     for (const [s, m] of d.sp) {
       const r = rows.get(sessions[s].year)!; const k = PARTIES[Math.min(members[m].party, 7)]
       r[k] = (r[k] ?? 0) + 1
@@ -56,14 +56,16 @@ export function TopicProfile({ d, f, set }: { d: Filtered; f: Filters; set: SetF
   const [metric, setMetric] = useState<'speech' | 'motions'>('speech')
   const [scope, setScope] = useState<'content' | 'all'>('content')
   const hideProc = scope === 'content'
-  const topicIdx = TOPICS.map((_, i) => i).filter(i => !(hideProc && (TOPICS[i] === 'Sonstiges' || TOPICS[i].startsWith('Rat,'))))
+  const topicIdx = useMemo(
+    () => TOPICS.map((_, i) => i).filter(i => !(hideProc && (TOPICS[i] === 'Sonstiges' || TOPICS[i].startsWith('Rat,')))),
+    [hideProc],
+  )
   const { mat, tot } = useMemo(() => {
-    const mat = MAIN_PARTIES.map(() => TOPICS.map(() => 0))
-    if (metric === 'speech') for (const [, m, t] of d.sp) { const p = members[m].party; if (p <= 6) mat[p][t]++ }
-    else for (const [, ps, t] of d.mo) for (const p of ps) if (p <= 6) mat[p][t]++
-    const tot = mat.map(r => topicIdx.reduce((a, i) => a + r[i], 0))
-    return { mat, tot }
-  }, [d, metric, hideProc]) // eslint-disable-line react-hooks/exhaustive-deps
+    const counts = MAIN_PARTIES.map(() => TOPICS.map(() => 0))
+    if (metric === 'speech') for (const [, m, t] of d.sp) { const p = members[m].party; if (p <= 6) counts[p][t]++ }
+    else for (const [, ps, t] of d.mo) for (const p of ps) if (p <= 6) counts[p][t]++
+    return { mat: counts, tot: counts.map(r => topicIdx.reduce((a, i) => a + r[i], 0)) }
+  }, [d, metric, topicIdx])
   const rows = MAIN_PARTIES.filter(p => tot[p] >= 5)
   // over-representation vs. council average → highlight focus topics
   const avg = topicIdx.map(i => rows.reduce((a, p) => a + mat[p][i], 0) / Math.max(1, rows.reduce((a, p) => a + tot[p], 0)))
@@ -330,7 +332,7 @@ export function MemberTable({ d, f, set }: { d: Filtered; f: Filters; set: SetF 
       const sum = r.topics.reduce((a, v, i) => a + (substantive(i) ? v : 0), 0) || 1
       const ord = r.topics.map((v, i) => [v, i, (v / sum) / ((all[i] || 1) / allSum)])
         .filter(([v, i]) => substantive(i) && v >= 3).sort((a, b) => b[2] - a[2])
-      const ys = [...r.years].sort()
+      const ys = [...r.years].sort((a, b) => a - b)
       return { mm, n: r.n, top: ord[0] ? TOPICS[ord[0][1]] : '–', span: ys.length ? `${ys[0]}–${ys[ys.length - 1]}` : '', dis: dis.get(mm) ?? 0 }
     })
   }, [d])

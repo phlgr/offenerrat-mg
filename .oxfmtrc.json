@@ -1,0 +1,11 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "printWidth": 120,
+  "semi": false,
+  "singleQuote": true,
+  "arrowParens": "avoid",
+  "trailingComma": "all",
+  "sortImports": true,
+  "sortTailwindcss": { "stylesheet": "./src/index.css", "functions": ["cn", "cva"] },
+  "ignorePatterns": ["src/routeTree.gen.ts", "src/data/**", "work/**", "package-lock.json"]
+}
