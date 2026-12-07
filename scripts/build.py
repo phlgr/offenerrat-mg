@@ -42,15 +42,67 @@ TOP={
 }
 TOPK=list(TOP)
 BOIL=re.compile(r'ausschuss für finanzen[\w ,\-]*|berichterstattung:[^.]{0,60}|stadtdirektor und -?kämmerer|ausschuss für [a-zäöüß ,\-]{0,90}?(?=empf|hat|beschl|\.|$)|hauptausschuss|haushaltsmittel|haushaltsrechtlich|finanzielle auswirkung\w*|finanzierung ist|im haushalt',re.I)
-def topic(title,body):
-  sc=collections.Counter(); tl=BOIL.sub(' ',title.lower()); bl=BOIL.sub(' ',body.lower())
-  for k,r in TOP.items(): sc[k]=len(re.findall(r,tl))
-  k,v=sc.most_common(1)[0]
-  if v>0: return k
-  bl=bl[:2500]
-  for k,r in TOP.items(): sc[k]=len(re.findall(r,bl))
-  k,v=sc.most_common(1)[0]
-  return k if v>=3 else 'Sonstiges'
+def topic(title,body,prefer=()):
+  """keyword subject of an item: the title decides, else the body (3+ hits), else 'Sonstiges'.
+  Several subjects with the same top score: one in prefer wins (the committee's), else the first listed."""
+  tl=BOIL.sub(' ',title.lower()); bl=BOIL.sub(' ',body.lower())[:2500]
+  for text,need in ((tl,1),(bl,3)):
+    sc={k:len(re.findall(r,text)) for k,r in TOP.items()}; v=max(sc.values())
+    if v>=need:
+      top=[k for k in TOP if sc[k]==v]
+      return next((k for k in top if k in prefer),top[0])
+  return 'Sonstiges'
+# --- the committee's subject where the keywords are silent ---------------------------------------
+# Topics come from keywords. A Fachausschuss's subject only fills the gaps: in its own sessions an item without
+# a keyword match (else 'Sonstiges') takes the committee's subject, and it decides ties between subjects.
+# When an item moves on to the Rat (or Hauptausschuss, Finanzausschuss), the minutes name the committees that
+# recommended it ("Der Ausschuss für Soziales, …, der Ausschuss für Finanzen … und der Hauptausschuss empfehlen,
+# der Rat beschließt"). That is stated in the minutes, so there the first Fachausschuss in the chain gives the
+# subject even over a keyword match. Committees covering two subjects pick the one the text matches best.
+# Formal items (elections, appointments, minutes) stay 'Rat, Gremien & Personal'. Old names cover the
+# committees' earlier Wahlperioden; Finanz-, Haupt-, Rechnungsprüfungs- and Beschwerdeausschuss have no subject.
+# The Planungsausschuss also dealt with traffic until the Ausschuss für Umwelt und Mobilität (2020), the
+# Sozialausschuss with refugees until the Ausschuss für Chancengerechtigkeit und Integration (2025).
+U,V,S_,K='Umwelt, Klima & Energie','Verkehr & Mobilität','Sicherheit & Ordnung','Kultur & Sport'
+B,SO,MI='Stadtentwicklung & Bauen','Soziales & Gesundheit','Migration & Integration'
+FACH={  # kgrnr -> subjects
+  82:[B,V],229:[U,V],88:[U,S_],227:[S_],85:['Schule & Bildung'],78:['Kinder, Jugend & Familie'],
+  68:[SO,MI],269:[MI],80:[K],75:[K]}
+FACHNAME=[  # (pattern on lower-case text, subjects); a committee's name as written in the minutes
+  (r'ausschuss für umwelt und mobilität',[U,V]),
+  (r'umwelt- und feuerwehrausschuss',[U,S_]),
+  (r'umweltausschuss|ausschuss für umwelt',[U]),
+  (r'verkehrsausschuss|ausschuss für verkehr|mobilitätsausschuss',[V]),
+  (r'ausschuss für feuerwehr|feuerwehrausschuss|ordnungsausschuss',[S_]),
+  (r'planungs- und bauausschuss|ausschuss für planung|bauausschuss|planungsausschuss|ausschuss für stadtentwicklung',[B,V]),
+  (r'schul- und bildungsausschuss|ausschuss für schule|schulausschuss|bildungsausschuss',['Schule & Bildung']),
+  (r'jugendhilfeausschuss',['Kinder, Jugend & Familie']),
+  (r'ausschuss für soziales|sozialausschuss|sozial- und gesundheitsausschuss|gesundheitsausschuss',[SO,MI]),
+  (r'ausschuss für chancen\w* und integration|integrationsausschuss|integrationsrat',[MI]),
+  (r'kulturausschuss|ausschuss für kultur',[K]),
+  (r'sport- und bäderausschuss|sport und bäderausschuss|sportausschuss|bäderausschuss|ausschuss für freizeit,? sport',[K]),
+]
+FACHRX=re.compile('|'.join(f'({p})' for p,_ in FACHNAME))
+# the recommending bodies: the clause right before "empfiehlt/empfehlen", from its sentence start
+RECOMMEND=re.compile(r'([^.:;!?]{0,400}?)\s?(?:empfiehlt|empfehlen|empfeh- len)',re.I)
+def origin(body):
+  """subjects of the first Fachausschuss that recommended this item, or None"""
+  for m in RECOMMEND.finditer(body):
+    f=FACHRX.search(m.group(1).lower())
+    if f: return FACHNAME[f.lastindex-1][1]
+  return None
+def best(subj,title,body):
+  """the one of subj the text mentions most (the first listed on a tie)"""
+  t=BOIL.sub(' ',(title+' '+body[:2500]).lower())
+  return max(subj,key=lambda k:len(re.findall(TOP[k],t)))
+def item_topic(g,title,body):
+  if g in FACH:
+    tp=topic(title,body,FACH[g])
+    return best(FACH[g],title,body) if tp=='Sonstiges' else tp
+  subj=origin(body)
+  tp=topic(title,body,subj or ())
+  if not subj or tp=='Rat, Gremien & Personal' or tp in subj: return tp
+  return best(subj,title,body)
 from names import Resolver,roster,TITLE,GENDER,is_sb,fold
 RAW={x['sid']:open(x['txt']).read() for x in sess if os.path.exists(x['txt'])}
 GOF={x['sid']:x['g'] for x in sess}
@@ -247,7 +299,7 @@ for x in sess:
       elif re.search(r'vertagt|zurückgestellt|zurückgezogen|verwiesen|abgesetzt|geschoben',r[:120]): c='Vertagt'
       else: c='Sonstiges'
       prev=segs[i-1]; title=prev[:200] if i>1 else prev[-1200:]
-      tp=topic(title,prev)
+      tp=item_topic(x['g'],title,prev)
       if len(prev)<400 and i>1 and lasttp: tp=lasttp
       lasttp=tp
       recs['votes'].append([iso,c,tp])
@@ -258,7 +310,7 @@ for x in sess:
     if i==len(segs)-1: continue
     title=seg[:200] if i>0 else seg[-1200:]
     nxt=segs[i+1][:0]
-    tp=topic(title,seg)
+    tp=item_topic(x['g'],title,seg)
     seen=set()
     for pos,k,stated,_ in speaking(seg,refs(seg,iso)):
       if k is None: continue
