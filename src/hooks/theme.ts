@@ -18,6 +18,7 @@ export function useTheme() {
   // the server doesn't know the stored theme: start with 'system' and read it after hydration
   const [theme, setTheme] = useState<Theme>('system')
   const [ready, setReady] = useState(false)
+  // oxlint-disable-next-line react/set-state-in-effect -- stored theme is only readable after hydration
   useEffect(() => { setTheme(read()); setReady(true) }, [])
   useEffect(() => {
     if (!ready) return
