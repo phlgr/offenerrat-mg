@@ -58,6 +58,15 @@ export const votes = raw.votes as [number, number, number][]
 export const disrupt = raw.disrupt as [number, number, number, number, number, number][]
 
 export const YEARS = [...new Set(sessions.map(s => s.year))].sort((a, b) => a - b)
+/** first and last session date (ISO) overall and per Wahlperiode */
+export const FIRST_DATE = sessions.reduce((a, s) => (s.date < a ? s.date : a), sessions[0].date)
+export const LAST_DATE = sessions.reduce((a, s) => (s.date > a ? s.date : a), sessions[0].date)
+export const WP_SPAN: Record<string, [string, string]> = Object.fromEntries(
+  WPS.map(w => {
+    const ds = sessions.filter(s => s.wp === w).map(s => s.date)
+    return [w, [ds.reduce((a, d) => (d < a ? d : a)), ds.reduce((a, d) => (d > a ? d : a))]]
+  }),
+)
 
 /** Validated categorical order (CVD-safe adjacent pairs, light + dark). Piraten/Volt fold into neutral. */
 export const partyColor = (p: number) => (p <= 6 ? `var(--p${p})` : 'var(--p-other)')
@@ -102,15 +111,8 @@ export const personOf: number[] = (() => {
   return a
 })()
 
-/** Wahlperioden in which a Fraktion / member shows up at all (speech, motions, procedural events). */
+/** Wahlperioden in which a Fraktion shows up at all (speech, motions, procedural events). */
 export const partyWps: Set<string>[] = PARTIES.map(() => new Set<string>())
-export const memberWps: Set<string>[] = members.map(() => new Set<string>())
-for (const [s, m] of speech) {
-  partyWps[members[m].party].add(sessions[s].wp)
-  memberWps[m].add(sessions[s].wp)
-}
+for (const [s, m] of speech) partyWps[members[m].party].add(sessions[s].wp)
 for (const [s, ps] of motions) for (const p of ps) partyWps[p].add(sessions[s].wp)
-for (const [s, , m, p] of disrupt) {
-  if (p >= 0) partyWps[p].add(sessions[s].wp)
-  if (m >= 0) memberWps[m].add(sessions[s].wp)
-}
+for (const [s, , , p] of disrupt) if (p >= 0) partyWps[p].add(sessions[s].wp)
