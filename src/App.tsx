@@ -16,7 +16,7 @@ import { FilterBar } from '@/components/FilterBar'
 import { Grid, Kpis, MemberLink, Note, Section } from '@/components/Shared'
 import { Disruptions, Durations, MemberTable, MotionSuccess, SpeechTimeline, TopicProfile, VoteOutcomes } from '@/components/Charts'
 
-const initial: Filters = { wps: [], from: YEARS[0], to: YEARS[YEARS.length - 1], parties: [], member: null, topic: null }
+const initial: Filters = { wps: [], from: YEARS[0], to: YEARS[YEARS.length - 1], parties: [], member: null, topics: [] }
 
 function useRoute() {
   const [hash, setHash] = useState(location.hash)
@@ -105,7 +105,7 @@ function Dashboard({ f, setF }: { f: Filters; setF: (f: Filters) => void }) {
     ...(f.from !== initial.from || f.to !== initial.to ? [[`${f.from}–${f.to}`, { ...f, from: initial.from, to: initial.to }] as [string, Filters]] : []),
     ...f.parties.map(p => [PARTIES[p], { ...f, parties: f.parties.filter(x => x !== p) }] as [string, Filters]),
     ...(f.member !== null ? [[members[f.member].name, { ...f, member: null }] as [string, Filters]] : []),
-    ...(f.topic !== null ? [[TOPICS[f.topic], { ...f, topic: null }] as [string, Filters]] : []),
+    ...f.topics.map(t => [TOPICS[t], { ...f, topics: f.topics.filter(x => x !== t) }] as [string, Filters]),
   ]
 
   return (
