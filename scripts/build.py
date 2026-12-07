@@ -9,9 +9,9 @@ def parties(s):
   if 'Andere' in ps and len(ps)>1: ps.remove('Andere')
   if 'FDP' in ps and 'Volt' in ps and len(ps)==2: return ['FDP']
   return ps
-def wp(iso):
+def wp(iso):  # Wahlperiode ab der konstituierenden Sitzung (z. B. 15.10.2004)
   y,m=int(iso[:4]),int(iso[5:7]);d=(y,m)
-  for k,v in [((2025,11),'XI'),((2020,11),'X'),((2014,7),'IX'),((2009,11),'VIII'),((2004,11),'VII')]:
+  for k,v in [((2025,11),'XI'),((2020,11),'X'),((2014,7),'IX'),((2009,11),'VIII'),((2004,10),'VII')]:
     if d>=k: return v
   return 'VI'
 TOP={
