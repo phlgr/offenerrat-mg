@@ -4,12 +4,12 @@ import { MAIN_PARTIES, PARTIES, TOPICS, partyColor, sessions } from '@/data'
 import type { Filtered, Filters } from '@/filters'
 import { cn } from '@/lib/utils'
 import { fmtPct, nf, substantive } from '@/stats'
+import { seqCell, seqInk } from '@/ui'
 
 import { Dot, Note, Section } from './Shared'
 
 type SetF = (f: Filters) => void
 const topicIdx = TOPICS.map((_, i) => i).filter(substantive)
-const heat = (k: number) => `color-mix(in oklab, var(--seq1) ${Math.round(k * 100)}%, var(--seq0))`
 
 export function TopicTrends({ d, f, set }: { d: Filtered; f: Filters; set: SetF }) {
   const { years, rows } = useMemo(() => {
@@ -191,11 +191,11 @@ export function Alliances({ d, f, set }: { d: Filtered; f: Filters; set: SetF })
                       disabled={!n}
                       onClick={() => set({ ...f, parties: [a.p, b.p] })}
                       title={`${PARTIES[a.p]} + ${PARTIES[b.p]}: ${n} gemeinsame Anträge${n ? ` (${fmtPct(n / Math.max(1, own))} der Anträge mit ${PARTIES[a.p]}-Beteiligung)` : ''}`}
-                      className="flex h-8 items-center justify-center rounded tabular-nums transition-[filter] enabled:hover:brightness-95 disabled:cursor-default"
-                      style={{
-                        background: n ? heat(k) : 'var(--muted)',
-                        color: k > 0.55 ? 'var(--seq-ink)' : 'var(--foreground)',
-                      }}
+                      className={cn(
+                        'flex h-8 items-center justify-center rounded tabular-nums transition-[filter] enabled:hover:brightness-95 disabled:cursor-default',
+                        seqInk,
+                      )}
+                      style={n ? seqCell(k) : { background: 'var(--muted)' }}
                     >
                       {n || ''}
                     </button>

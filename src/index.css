@@ -168,7 +168,7 @@
   --o3: #4a4a4a;
   --seq0: #1a2533;
   --seq1: #84b9f3;
-  --seq-ink: #0b1a2c;
+  --seq-ink: #000;
 }
 :root {
   color-scheme: light;

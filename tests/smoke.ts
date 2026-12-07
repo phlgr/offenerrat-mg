@@ -1,9 +1,11 @@
 /** Loads every prerendered page of dist/client in headless Chromium and fails on what a visitor would notice:
  * console errors (hydration mismatches included), failed requests, sideways scrolling on a phone,
- * and a dashboard that renders but doesn't react to its filters.
+ * a dashboard that renders but doesn't react to its filters, and WCAG 2.1 AA violations found by axe-core
+ * (desktop sample, light and dark).
  * Run `bun run build` first, then `bun run smoke`. */
 import path from 'node:path'
 
+import { AxeBuilder } from '@axe-core/playwright'
 import { chromium, type Page } from 'playwright'
 
 const DIST = path.resolve(process.env.DIST ?? path.join(import.meta.dirname, '../dist/client'))
@@ -45,8 +47,12 @@ async function visit(page: Page, url: string, label: string) {
 }
 
 const browser = await chromium.launch()
-async function newPage(viewport: { width: number; height: number }, where: () => string) {
-  const ctx = await browser.newContext({ viewport })
+async function newPage(
+  viewport: { width: number; height: number },
+  where: () => string,
+  colorScheme: 'light' | 'dark' = 'light',
+) {
+  const ctx = await browser.newContext({ viewport, colorScheme })
   // keep analytics and other third parties out of the test
   await ctx.route(
     url => !url.href.startsWith(origin),
@@ -70,6 +76,21 @@ try {
   const desktop = await newPage(DESKTOP, () => `desktop ${current}`)
   for (const url of DESKTOP_SAMPLE) await visit(desktop, (current = url), 'desktop')
 
+  for (const scheme of ['light', 'dark'] as const) {
+    const page = await newPage(DESKTOP, () => `axe ${scheme} ${current}`, scheme)
+    for (const url of DESKTOP_SAMPLE) {
+      await page.goto(origin + (current = url), { waitUntil: 'networkidle' })
+      const { violations } = await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+        .analyze()
+      for (const v of violations)
+        fail(
+          `axe ${scheme} ${url}`,
+          `${v.id} (${v.nodes.length}×): ${v.nodes[0]?.failureSummary?.split('\n')[1]?.trim()}`,
+        )
+    }
+  }
+
   current = '/ (filter)'
   await desktop.goto(origin + '/', { waitUntil: 'networkidle' })
   const kpi = desktop.locator('[data-slot=card]', { hasText: 'Wortmeldungen' }).first()
@@ -88,7 +109,9 @@ try {
   await server.stop()
 }
 
-console.log(`checked ${pages.length} pages at ${PHONE.width}px and ${DESKTOP_SAMPLE.length} at ${DESKTOP.width}px`)
+console.log(
+  `checked ${pages.length} pages at ${PHONE.width}px and ${DESKTOP_SAMPLE.length} at ${DESKTOP.width}px (axe: light and dark)`,
+)
 if (failures.length) {
   console.error([...new Set(failures)].join('\n'))
   process.exit(1)

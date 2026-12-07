@@ -24,7 +24,7 @@ import {
 import type { Filtered, Filters } from '@/filters'
 import { cn } from '@/lib/utils'
 import { fmtDate, fmtPct, focusTopic, substantive, topicCounts } from '@/stats'
-import { axis, memberLink } from '@/ui'
+import { axis, memberLink, seqCell, seqInk } from '@/ui'
 
 import { BarRow, Dot, Legend, Note, SbMark, Section, Segmented, SourceLink } from './Shared'
 
@@ -164,12 +164,10 @@ export function TopicProfile({ d, f, set }: { d: Filtered; f: Filters; set: SetF
                     title={`${PARTIES[p]} · ${TOPICS[i]}: ${mat[p][i]} (${fmtPct(share)}; alle Fraktionen ${fmtPct(avg[j])})`}
                     className={cn(
                       'flex h-7 items-center justify-center rounded tabular-nums transition-[filter] hover:brightness-95',
+                      seqInk,
                       focus && 'font-bold ring-2 ring-foreground ring-inset',
                     )}
-                    style={{
-                      background: `color-mix(in oklab, var(--seq1) ${Math.round(k * 100)}%, var(--seq0))`,
-                      color: k > 0.55 ? 'var(--seq-ink)' : 'var(--foreground)',
-                    }}
+                    style={seqCell(k)}
                   >
                     {Math.round(share * 100)}
                   </button>
