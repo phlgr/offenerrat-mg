@@ -1,6 +1,6 @@
 import raw from './data/rat.json'
 
-export type Session = { date: string; year: number; wp: string; dur: number | null; words: number | null; hasMinutes: boolean }
+export type Session = { date: string; year: number; wp: string; dur: number | null; words: number | null; hasMinutes: boolean; pdf: string | null }
 /** gender: 0 = männlich, 1 = weiblich, -1 = unbekannt (aus der jüngsten Anrede Ratsherr/Ratsfrau im Protokoll) */
 export type Member = { name: string; party: number; gender: -1 | 0 | 1 }
 
@@ -13,20 +13,27 @@ export const WP_LABEL: Record<string, string> = {
   VI: 'VI · 1999–2004', VII: 'VII · 2004–09', VIII: 'VIII · 2009–14', IX: 'IX · 2014–20', X: 'X · 2020–25', XI: 'XI · seit 2025',
 }
 
-export const sessions: Session[] = raw.sessions.map(([d, wp, dur, words, prot]) => ({
+export const sessions: Session[] = raw.sessions.map(([d, wp, dur, words, prot, pdf]) => ({
   date: d as string, year: Number((d as string).slice(0, 4)), wp: wp as string,
-  dur: dur as number | null, words: words as number | null, hasMinutes: prot === 1,
+  dur: dur as number | null, words: words as number | null, hasMinutes: prot === 1, pdf: (pdf as string | null) ?? null,
 }))
+
+/** Public minutes (PDF) of a session in the Ratsinformationssystem, optionally at a page. */
+export const minutesUrl = (s: number, page?: number) => {
+  const id = sessions[s].pdf
+  if (!id) return null
+  return `https://ris-moenchengladbach.itk-rheinland.de/sessionnetmglbi/getfile.asp?id=${id}&type=do${page ? `#page=${page}` : ''}`
+}
 export const members: Member[] = raw.members.map(([n, p, g]) => ({ name: n as string, party: p as number, gender: g as Member['gender'] }))
 
-/** [session, member, topic] – one entry per member per agenda item they spoke on */
-export const speech = raw.speech as [number, number, number][]
+/** [session, member, topic, page] – one entry per member per agenda item they spoke on; page of the minutes PDF */
+export const speech = raw.speech as [number, number, number, number][]
 /** [session, party[], topic, outcome] */
 export const motions = raw.motions as [number, number[], number, number][]
 /** [session, outcome, topic] */
 export const votes = raw.votes as [number, number, number][]
-/** [session, type, member|-1, party|-1, topic] */
-export const disrupt = raw.disrupt as [number, number, number, number, number][]
+/** [session, type, member|-1, party|-1, topic, page] */
+export const disrupt = raw.disrupt as [number, number, number, number, number, number][]
 
 export const YEARS = [...new Set(sessions.map(s => s.year))].sort((a, b) => a - b)
 
