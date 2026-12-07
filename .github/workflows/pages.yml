@@ -19,15 +19,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: npm
-      - run: npm ci
-      - run: npx oxfmt --check
-      - run: npx oxlint -f github
+      # installs the toolchain pinned in mise.toml (bun)
+      - uses: jdx/mise-action@v2
+      - run: bun install --frozen-lockfile
+      - run: bunx oxfmt --check
+      - run: bunx oxlint -f github
       # Pages serves the site under /<repo>/
-      - run: npm run build
+      - run: bun run build
         env:
           BASE_PATH: /${{ github.event.repository.name }}/
       - uses: actions/upload-pages-artifact@v3

@@ -1,0 +1,115 @@
+/** Converts records.json (from build.ts) into the compact dataset the app loads.
+ *
+ *   bun scripts/export.ts work/records.json src/data/rat.json            # every Gremium in records.json
+ *   bun scripts/export.ts work/records.json src/data/rat.json 83 76      # only these Gremien (__kgrnr) */
+import { readFileSync, writeFileSync } from 'node:fs'
+
+import { GREMIEN } from './gremien.ts'
+
+type Records = {
+  sessions: {
+    id: string
+    d: string
+    g: number
+    wp: string
+    dur: number | null
+    prot: boolean
+    pdf: string | null
+    words?: number
+  }[]
+  speech: [string, string, string, string, number][]
+  motions: [string, string[], string, string, string][]
+  votes: [string, string, string][]
+  disrupt: [string, string, string | null, string | null, string, number][]
+  topics: string[]
+  gremien: Record<string, string>
+  gender: Record<string, 'm' | 'f' | null>
+  role: Record<string, 'rat' | 'sb'>
+}
+
+const [src, dst, ...want] = process.argv.slice(2)
+if (!src || !dst) {
+  console.error('usage: bun scripts/export.ts <records.json> <rat.json> [kgrnr …]')
+  process.exit(2)
+}
+const r = JSON.parse(readFileSync(src, 'utf8')) as Records
+// kgrnr as strings, Rat first. JSON.parse orders integer-like keys numerically, so take the order from gremien.ts.
+const order = [...GREMIEN.keys()].map(String)
+const rank = (g: string): number => (order.includes(g) ? order.indexOf(g) : order.length)
+let GR = Object.keys(r.gremien).sort((a, b) => rank(a) - rank(b))
+if (want.length) GR = GR.filter(g => want.includes(g))
+
+/** list.index(x): throws like Python if x is missing */
+function index<T>(xs: readonly T[], x: T): number {
+  const i = xs.indexOf(x)
+  if (i < 0) throw new Error(`${String(x)} is not in the list`)
+  return i
+}
+
+// the session lists also announce upcoming sessions: only those that have taken place count
+const now = new Date()
+const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+const S = r.sessions.filter(s => GR.includes(String(s.g)) && s.d <= today)
+const keep = new Set(S.map(s => s.id))
+const speech = r.speech.filter(x => keep.has(x[0]))
+const motions = r.motions.filter(x => keep.has(x[0]))
+const votes = r.votes.filter(x => keep.has(x[0]))
+const disrupt = r.disrupt.filter(x => keep.has(x[0]))
+
+const PARTIES = ['SPD', 'CDU', 'Grüne', 'Linke', 'FDP', 'AfD', 'FWG', 'Piraten', 'Volt', 'Andere']
+const OUT = ['Einstimmig', 'Mehrheitlich', 'Abgelehnt', 'Kenntnisnahme', 'Vertagt', 'Sonstiges']
+const DIS = [
+  'Geschäftsordnungsantrag',
+  'Getrennte/geheime Abstimmung beantragt',
+  'Persönliche Erklärung',
+  'Zwischenruf',
+  'Ordnungsruf',
+]
+const T = r.topics
+const si = new Map(S.map((s, i) => [s.id, i]))
+const sessionIndex = (id: string): number => si.get(id) as number
+
+// members: [name, party] in order of first appearance
+const mem = new Map<string, number>()
+const M: [string, number][] = []
+function mi(n: string, p: string): number {
+  const k = `${n}\u0000${p}`
+  if (!mem.has(k)) {
+    mem.set(k, M.length)
+    M.push([n, index(PARTIES, p)])
+  }
+  return mem.get(k) as number
+}
+
+const out = {
+  gremien: GR.map(g => [Number(g), r.gremien[g]]),
+  parties: PARTIES,
+  outcomes: OUT,
+  disruptTypes: DIS,
+  topics: T,
+  sessions: S.map(s => [s.d, s.wp, s.dur, s.words ?? null, s.prot ? 1 : 0, s.pdf ?? null, GR.indexOf(String(s.g))]),
+  speech: speech
+    .filter(([, , p]) => PARTIES.includes(p))
+    .map(([d, n, p, t, pg]) => [sessionIndex(d), mi(n, p), index(T, t), pg]),
+  motions: motions.map(([d, ps, t, c]) => [
+    sessionIndex(d),
+    ps.filter(p => PARTIES.includes(p)).map(p => PARTIES.indexOf(p)),
+    index(T, t),
+    index(OUT, c),
+  ]),
+  votes: votes.map(([d, c, t]) => [sessionIndex(d), index(OUT, c), index(T, t)]),
+  disrupt: disrupt.map(([d, ty, n, p, t, pg]) => [
+    sessionIndex(d),
+    index(DIS, ty),
+    n && p && PARTIES.includes(p) ? mi(n, p) : -1,
+    p && PARTIES.includes(p) ? PARTIES.indexOf(p) : -1,
+    index(T, t),
+    pg,
+  ]),
+  members: [] as [string, number, number, number][],
+}
+const G = r.gender ?? {}
+const ROLE = r.role ?? {}
+out.members = M.map(([n, p]) => [n, p, G[n] === 'm' ? 0 : G[n] === 'f' ? 1 : -1, ROLE[n] === 'sb' ? 1 : 0])
+writeFileSync(dst, JSON.stringify(out))
+console.log(Object.fromEntries(Object.entries(out).map(([k, v]) => [k, v.length])))

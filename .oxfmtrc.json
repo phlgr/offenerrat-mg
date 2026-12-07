@@ -7,5 +7,5 @@
   "trailingComma": "all",
   "sortImports": true,
   "sortTailwindcss": { "stylesheet": "./src/index.css", "functions": ["cn", "cva"] },
-  "ignorePatterns": ["src/routeTree.gen.ts", "src/data/**", "work/**", "package-lock.json"]
+  "ignorePatterns": ["src/routeTree.gen.ts", "src/data/**", "work/**", "bun.lock"]
 }

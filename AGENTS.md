@@ -1,27 +1,37 @@
 # Agent notes
 
 Ratsmonitor Mönchengladbach: static dashboard built with TanStack Start, React 19, Recharts and shadcn/ui.
-Data pipeline (Python) lives in `scripts/`, see README.md.
+Data pipeline (TypeScript, run with Bun) lives in `scripts/`, see README.md.
+
+## Tooling
+
+Bun is the package manager, script runner and runtime: use `bun install`, `bun run <script>`, `bunx <bin>` and
+`bun <file>.ts`, never npm/npx/node. The Bun version is pinned in `mise.toml` (`mise install`).
+The pipeline needs `pdftotext` (poppler) on the PATH for `fetch.ts`.
 
 ## Commands
 
-- `npm run fix` formats everything (oxfmt) and applies safe lint fixes (oxlint). Run it after editing.
-- `npm run check` is the gate: format check + lint + TypeScript type check. It must pass before you finish.
-  It takes about one second, so run it freely. `npx oxlint -f agent [path]` gives compact one-line output.
-- `npm run build` prerenders every page to `dist/client` and is the slower, final check.
+- `bun run fix` formats everything (oxfmt) and applies safe lint fixes (oxlint). Run it after editing.
+- `bun run check` is the gate: format check + lint + TypeScript type check. It must pass before you finish.
+  It takes about one second, so run it freely. `bunx oxlint -f agent [path]` gives compact one-line output.
+- `bun run build` prerenders every page to `dist/client` and is the slower, final check.
 
 There is no separate `tsc` step during development: oxlint runs with `typeAware` and `typeCheck`
-(`.oxlintrc.json`), so type errors show up as `typescript(TS…)` diagnostics in `npm run check`.
+(`.oxlintrc.json`), so type errors show up as `typescript(TS…)` diagnostics in `bun run check`.
 
 ## Lint and format rules
 
 - Config: `.oxlintrc.json` (oxlint) and `.oxfmtrc.json` (oxfmt). Do not add ESLint or Prettier.
 - Style is enforced by the formatter only: no semicolons, single quotes, 120 columns, sorted imports,
-  sorted Tailwind classes. Don't hand-format; run `npm run fix`.
+  sorted Tailwind classes. Don't hand-format; run `bun run fix`.
 - Fix the code rather than disabling a rule. If a disable is really needed, scope it to one line with a reason:
   `// oxlint-disable-next-line react/set-state-in-effect -- why`. Unused disable comments are errors.
-- `src/components/ui/` is shadcn-generated (`npx shadcn add …`); some rules are relaxed there.
+- `src/components/ui/` is shadcn-generated (`bunx --bun shadcn add …`); some rules are relaxed there.
 - Generated, never edit by hand: `src/routeTree.gen.ts` (TanStack Router), `src/data/rat.json` (pipeline).
+- `scripts/` is checked like the app (`tsconfig.scripts.json`, Bun types). `scripts/lib/py.ts` keeps the
+  pipeline's results identical to the former Python version (Unicode-aware `\w`/`\b`, Counter tie order, difflib,
+  Python's JSON layout for `work/*.json`). Write pipeline regexes with its `re()` (a `String.raw` source),
+  not as `/…/` literals: JavaScript's `\w` and `\b` are ASCII-only and miss umlauts.
 
 ## Claude Code
 
@@ -32,7 +42,7 @@ changed files and hands remaining problems back before the turn ends.
 
 The downloaded minutes (`work/<kgrnr>/pdfs/`, `txt/`, `list.html`, `fetched.json`) are gitignored, so a new
 worktree starts without them. The full set lives in the main checkout's `work/`. Copy it before running
-`scripts/fetch.py`, which then only downloads what is new:
+`scripts/fetch.ts`, which then only downloads what is new:
 
 ```sh
 main=$(git worktree list --porcelain | sed -n '1s/^worktree //p')
