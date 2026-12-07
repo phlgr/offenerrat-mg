@@ -1,9 +1,12 @@
 import { useMemo, useState } from 'react'
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { DISRUPT_TYPES, OUTCOMES, PARTIES, TOPICS, WPS, WP_LABEL, disrupt, members, motions, partyColor, partyWps, sessions, speech } from '../data'
-import { fmtDate, fmtPct, focusTopic, nf, spanLabel, topicCounts, yearSpan } from '../stats'
-import { Kpis, MemberLink, PartyChip, TopicBars } from '../components/Shared'
-import { tooltipStyle } from '../ui'
+import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts'
+import { DISRUPT_TYPES, OUTCOMES, PARTIES, TOPICS, WPS, WP_LABEL, disrupt, members, motions, partyColor, partyWps, sessions, speech } from '@/data'
+import { fmtDate, fmtPct, focusTopic, nf, spanLabel, topicCounts, yearSpan } from '@/stats'
+import { BarRow, ChipFilter, Dot, FilterField, Grid, Kpis, MemberLink, Note, PageHero, PartyChip, Section, Segmented, TopicBars } from '@/components/Shared'
+import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { Badge } from '@/components/ui/badge'
+import { axis } from '@/ui'
 
 const OUTCOME_GROUP = (o: number) => (o <= 1 ? 'angenommen' : o === 2 ? 'abgelehnt' : 'ohne Entscheidung')
 const GROUP_COLOR: Record<string, string> = { angenommen: 'var(--o0)', abgelehnt: 'var(--o1)', 'ohne Entscheidung': 'var(--o3)' }
@@ -53,24 +56,20 @@ export function PartyPage({ p }: { p: number }) {
   const maxPartner = Math.max(1, ...d.partners.map(x => x[1]))
   const maxDis = Math.max(1, ...d.disByType)
   const outcomeTotal = [...d.outcome.values()].reduce((a, b) => a + b, 0)
+  const GROUPS = ['angenommen', 'abgelehnt', 'ohne Entscheidung']
 
   return (
     <>
-      <div className="card hero">
-        <div>
-          <p className="eyebrow">Fraktion</p>
-          <h1><span className="swatch" style={{ background: color }} />{PARTIES[p]}</h1>
-          <p className="note">Aktiv in den Protokollen: {spanLabel(d.span)}</p>
-        </div>
-        <div className="fgroup">
-          <label>Wahlperiode</label>
-          <div className="chips">
-            {WPS.map(w => <button key={w} className="chip" aria-pressed={wps.includes(w)} disabled={!partyWps[p].has(w)}
-              title={partyWps[p].has(w) ? WP_LABEL[w] : `${WP_LABEL[w]}: ${PARTIES[p]} war in dieser Wahlperiode nicht im Rat`}
-              onClick={() => setWps(wps.includes(w) ? wps.filter(x => x !== w) : [...wps, w])}>{w}</button>)}
-          </div>
-        </div>
-      </div>
+      <PageHero eyebrow="Fraktion" title={<><Dot color={color} className="size-4 rounded" />{PARTIES[p]}</>}
+        aside={(
+          <FilterField label="Wahlperiode">
+            <ChipFilter label="Wahlperiode" value={wps} onChange={setWps}
+              options={WPS.map(w => ({ v: w as string, label: w, disabled: !partyWps[p].has(w),
+                title: partyWps[p].has(w) ? WP_LABEL[w] : `${WP_LABEL[w]}: ${PARTIES[p]} war in dieser Wahlperiode nicht im Rat` }))} />
+          </FilterField>
+        )}>
+        <p className="text-sm text-muted-foreground">Aktiv in den Protokollen: {spanLabel(d.span)}</p>
+      </PageHero>
 
       <Kpis items={[
         [nf.format(d.sp.length), 'Wortmeldungen'],
@@ -81,101 +80,88 @@ export function PartyPage({ p }: { p: number }) {
         [nf.format(d.di.length), 'Störfeuer-Ereignisse'],
       ]} />
 
-      <div className="grid">
-        <div className="card">
-          <h2>Themen</h2>
-          <p className="sub">Themenmix der Fraktion, verglichen mit dem ganzen Rat im selben Zeitraum</p>
-          <div className="seg">
-            <button aria-pressed={metric === 'speech'} onClick={() => setMetric('speech')}>Wortmeldungen</button>
-            <button aria-pressed={metric === 'motions'} onClick={() => setMetric('motions')}>Anträge</button>
-          </div>
+      <Grid>
+        <Section title="Themen" description="Themenmix der Fraktion, verglichen mit dem ganzen Rat im selben Zeitraum"
+          action={<Segmented label="Grundlage" value={metric} onChange={setMetric} options={[['speech', 'Wortmeldungen'], ['motions', 'Anträge']]} />}>
           {metric === 'speech'
             ? <TopicBars counts={d.partyCounts} base={d.allCounts} refLabel="Rat gesamt" color={color} />
             : <TopicBars counts={d.moCounts} base={d.allMoCounts} refLabel="alle Anträge" color={color} what="Anträgen" />}
-        </div>
-        <div className="card">
-          <h2>Wortmeldungen pro Jahr</h2>
-          <p className="sub">Beratungspunkte, zu denen ein Mitglied der Fraktion gesprochen hat</p>
+        </Section>
+        <Section title="Aktivität pro Jahr" description="Beratungspunkte mit Wortmeldung eines Fraktionsmitglieds; eigene und gemeinsame Anträge">
+          <p className="mb-1 text-xs font-medium">Wortmeldungen</p>
           <YearBars data={d.perYear} k="Wortmeldungen" color={color} />
-          <h2 style={{ marginTop: 16 }}>Anträge pro Jahr</h2>
-          <p className="sub">Eigene und gemeinsame Anträge</p>
+          <p className="mt-4 mb-1 text-xs font-medium">Anträge</p>
           <YearBars data={d.perYear} k="Anträge" color={color} />
-        </div>
-      </div>
+        </Section>
+      </Grid>
 
-      <div className="card">
-        <h2>Mitglieder</h2>
-        <p className="sub">Alle Mitglieder mit Wortmeldung für die Fraktion {PARTIES[p]}. Schwerpunkt = Thema, das bei der Person deutlich häufiger vorkommt als in der Fraktion. Klick öffnet das Profil</p>
-        <div style={{ overflowX: 'auto' }}>
-          <table>
-            <thead><tr><th>#</th><th>Name</th><th className="num">Wortmeldungen</th><th>Schwerpunkt</th><th className="num">Störfeuer</th><th>aktiv</th></tr></thead>
-            <tbody>{d.people.map((r, i) => (
-              <tr key={r.m}>
-                <td className="note">{i + 1}</td><td><MemberLink m={r.m} party={false} /></td>
-                <td className="num">{r.n}</td><td className="note">{r.focus === null ? '–' : TOPICS[r.focus]}</td>
-                <td className="num">{r.dis || ''}</td><td className="note">{spanLabel(r.span)}</td>
-              </tr>
-            ))}</tbody>
-          </table>
-        </div>
-      </div>
+      <Section title="Mitglieder" description={`Alle Mitglieder mit Wortmeldung für die Fraktion ${PARTIES[p]}. Schwerpunkt = Thema, das bei der Person deutlich häufiger vorkommt als in der Fraktion. Klick öffnet das Profil`}>
+        <Table>
+          <TableHeader><TableRow><TableHead>#</TableHead><TableHead>Name</TableHead><TableHead className="text-right">Wortmeldungen</TableHead><TableHead>Schwerpunkt</TableHead><TableHead className="text-right">Störfeuer</TableHead><TableHead>aktiv</TableHead></TableRow></TableHeader>
+          <TableBody>{d.people.map((r, i) => (
+            <TableRow key={r.m}>
+              <TableCell className="text-muted-foreground tabular-nums">{i + 1}</TableCell><TableCell><MemberLink m={r.m} party={false} /></TableCell>
+              <TableCell className="text-right tabular-nums">{r.n}</TableCell><TableCell className="whitespace-normal text-muted-foreground">{r.focus === null ? '–' : TOPICS[r.focus]}</TableCell>
+              <TableCell className="text-right tabular-nums">{r.dis || ''}</TableCell><TableCell className="text-muted-foreground tabular-nums">{spanLabel(r.span)}</TableCell>
+            </TableRow>
+          ))}</TableBody>
+        </Table>
+      </Section>
 
-      <div className="grid">
-        <div className="card">
-          <h2>Anträge</h2>
-          <p className="sub">Ergebnis der {nf.format(outcomeTotal)} Anträge, an denen die Fraktion {PARTIES[p]} beteiligt war</p>
-          <div className="stackbar">
-            {['angenommen', 'abgelehnt', 'ohne Entscheidung'].map(g => d.outcome.get(g) ? (
-              <div key={g} style={{ flex: d.outcome.get(g), background: GROUP_COLOR[g] }} title={`${g}: ${d.outcome.get(g)}`} />) : null)}
-          </div>
-          <div className="legend" style={{ marginTop: 6 }}>
-            {['angenommen', 'abgelehnt', 'ohne Entscheidung'].map(g => <span key={g}><i style={{ background: GROUP_COLOR[g] }} />{g} {d.outcome.get(g) ?? 0}</span>)}
-          </div>
-          <h2 style={{ marginTop: 16 }}>Gemeinsame Anträge mit</h2>
-          <p className="sub">Wie oft die Fraktion zusammen mit einer anderen einen Antrag gestellt hat</p>
-          {d.partners.length === 0 ? <p className="note">Keine gemeinsamen Anträge.</p> : d.partners.map(([q, n]) => (
-            <div className="hbar" key={q}>
-              <PartyChip p={q} />
-              <div className="track" style={{ width: `${(n / maxPartner) * 100}%` }}><div style={{ flex: 1, background: partyColor(q) }} /></div>
-              <span className="note">{n}</span>
+      <Grid>
+        <div className="flex flex-col gap-4">
+          <Section title="Anträge" description={`Ergebnis der ${nf.format(outcomeTotal)} Anträge, an denen die Fraktion ${PARTIES[p]} beteiligt war`}>
+            <div className="flex h-3.5 gap-0.5 overflow-hidden rounded-sm">
+              {GROUPS.map(g => d.outcome.get(g) ? (
+                <div key={g} style={{ flex: d.outcome.get(g), background: GROUP_COLOR[g] }} title={`${g}: ${d.outcome.get(g)}`} />) : null)}
             </div>
-          ))}
+            <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+              {GROUPS.map(g => <span key={g} className="inline-flex items-center gap-1.5"><Dot color={GROUP_COLOR[g]} />{g} <b className="font-medium text-foreground tabular-nums">{d.outcome.get(g) ?? 0}</b></span>)}
+            </div>
+          </Section>
+          <Section title="Gemeinsame Anträge mit" description="Wie oft die Fraktion zusammen mit einer anderen einen Antrag gestellt hat">
+            {d.partners.length === 0 ? <Note>Keine gemeinsamen Anträge.</Note> : (
+              <div className="flex flex-col gap-2">
+                {d.partners.map(([q, n]) => <BarRow key={q} label={<PartyChip p={q} />} value={n} share={n / maxPartner} color={partyColor(q)} />)}
+              </div>
+            )}
+          </Section>
+          <Section title="Störfeuer" description="Prozedurale Ereignisse, die der Fraktion zugeordnet wurden">
+            {d.di.length === 0 ? <Note>Keine zugeordneten Ereignisse.</Note> : (
+              <div className="flex flex-col gap-2">
+                {DISRUPT_TYPES.map((t, i) => d.disByType[i] ? <BarRow key={t} label={t} value={d.disByType[i]} share={d.disByType[i] / maxDis} color={color} /> : null)}
+              </div>
+            )}
+          </Section>
         </div>
-        <div className="card">
-          <h2>Letzte Anträge</h2>
-          <p className="sub">Datum, Thema, Ergebnis und Mitantragsteller</p>
-          <table>
-            <thead><tr><th>Datum</th><th>Thema</th><th>Ergebnis</th><th>mit</th></tr></thead>
-            <tbody>{d.latest.map((r, i) => (
-              <tr key={i}><td style={{ whiteSpace: 'nowrap' }}>{fmtDate(sessions[r[0]].date)}</td><td className="note">{TOPICS[r[2]]}</td>
-                <td>{OUTCOMES[r[3]]}</td>
-                <td><div className="tags">{r[1].filter(q => q !== p).map(q => <PartyChip key={q} p={q} />)}</div></td></tr>
-            ))}</tbody>
-          </table>
-          <h2 style={{ marginTop: 20 }}>Störfeuer</h2>
-          <p className="sub">Prozedurale Ereignisse, die der Fraktion zugeordnet wurden</p>
-          {d.di.length === 0 ? <p className="note">Keine zugeordneten Ereignisse.</p> : DISRUPT_TYPES.map((t, i) => d.disByType[i] ? (
-            <div className="hbar wide" key={t}>
-              <span className="note">{t}</span>
-              <div className="track" style={{ width: `${(d.disByType[i] / maxDis) * 100}%` }}><div style={{ flex: 1, background: color }} /></div>
-              <span className="note">{d.disByType[i]}</span>
-            </div>) : null)}
-        </div>
-      </div>
+        <Section title="Letzte Anträge" description="Datum, Thema, Ergebnis und Mitantragsteller">
+          <Table>
+            <TableHeader><TableRow><TableHead>Datum</TableHead><TableHead>Thema</TableHead><TableHead>Ergebnis</TableHead><TableHead>mit</TableHead></TableRow></TableHeader>
+            <TableBody>{d.latest.map((r, i) => (
+              <TableRow key={i}>
+                <TableCell className="tabular-nums">{fmtDate(sessions[r[0]].date)}</TableCell>
+                <TableCell className="whitespace-normal text-muted-foreground">{TOPICS[r[2]]}</TableCell>
+                <TableCell><Badge variant="outline" className="font-normal"><Dot color={GROUP_COLOR[OUTCOME_GROUP(r[3])]} className="size-2" />{OUTCOMES[r[3]]}</Badge></TableCell>
+                <TableCell><div className="flex flex-wrap gap-1">{r[1].filter(q => q !== p).map(q => <PartyChip key={q} p={q} />)}</div></TableCell>
+              </TableRow>
+            ))}</TableBody>
+          </Table>
+        </Section>
+      </Grid>
     </>
   )
 }
 
 function YearBars({ data, k, color }: { data: Record<string, number>[]; k: string; color: string }) {
   return (
-    <ResponsiveContainer width="100%" height={150}>
-      <BarChart data={data} margin={{ left: -18, right: 4, top: 4 }}>
-        <CartesianGrid vertical={false} stroke="var(--grid)" />
-        <XAxis dataKey="year" tickLine={false} axisLine={{ stroke: 'var(--axis)' }} interval="preserveStartEnd" />
-        <YAxis tickLine={false} axisLine={false} allowDecimals={false} />
-        <Tooltip {...tooltipStyle} cursor={{ fill: 'var(--chip)' }} />
+    <ChartContainer config={{ [k]: { label: k } }} className="aspect-auto h-[160px] w-full">
+      <BarChart data={data} margin={{ left: 0, right: 4, top: 4 }}>
+        <CartesianGrid {...axis.grid} />
+        <XAxis dataKey="year" {...axis.x} interval="preserveStartEnd" />
+        <YAxis {...axis.y} allowDecimals={false} />
+        <ChartTooltip cursor={{ fill: 'var(--muted)' }} content={<ChartTooltipContent labelFormatter={(_, p) => p[0]?.payload?.year} />} />
         <Bar isAnimationActive={false} dataKey={k} fill={color} radius={[4, 4, 0, 0]} />
       </BarChart>
-    </ResponsiveContainer>
+    </ChartContainer>
   )
 }
