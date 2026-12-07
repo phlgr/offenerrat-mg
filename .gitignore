@@ -26,6 +26,8 @@ dist-ssr
 # Rohdaten der Pipeline (groß, jederzeit neu ladbar)
 work/pdfs/
 work/txt/
+# lokale Kopie der Sitzungsliste aus dem Ratsinformationssystem (Eingabe für scripts/parse.py)
+work/rat.html
 
 # TanStack Start
 .tanstack

@@ -20,14 +20,17 @@ Suchmaschinen und Link-Vorschauen und ist auch ohne JavaScript lesbar; im Browse
 
 Hochladen muss man nur den Ordner **`dist/client`**, ein Server-Prozess ist nicht nötig. Jede Seite liegt
 als `<pfad>/index.html` vor, das können alle gängigen Webserver ohne Zusatzkonfiguration ausliefern.
-Alte Links der Form `/#/mitglied/<name>` werden im Browser auf den neuen Pfad umgeschrieben.
+
+Jeder Push auf `main` wird per GitHub Actions (`.github/workflows/pages.yml`) auf GitHub Pages veröffentlicht:
+<https://phlgr.github.io/ratsmonitor-mg/>. Weil Pages die Seite unter `/ratsmonitor-mg/` ausliefert, baut der
+Workflow mit `BASE_PATH=/ratsmonitor-mg/`; lokal bleibt der Pfad `/`.
 
 Routen liegen dateibasiert in `src/routes/`; `src/routeTree.gen.ts` wird beim Start von `dev`/`build`
 automatisch erzeugt.
 
 ## Daten neu erzeugen
 
-Zwischenstände der Pipeline liegen in `work/` (PDFs und Texte sind per `.gitignore` ausgeschlossen).
+Zwischenstände der Pipeline liegen in `work/` (Sitzungsliste, PDFs und Texte sind per `.gitignore` ausgeschlossen).
 
 Quelle: <https://ris-moenchengladbach.itk-rheinland.de/sessionnetmglbi/si0041.asp?__kgrnr=83&__cwpall=1>
 
