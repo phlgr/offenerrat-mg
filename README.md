@@ -30,19 +30,29 @@ automatisch erzeugt.
 
 ## Daten neu erzeugen
 
-Zwischenstände der Pipeline liegen in `work/` (Sitzungsliste, PDFs und Texte sind per `.gitignore` ausgeschlossen).
+Zwischenstände der Pipeline liegen in `work/`, je Gremium in `work/<kgrnr>/` (die Gremiumsnummer `__kgrnr` im
+Ratsinformationssystem, z. B. `83` = Rat, `76` = Hauptausschuss). Welche Gremien gelesen werden, steht in
+`scripts/gremien.py`: Rat und Ausschüsse, keine Bezirksvertretungen, Beiräte oder Aufsichtsräte.
+Sitzungslisten, PDFs und Texte sind per `.gitignore` ausgeschlossen, nur `sessions.json` je Gremium ist eingecheckt.
 
 Quelle: <https://ris-moenchengladbach.itk-rheinland.de/sessionnetmglbi/si0041.asp?__kgrnr=83&__cwpall=1>
 
-1. Sitzungsliste speichern als `work/rat.html` und parsen:
-   `python3 scripts/parse.py work/rat.html work/sessions.json`
-2. Niederschriften (`getfile.asp?id=…&type=do`) nach `work/pdfs/YYYY-MM-DD.pdf` laden
-   und mit `pdftotext -layout` nach `work/txt/YYYY-MM-DD.txt` umwandeln.
-3. `python3 scripts/build.py work` ausführen. Redner werden über die Anwesenheitsliste
+1. Sitzungslisten und öffentliche Niederschriften laden:
+   `python3 scripts/fetch.py work` (alle Gremien) oder `python3 scripts/fetch.py work 83 76` (nur diese).
+   Das Skript speichert je Gremium die Sitzungsliste (`list.html`, geparst nach `sessions.json`) und die aktuelle
+   Mitgliederliste (`members.json`), lädt jede Niederschrift (`getfile.asp?id=…&type=do`) nach
+   `pdfs/YYYY-MM-DD_<Sitzungsnr>.pdf` und wandelt sie mit `pdftotext -layout` nach `txt/…` um.
+   Es kann jederzeit erneut laufen: geladen werden nur neue oder unter neuer Dokument-ID neu veröffentlichte
+   Niederschriften (`fetched.json`); fällt ein Gremium aus, behält es seine bisherigen Daten.
+2. `python3 scripts/build.py work` ausführen. Redner werden über die Anwesenheitsliste
    jeder Niederschrift Personen zugeordnet (`scripts/names.py`), Gleichnamige bleiben getrennt.
+   In Ausschüssen zählen auch sachkundige Bürgerinnen und Bürger (sB). Ihre Fraktion stammt aus der Angabe im
+   Protokoll, aus der Ausschussbesetzung in den Ratsprotokollen („Mitglieder (FDP): … sB Hölters“) oder, für die
+   laufende Wahlperiode, aus der Mitgliederliste des Gremiums (`members.json`).
    Das Geschlecht ergibt sich aus der jüngsten Anrede (Ratsfrau/RF bzw. Ratsherr/RH) der Person.
    Zu jeder Wortmeldung und jedem Störfeuer-Ereignis wird die PDF-Seite gespeichert (Seitenumbrüche
    aus `pdftotext`), die App verlinkt damit die Niederschrift im Ratsinformationssystem.
-4. `python3 scripts/export.py work/records.json src/data/rat.json`
+3. `python3 scripts/export.py work/records.json src/data/rat.json` schreibt alle Gremien in den Datensatz der App;
+   mit angehängten Nummern (`… 83 76`) nur diese.
 
 Alle Werte sind per Textmuster extrahierte Näherungen; siehe Abschnitt „Methodik“ in der App.

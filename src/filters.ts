@@ -20,6 +20,7 @@ export type Filters = {
   parties: number[] // empty = all
   topics: number[] // empty = all
   gender: number | null // 1 = Frauen, 0 = Männer
+  gremien: number[] // indices into GREMIEN; empty = all (Rat and Ausschüsse)
 }
 
 export type TimeRange = Pick<Filters, 'from' | 'to'>
@@ -57,7 +58,8 @@ export function useFiltered(f: Filters) {
     // with a Fraktion selected, only sessions of Wahlperioden in which it sat in the Rat count
     // (otherwise e.g. "AfD + 2003" would show all 2003 sessions, votes and durations)
     const seated = (wp: string) => f.parties.length === 0 || f.parties.some(p => partyWps[p].has(wp))
-    const sOk = sessions.map(s => inRange(f, s.date) && seated(s.wp))
+    const gOk = (g: number) => f.gremien.length === 0 || f.gremien.includes(g)
+    const sOk = sessions.map(s => inRange(f, s.date) && seated(s.wp) && gOk(s.gremium))
     const pOk = (p: number) => f.parties.length === 0 || f.parties.includes(p)
     const tOk = (t: number) => f.topics.length === 0 || f.topics.includes(t)
     // spAll ignores the gender filter: gender charts and everything that lists persons use it,

@@ -13,7 +13,7 @@ export const Route = createRootRoute({
       { name: 'viewport', content: 'width=device-width, initial-scale=1' },
       ...meta(
         SITE,
-        `Interaktive Auswertung von ${sessions.length} Ratssitzungen in Mönchengladbach (2003–2026): Wortmeldungen, Themen, Anträge, Abstimmungen und Störfeuer je Fraktion und Ratsmitglied.`,
+        `Interaktive Auswertung von ${sessions.length} Sitzungen des Rats und seiner Ausschüsse in Mönchengladbach (2003–2026): Wortmeldungen, Themen, Anträge, Abstimmungen und Störfeuer je Fraktion, Ratsmitglied und sachkundiger Bürger*in.`,
       ),
     ],
     links: [{ rel: 'stylesheet', href: appCss }],

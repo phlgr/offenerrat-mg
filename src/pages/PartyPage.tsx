@@ -45,7 +45,7 @@ const GROUP_COLOR: Record<string, string> = {
 }
 
 export function PartyPage({ p }: { p: number }) {
-  // the time range is shared with the dashboard filters
+  // the time range is shared with the dashboard filters; the page always covers the Rat and all Ausschüsse
   const [f, setF] = useDashboardFilters()
   const [metric, setMetric] = useState<'speech' | 'motions'>('speech')
   const color = partyColor(p)
@@ -143,7 +143,7 @@ export function PartyPage({ p }: { p: number }) {
       <Kpis
         items={[
           [nf.format(d.sp.length), 'Wortmeldungen'],
-          [fmtPct(d.shareOfCouncil), 'aller Wortmeldungen im Rat'],
+          [fmtPct(d.shareOfCouncil), 'aller Wortmeldungen in Rat und Ausschüssen'],
           [nf.format(d.people.length), 'Mitglieder mit Wortmeldung'],
           [nf.format(d.mo.length), `Anträge (${d.solo} allein)`],
           [d.rate === null ? '–' : fmtPct(d.rate), 'Anträge angenommen (von entschiedenen)'],
@@ -154,7 +154,7 @@ export function PartyPage({ p }: { p: number }) {
       <Grid>
         <Section
           title="Themen"
-          description="Themenmix der Fraktion, verglichen mit dem ganzen Rat im selben Zeitraum"
+          description="Themenmix der Fraktion, verglichen mit allen Fraktionen im selben Zeitraum"
           action={
             <Segmented
               label="Grundlage"
@@ -168,7 +168,7 @@ export function PartyPage({ p }: { p: number }) {
           }
         >
           {metric === 'speech' ? (
-            <TopicBars counts={d.partyCounts} base={d.allCounts} refLabel="Rat gesamt" color={color} />
+            <TopicBars counts={d.partyCounts} base={d.allCounts} refLabel="alle Fraktionen" color={color} />
           ) : (
             <TopicBars counts={d.moCounts} base={d.allMoCounts} refLabel="alle Anträge" color={color} what="Anträgen" />
           )}
@@ -186,7 +186,7 @@ export function PartyPage({ p }: { p: number }) {
 
       <Section
         title="Mitglieder"
-        description={`Alle Mitglieder mit Wortmeldung für die Fraktion ${PARTIES[p]}. Schwerpunkt = Thema, das bei der Person deutlich häufiger vorkommt als in der Fraktion. Klick öffnet das Profil`}
+        description={`Alle Mitglieder mit Wortmeldung für die Fraktion ${PARTIES[p]} in Rat oder Ausschüssen (sB = sachkundige Bürgerin / sachkundiger Bürger). Schwerpunkt = Thema, das bei der Person deutlich häufiger vorkommt als in der Fraktion. Klick öffnet das Profil`}
       >
         <Table>
           <TableHeader>

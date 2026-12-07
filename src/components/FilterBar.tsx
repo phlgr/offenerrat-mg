@@ -12,6 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import {
   GENDERS,
   GENDER_LABEL,
+  GREMIUM_NAMES,
   MAIN_PARTIES,
   PARTIES,
   genderColor,
@@ -23,6 +24,7 @@ import {
   partyWps,
 } from '@/data'
 import { rangeWps, wpsRange, type Filters, type TimeRange } from '@/filters'
+import { cn } from '@/lib/utils'
 
 import { ChipFilter, Dot, FilterField } from './Shared'
 
@@ -77,41 +79,27 @@ export function FilterBar({ f, set, reset, dirty }: Props) {
             }))}
           />
         </FilterField>
+        <FilterField label="Gremium">
+          <MultiDropdown
+            label="Gremium"
+            all="Rat und Ausschüsse"
+            plural="Gremien"
+            names={GREMIUM_NAMES}
+            value={f.gremien}
+            onChange={gremien => set({ ...f, gremien })}
+            className="w-56"
+          />
+        </FilterField>
         <FilterField label="Thema">
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="outline" size="sm" className="w-52 justify-between font-normal" aria-label="Thema">
-                <span className="truncate">
-                  {f.topics.length === 0
-                    ? 'Alle Themen'
-                    : f.topics.length === 1
-                      ? TOPICS[f.topics[0]]
-                      : `${f.topics.length} Themen`}
-                </span>
-                <ChevronDown className="text-muted-foreground" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="max-h-80 w-60">
-              <DropdownMenuCheckboxItem
-                checked={f.topics.length === 0}
-                onSelect={e => e.preventDefault()}
-                onCheckedChange={() => set({ ...f, topics: [] })}
-              >
-                Alle Themen
-              </DropdownMenuCheckboxItem>
-              <DropdownMenuSeparator />
-              {TOPICS.map((t, i) => (
-                <DropdownMenuCheckboxItem
-                  key={t}
-                  checked={f.topics.includes(i)}
-                  onSelect={e => e.preventDefault()}
-                  onCheckedChange={on => set({ ...f, topics: on ? [...f.topics, i] : f.topics.filter(x => x !== i) })}
-                >
-                  {t}
-                </DropdownMenuCheckboxItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <MultiDropdown
+            label="Thema"
+            all="Alle Themen"
+            plural="Themen"
+            names={TOPICS}
+            value={f.topics}
+            onChange={topics => set({ ...f, topics })}
+            className="w-52"
+          />
         </FilterField>
         <Button variant="ghost" size="sm" onClick={reset} disabled={!dirty} className="text-muted-foreground">
           <RotateCcw />
@@ -119,6 +107,58 @@ export function FilterBar({ f, set, reset, dirty }: Props) {
         </Button>
       </div>
     </div>
+  )
+}
+
+/** Dropdown with checkboxes; an empty selection means "all" (the first entry). */
+function MultiDropdown({
+  label,
+  all,
+  plural,
+  names,
+  value,
+  onChange,
+  className,
+}: {
+  label: string
+  all: string
+  plural: string
+  names: string[]
+  value: number[]
+  onChange: (v: number[]) => void
+  className?: string
+}) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="outline" size="sm" className={cn('justify-between font-normal', className)} aria-label={label}>
+          <span className="truncate">
+            {value.length === 0 ? all : value.length === 1 ? names[value[0]] : `${value.length} ${plural}`}
+          </span>
+          <ChevronDown className="text-muted-foreground" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="max-h-80 w-72">
+        <DropdownMenuCheckboxItem
+          checked={value.length === 0}
+          onSelect={e => e.preventDefault()}
+          onCheckedChange={() => onChange([])}
+        >
+          {all}
+        </DropdownMenuCheckboxItem>
+        <DropdownMenuSeparator />
+        {names.map((n, i) => (
+          <DropdownMenuCheckboxItem
+            key={n}
+            checked={value.includes(i)}
+            onSelect={e => e.preventDefault()}
+            onCheckedChange={on => onChange(on ? [...value, i] : value.filter(x => x !== i))}
+          >
+            {n}
+          </DropdownMenuCheckboxItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }
 

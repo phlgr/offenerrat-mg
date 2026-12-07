@@ -22,6 +22,8 @@ import {
   PARTIES,
   TOPICS,
   disrupt,
+  gremiumOf,
+  GREMIUM_NAMES,
   members,
   partyColor,
   people,
@@ -106,7 +108,19 @@ export function MemberPage({ person }: { person: Person }) {
     )
     const span = yearSpan(sp.map(r => r[0]))
     const spokeIn = new Set(sp.map(r => r[0]))
-    const withMinutes = sessions.filter(s => s.hasMinutes && span && s.year >= span[0] && s.year <= span[1]).length
+    // Gremien the person spoke in: [gremium, Wortmeldungen, sessions], most first
+    const byGremium = new Map<number, { n: number; ses: Set<number> }>()
+    for (const [s] of sp) {
+      const g = byGremium.get(sessions[s].gremium) ?? { n: 0, ses: new Set<number>() }
+      g.n++
+      g.ses.add(s)
+      byGremium.set(sessions[s].gremium, g)
+    }
+    const gremien = [...byGremium.entries()].map(([g, v]) => ({ g, n: v.n, ses: v.ses.size })).sort((a, b) => b.n - a.n)
+    // only sessions of those Gremien count: nobody sits in every committee
+    const withMinutes = sessions.filter(
+      s => s.hasMinutes && byGremium.has(s.gremium) && span && s.year >= span[0] && s.year <= span[1],
+    ).length
     // per year, stacked by Fraktion
     const years = span ? Array.from({ length: span[1] - span[0] + 1 }, (_, i) => span[0] + i) : []
     const rows = new Map<number, Record<string, number>>(years.map(y => [y, { year: y }]))
@@ -144,6 +158,7 @@ export function MemberPage({ person }: { person: Person }) {
       span,
       spokeIn,
       withMinutes,
+      gremien,
       perYear: [...rows.values()],
       recent,
       similar,
@@ -156,7 +171,7 @@ export function MemberPage({ person }: { person: Person }) {
 
   return (
     <>
-      <PageHero eyebrow="Ratsmitglied" title={person.name}>
+      <PageHero eyebrow={members[ids[0]].sb ? 'Sachkundige Bürger*in' : 'Ratsmitglied'} title={person.name}>
         <div className="flex flex-wrap items-center gap-1.5">
           {d.byParty.map((b, i) => (
             <Fragment key={b.id}>
@@ -181,7 +196,7 @@ export function MemberPage({ person }: { person: Person }) {
           [nf.format(d.spokeIn.size), 'Sitzungen mit Wortmeldung'],
           [
             d.withMinutes ? fmtPct(d.spokeIn.size / d.withMinutes) : '–',
-            'der protokollierten Sitzungen im aktiven Zeitraum',
+            'der protokollierten Sitzungen der eigenen Gremien im aktiven Zeitraum',
           ],
           [
             d.main.rank ? `${d.main.rank}. von ${d.main.of}` : '–',
@@ -250,6 +265,7 @@ export function MemberPage({ person }: { person: Person }) {
                 <TableRow key={r.s}>
                   <TableCell className="align-top tabular-nums">
                     <SourceLink s={r.s}>{fmtDate(sessions[r.s].date)}</SourceLink>
+                    <div className="max-w-40 text-xs whitespace-normal text-muted-foreground">{gremiumOf(r.s)}</div>
                   </TableCell>
                   <TableCell className="whitespace-normal">
                     <div className="flex flex-wrap gap-x-3 gap-y-1">
@@ -271,9 +287,29 @@ export function MemberPage({ person }: { person: Person }) {
           </Table>
         </Section>
         <div className="flex flex-col gap-4">
+          <Section title="Gremien" description="Wortmeldungen in Rat und Ausschüssen">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Gremium</TableHead>
+                  <TableHead className="text-right">Wortm.</TableHead>
+                  <TableHead className="text-right">Sitzungen</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {d.gremien.map(r => (
+                  <TableRow key={r.g}>
+                    <TableCell className="whitespace-normal">{GREMIUM_NAMES[r.g]}</TableCell>
+                    <TableCell className="text-right tabular-nums">{nf.format(r.n)}</TableCell>
+                    <TableCell className="text-right tabular-nums">{nf.format(r.ses)}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </Section>
           <Section
             title="Ähnliches Themenprofil"
-            description={`Ratsmitglieder, deren Wortmeldungen sich am ähnlichsten auf die Themen verteilen (ab ${MIN_FOR_SIMILAR} inhaltlichen Wortmeldungen)`}
+            description={`Personen, deren Wortmeldungen sich am ähnlichsten auf die Themen verteilen (ab ${MIN_FOR_SIMILAR} inhaltlichen Wortmeldungen)`}
           >
             {d.similar.length === 0 ? (
               <Note>Zu wenige Wortmeldungen für einen Vergleich.</Note>

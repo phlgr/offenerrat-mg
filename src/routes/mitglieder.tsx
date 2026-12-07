@@ -7,7 +7,7 @@ export const Route = createFileRoute('/mitglieder')({
   head: () => ({
     meta: meta(
       `Mitglieder & Fraktionen · ${SITE}`,
-      'Alle Ratsmitglieder und Fraktionen im Rat der Stadt Mönchengladbach seit 2003 mit Wortmeldungen, Themenschwerpunkten und aktiven Jahren.',
+      'Alle Ratsmitglieder, sachkundigen Bürger*innen und Fraktionen in Rat und Ausschüssen der Stadt Mönchengladbach seit 2003 mit Wortmeldungen, Themenschwerpunkten und aktiven Jahren.',
     ),
   }),
   component: MembersIndex,
