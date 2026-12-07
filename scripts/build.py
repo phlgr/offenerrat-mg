@@ -1,4 +1,4 @@
-import re,glob,json,collections,sys,os
+import re,glob,json,collections,sys,os,bisect
 S=sys.argv[1]
 sess=json.load(open(f'{S}/sessions.json'))
 def norm(t):
@@ -156,15 +156,23 @@ for x in sess:
   if x['start'] and x['end']:
     a=[int(v) for v in x['start'].split(':')]; b=[int(v) for v in x['end'].split(':')]; dur=(b[0]*60+b[1])-(a[0]*60+a[1]); dur=dur if dur>0 else None
   f=f'{S}/txt/{iso}.txt'
-  srec=dict(d=iso,wp=wp(iso),dur=dur,prot=os.path.exists(f))
+  pdf=next((i for i,l in x['docs'] if 'Niederschrift' in l),None)
+  srec=dict(d=iso,wp=wp(iso),dur=dur,prot=os.path.exists(f),pdf=pdf)
   recs['sessions'].append(srec)
   if not srec['prot']: continue
-  t=norm(open(f).read()); srec['words']=len(t.split())
+  raw=open(f).read(); t=norm(raw); srec['words']=len(t.split())
+  # pdftotext separates pages by \f: offsets of each page start in the normalized text
+  pstart=[0]; cut=0
+  for pg in raw.split('\f')[:-1]: cut+=len(pg)+1; pstart.append(len(norm(raw[:cut])))
+  def page(pos): return bisect.bisect_right(pstart,pos)
   # skip TOC: body starts at first Abstimmungsergebnis minus ~ 3000 chars? use position of "Tagesordnung" end: first occurrence of 'Abstimmungsergebnis'
   first=t.find('Abstimmungsergebnis')
   # body start = last occurrence of first item heading pattern before first vote
   segs=re.split(r'Abstimmungsergebnis',t)
   # first segment includes attendance+TOC: keep only last 3000 chars
+  segoff=[];o=0
+  for sg in segs: segoff.append(o); o+=len(sg)+len('Abstimmungsergebnis')
+  segoff[0]=max(0,len(segs[0])-3000)
   segs[0]=segs[0][-3000:]
   lasttp=None
   for i,seg in enumerate(segs):
@@ -190,7 +198,7 @@ for x in sess:
     nxt=segs[i+1][:0]
     tp=topic(title,seg)
     seen=set()
-    for _,k,stated,_ in speaking(seg,refs(seg,iso)):
+    for pos,k,stated,_ in speaking(seg,refs(seg,iso)):
       if k is None: continue
       if stated and not party_ok(stated,srec['wp']): stated=None
       # the timeline already contains every stated label; using it (rather than this mention's own
@@ -198,7 +206,7 @@ for x in sess:
       p=party_at(k,iso) or stated
       if not p: continue
       if stated: members[(R.name(k),srec['wp'])][p]+=1
-      if k not in seen: seen.add(k); recs['speech'].append([iso,R.name(k),p,tp])
+      if k not in seen: seen.add(k); recs['speech'].append([iso,R.name(k),p,tp,page(segoff[i]+pos)])
     # disruptions
     low=seg.lower()
     for typ,rx in DIS:
@@ -213,7 +221,7 @@ for x in sess:
         else:
           ps=parties(ctx[150:300])
           if len(ps)==1: who=[None,ps[0]]
-        recs['disrupt'].append([iso,typ,who[0] if who else None,who[1] if who else None,tp])
+        recs['disrupt'].append([iso,typ,who[0] if who else None,who[1] if who else None,tp,page(segoff[i]+md.start())])
 # normalize motions dedupe by (iso, date, parties)
 u={};[u.setdefault((m[0],m[4],tuple(m[1])),m) for m in recs['motions']]; recs['motions']=list(u.values())
 recs['topics']=TOPK+['Sonstiges']
