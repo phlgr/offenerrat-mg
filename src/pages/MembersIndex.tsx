@@ -2,36 +2,55 @@ import { Link } from '@tanstack/react-router'
 import { Search } from 'lucide-react'
 import { useMemo, useState } from 'react'
 
-import { ChipFilter, Dot, Note, PartyChip, Section } from '@/components/Shared'
+import { ChipFilter, Dot, FilterField, Note, PartyChip, Section } from '@/components/Shared'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { MAIN_PARTIES, PARTIES, TOPICS, members, partyColor, people, personOf, speech } from '@/data'
+import {
+  MAIN_PARTIES,
+  PARTIES,
+  TOPICS,
+  WPS,
+  WP_LABEL,
+  members,
+  partyColor,
+  people,
+  personOf,
+  sessions,
+  speech,
+} from '@/data'
 import { focusTopic, nf, spanLabel, topicCounts, yearSpan } from '@/stats'
 import { memberLink, partyLink } from '@/ui'
 
-const rows = (() => {
-  const all = topicCounts(speech)
+/** Rows and Fraktion totals for the speech of the selected Wahlperioden (empty = all). */
+function compute(wps: string[]) {
+  const sp = wps.length ? speech.filter(r => wps.includes(sessions[r[0]].wp)) : speech
+  const all = topicCounts(sp)
   const by = people.map(() => [] as typeof speech)
-  for (const r of speech) by[personOf[r[1]]].push(r)
-  return people
+  for (const r of sp) by[personOf[r[1]]].push(r)
+  const rows = people
     .map((p, i) => {
-      const sp = by[i]
-      const n = (id: number) => sp.filter(r => r[1] === id).length
-      const ids = [...p.ids].sort((a, b) => n(b) - n(a))
-      return { p, ids, n: sp.length, span: yearSpan(sp.map(r => r[0])), focus: focusTopic(topicCounts(sp), all) }
+      const own = by[i]
+      const n = (id: number) => own.filter(r => r[1] === id).length
+      // only the Fraktionen the person spoke for within the selection
+      const ids = p.ids.filter(id => n(id) > 0).sort((a, b) => n(b) - n(a))
+      return { p, ids, n: own.length, span: yearSpan(own.map(r => r[0])), focus: focusTopic(topicCounts(own), all) }
     })
     .filter(r => r.n > 0)
     .sort((a, b) => b.n - a.n)
-})()
-const partyTotals = PARTIES.map((_, p) => ({
-  n: speech.filter(r => members[r[1]].party === p).length,
-  people: rows.filter(r => r.ids.some(id => members[id].party === p)).length,
-}))
+  const partyTotals = PARTIES.map((_, p) => ({
+    n: sp.filter(r => members[r[1]].party === p).length,
+    people: rows.filter(r => r.ids.some(id => members[id].party === p)).length,
+  }))
+  return { rows, partyTotals }
+}
+const ALL = compute([])
 
 export function MembersIndex() {
   const [q, setQ] = useState('')
   const [party, setParty] = useState<number | null>(null)
+  const [wps, setWps] = useState<string[]>([])
+  const { rows, partyTotals } = useMemo(() => (wps.length ? compute(wps) : ALL), [wps])
   const list = useMemo(() => {
     const needle = q.trim().toLowerCase()
     return rows.filter(
@@ -39,13 +58,25 @@ export function MembersIndex() {
         (!needle || r.p.name.toLowerCase().includes(needle)) &&
         (party === null || r.ids.some(id => members[id].party === party)),
     )
-  }, [q, party])
+  }, [rows, q, party])
 
   return (
     <>
-      <div className="flex flex-col gap-1">
-        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Mitglieder &amp; Fraktionen</h1>
-        <p className="text-sm text-muted-foreground">Profilseiten mit Themen, Aktivität, Anträgen und Kooperationen</p>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="flex flex-col gap-1">
+          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Mitglieder &amp; Fraktionen</h1>
+          <p className="text-sm text-muted-foreground">
+            Profilseiten mit Themen, Aktivität, Anträgen und Kooperationen
+          </p>
+        </div>
+        <FilterField label="Wahlperiode">
+          <ChipFilter
+            label="Wahlperiode"
+            value={wps}
+            onChange={setWps}
+            options={WPS.map(w => ({ v: w as string, label: w, title: WP_LABEL[w] }))}
+          />
+        </FilterField>
       </div>
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
@@ -75,7 +106,7 @@ export function MembersIndex() {
 
       <Section
         title="Ratsmitglieder"
-        description={`${rows.length} Personen mit mindestens einer Wortmeldung, 2003–2026. Schwerpunkt = im Vergleich zum Rat überdurchschnittlich häufiges Thema`}
+        description={`${rows.length} Personen mit mindestens einer Wortmeldung, ${wps.length ? `Wahlperiode ${WPS.filter(w => wps.includes(w)).join(', ')}` : '2003–2026'}. Schwerpunkt = im Vergleich zum Rat überdurchschnittlich häufiges Thema`}
       >
         <div className="mb-3 flex flex-wrap items-center gap-3">
           <div className="relative w-full sm:w-64">
@@ -95,6 +126,7 @@ export function MembersIndex() {
             onChange={v => setParty(v.length ? v[v.length - 1] : null)}
             options={MAIN_PARTIES.map(p => ({
               v: p,
+              disabled: partyTotals[p].people === 0 && party !== p,
               label: (
                 <>
                   <Dot color={partyColor(p)} className="size-2" />
