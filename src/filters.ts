@@ -124,13 +124,15 @@ export function useFiltered(f: Filters) {
     const sOk = sessions.map(s => inRange(f, s.date) && partySeatedIn(s.wp) && gOk(s.gremium))
     const pOk = (p: number) => f.parties.length === 0 || f.parties.includes(p)
     const tOk = (t: number) => f.topics.length === 0 || f.topics.includes(t)
+    const gOkM = (m: number) => f.gender === null || members[m].gender === f.gender
+    const spAllTopics = speech.filter(([s, m]) => sOk[s] && pOk(members[m].party) && gOkM(m))
     const spAnyGender = speech.filter(([s, m, t]) => sOk[s] && tOk(t) && pOk(members[m].party))
-    const sp = f.gender === null ? spAnyGender : spAnyGender.filter(([, m]) => members[m].gender === f.gender)
+    const sp = spAnyGender.filter(([, m]) => gOkM(m))
     const mo = motions.filter(([s, ps, t]) => sOk[s] && tOk(t) && (f.parties.length === 0 || ps.some(pOk)))
     const vo = votes.filter(([s, , t]) => sOk[s] && tOk(t))
     const di = disrupt.filter(([s, , , p, t]) => sOk[s] && tOk(t) && (f.parties.length === 0 || (p >= 0 && pOk(p))))
     const ses = sessions.map((s, i) => ({ ...s, i })).filter(s => sOk[s.i])
-    return { sp, spAnyGender, mo, vo, di, ses, sOk }
+    return { sp, spAnyGender, spAllTopics, mo, vo, di, ses, sOk }
   }, [f])
 }
 export type Filtered = ReturnType<typeof useFiltered>
