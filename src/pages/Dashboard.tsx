@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import { X } from 'lucide-react'
-import { memo, useDeferredValue } from 'react'
+import { Suspense, memo, useDeferredValue } from 'react'
 
 import {
   Disruptions,
@@ -88,46 +88,58 @@ const Panels = memo(function Panels({ f, set }: { f: Filters; set: (f: Filters) 
         ]}
       />
 
-      <Grid>
-        <TopicProfile d={d} f={f} set={set} />
-        <Disruptions d={d} f={f} set={set} />
-      </Grid>
-      <TopicTrends d={d} f={f} set={set} />
-      <Grid>
-        <SpeechTimeline d={d} />
-        <MemberTable d={d} />
-      </Grid>
-      <Grid>
-        <Gender d={d} f={f} set={set} />
-        <VoteOutcomes d={d} />
-      </Grid>
-      <Grid>
-        <MotionSuccess d={d} />
-        <Alliances d={d} f={f} set={set} />
-      </Grid>
-      <Grid>
-        <SessionLength d={d} />
-        <Section title="Methodik">
-          <div className="flex flex-col gap-2 text-xs leading-relaxed text-muted-foreground">
-            <p>
-              Quelle: öffentliche Niederschriften des Rats und seiner Ausschüsse im Ratsinformationssystem
-              Mönchengladbach ({nf.format(withMinutes)} von {nf.format(sessions.length)} Sitzungen haben ein
-              öffentliches Protokoll). Alle Werte wurden automatisch per Textmuster extrahiert und sind Näherungen.
-            </p>
-            <p>
-              <b className="text-foreground">Wortmeldung</b> = ein Mitglied wird bei einem Beratungspunkt als Redner
-              genannt, höchstens einmal pro Punkt. <b className="text-foreground">Fraktion</b> = die Fraktion der Person
-              am Tag der Sitzung. <b className="text-foreground">Themen</b> werden über Stichwörter zugeordnet. Wie
-              ausführlich Redner genannt werden, schwankt zwischen Jahren und Gremien.
-            </p>
-            <p>
-              <Link to="/methodik" className="font-medium text-foreground underline underline-offset-4">
-                Ausführliche Methodik: Quellen, Regeln und Grenzen →
-              </Link>
-            </p>
-          </div>
-        </Section>
-      </Grid>
+      <Suspense>
+        <Grid>
+          <TopicProfile d={d} f={f} set={set} />
+          <Disruptions d={d} f={f} set={set} />
+        </Grid>
+      </Suspense>
+      <Suspense>
+        <TopicTrends d={d} f={f} set={set} />
+      </Suspense>
+      <Suspense>
+        <Grid>
+          <SpeechTimeline d={d} />
+          <MemberTable d={d} />
+        </Grid>
+      </Suspense>
+      <Suspense>
+        <Grid>
+          <Gender d={d} f={f} set={set} />
+          <VoteOutcomes d={d} />
+        </Grid>
+      </Suspense>
+      <Suspense>
+        <Grid>
+          <MotionSuccess d={d} />
+          <Alliances d={d} f={f} set={set} />
+        </Grid>
+      </Suspense>
+      <Suspense>
+        <Grid>
+          <SessionLength d={d} />
+          <Section title="Methodik">
+            <div className="flex flex-col gap-2 text-xs leading-relaxed text-muted-foreground">
+              <p>
+                Quelle: öffentliche Niederschriften des Rats und seiner Ausschüsse im Ratsinformationssystem
+                Mönchengladbach ({nf.format(withMinutes)} von {nf.format(sessions.length)} Sitzungen haben ein
+                öffentliches Protokoll). Alle Werte wurden automatisch per Textmuster extrahiert und sind Näherungen.
+              </p>
+              <p>
+                <b className="text-foreground">Wortmeldung</b> = ein Mitglied wird bei einem Beratungspunkt als Redner
+                genannt, höchstens einmal pro Punkt. <b className="text-foreground">Fraktion</b> = die Fraktion der
+                Person am Tag der Sitzung. <b className="text-foreground">Themen</b> werden über Stichwörter zugeordnet.
+                Wie ausführlich Redner genannt werden, schwankt zwischen Jahren und Gremien.
+              </p>
+              <p>
+                <Link to="/methodik" className="font-medium text-foreground underline underline-offset-4">
+                  Ausführliche Methodik: Quellen, Regeln und Grenzen →
+                </Link>
+              </p>
+            </div>
+          </Section>
+        </Grid>
+      </Suspense>
     </>
   )
 })
