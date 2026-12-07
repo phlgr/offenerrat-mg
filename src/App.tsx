@@ -109,12 +109,12 @@ function Dashboard({ f, setF }: { f: Filters; setF: (f: Filters) => void }) {
           <p className="note">
             Quelle: öffentliche Niederschriften des Rats im Ratsinformationssystem Mönchengladbach (136 von 152 Sitzungen haben ein öffentliches Protokoll).
             Alle Werte wurden automatisch per Textmuster extrahiert und sind Näherungen.
-            <b> Wortmeldung</b> = ein Mitglied wird bei einem Beratungspunkt mit Namen genannt.
+            <b> Wortmeldung</b> = ein Mitglied wird bei einem Beratungspunkt als Redner genannt (einzeln, z.&nbsp;B. „RH X erklärt …“, oder in der Liste der Diskussionsteilnehmer). Anwesenheits-, Besetzungs- und Wahllisten zählen nicht.
             <b> Themen</b> werden über Stichwörter im Titel und Text des Beratungspunkts zugeordnet.
             <b> Erfolgsquote</b> = Anteil angenommener Anträge, soweit ein Abstimmungsergebnis zugeordnet werden konnte.
             <b> Fraktion</b> = die im Protokoll neben dem Namen genannte Fraktion, sonst die der Person in derselben (oder nächstgelegenen) Wahlperiode; „Andere“ fasst Fraktionslose und Kleingruppen wie ALFA oder Bündnis Deutschland zusammen.
             Ältere Protokolle (vor etwa 2009) nennen Redner seltener, daher sind frühe Jahre unterrepräsentiert.
-            Die Filter für Fraktion und Mitglied wirken auf Wortmeldungen, Anträge und Störfeuer, nicht auf Abstimmungsergebnisse und Sitzungsdauer.
+            Die Filter für Fraktion und Mitglied wirken auf Wortmeldungen, Anträge und Störfeuer; Sitzungen, Abstimmungsergebnisse und Sitzungsdauer werden nur auf die Wahlperioden eingeschränkt, in denen Fraktion bzw. Mitglied im Rat saßen. Konstituierende Sitzungen (2004, 2009, 2014, 2025) haben viele Wahl-Tagesordnungspunkte mit jeweils eigener Rednerliste und fallen daher bei den Wortmeldungen auf.
           </p>
         </div>
       </div>
