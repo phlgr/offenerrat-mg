@@ -1,15 +1,20 @@
 import { createRootRoute } from '@tanstack/react-router'
-import appCss from '@/index.css?url'
+
 import { Layout, NotFound, RootDocument } from '@/components/Layout'
-import { SITE, meta } from '@/meta'
 import { sessions } from '@/data'
+import { SITE, meta } from '@/meta'
+
+import appCss from '@/index.css?url'
 
 export const Route = createRootRoute({
   head: () => ({
     meta: [
       { charSet: 'utf-8' },
       { name: 'viewport', content: 'width=device-width, initial-scale=1' },
-      ...meta(SITE, `Interaktive Auswertung von ${sessions.length} Ratssitzungen in Mönchengladbach (2003–2026): Wortmeldungen, Themen, Anträge, Abstimmungen und Störfeuer je Fraktion und Ratsmitglied.`),
+      ...meta(
+        SITE,
+        `Interaktive Auswertung von ${sessions.length} Ratssitzungen in Mönchengladbach (2003–2026): Wortmeldungen, Themen, Anträge, Abstimmungen und Störfeuer je Fraktion und Ratsmitglied.`,
+      ),
     ],
     links: [{ rel: 'stylesheet', href: appCss }],
   }),

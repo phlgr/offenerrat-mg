@@ -1,7 +1,8 @@
 import { createFileRoute, notFound } from '@tanstack/react-router'
+
 import { people } from '@/data'
-import { MemberPage } from '@/pages/MemberPage'
 import { memberMeta } from '@/meta'
+import { MemberPage } from '@/pages/MemberPage'
 
 export const Route = createFileRoute('/mitglied/$slug')({
   // data is bundled, so the loader only looks the person up (and 404s for unknown slugs)
