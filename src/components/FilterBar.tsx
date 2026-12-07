@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { ChevronDown, RotateCcw } from 'lucide-react'
-import { MAIN_PARTIES, PARTIES, TOPICS, WPS, WP_LABEL, YEARS, memberWps, members, partyColor, partyWps, sessions, speech } from '@/data'
+import { GENDERS, GENDER_LABEL, MAIN_PARTIES, PARTIES, genderColor, TOPICS, WPS, WP_LABEL, YEARS, memberWps, members, partyColor, partyWps, sessions, speech } from '@/data'
 import type { Filters } from '@/filters'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
@@ -18,10 +18,11 @@ export function FilterBar({ f, set, reset, dirty }: Props) {
       const ses = sessions[s]
       if ((f.wps.length && !f.wps.includes(ses.wp)) || ses.year < f.from || ses.year > f.to) continue
       if (f.parties.length && !f.parties.includes(members[m].party)) continue
+      if (f.gender !== null && members[m].gender !== f.gender) continue
       cnt.set(m, (cnt.get(m) ?? 0) + 1)
     }
     return [...cnt.entries()].sort((a, b) => b[1] - a[1])
-  }, [f.wps, f.from, f.to, f.parties])
+  }, [f.wps, f.from, f.to, f.parties, f.gender])
 
   const seated = (w: string) => (f.member !== null ? memberWps[f.member].has(w)
     : f.parties.length === 0 || f.parties.some(p => partyWps[p].has(w)))
@@ -44,6 +45,15 @@ export function FilterBar({ f, set, reset, dirty }: Props) {
         <FilterField label="Fraktion">
           <ChipFilter label="Fraktion" value={f.parties} onChange={parties => set({ ...f, parties, member: null })}
             options={MAIN_PARTIES.map(p => ({ v: p, label: <><Dot color={partyColor(p)} className="size-2" />{PARTIES[p]}</> }))} />
+        </FilterField>
+        <FilterField label="Geschlecht">
+          <ChipFilter label="Geschlecht" value={f.gender === null ? [] : [f.gender]}
+            onChange={vs => {
+              // single choice: the newly pressed chip wins, pressing the active one clears it
+              const gender = vs.find(v => v !== f.gender) ?? null
+              set({ ...f, gender, member: f.member !== null && gender !== null && members[f.member].gender !== gender ? null : f.member })
+            }}
+            options={GENDERS.map(g => ({ v: g as number, label: <><Dot color={genderColor(g)} className="size-2" />{GENDER_LABEL[g]}</> }))} />
         </FilterField>
         <FilterField label="Mitglied">
           <Select value={f.member === null ? ALL : String(f.member)} onValueChange={v => set({ ...f, member: v === ALL ? null : +v })}>
