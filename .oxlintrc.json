@@ -5,7 +5,10 @@
     "correctness": "error",
     "suspicious": "error"
   },
-  "env": { "browser": true, "es2024": true },
+  "env": {
+    "browser": true,
+    "es2024": true
+  },
   "options": {
     "typeAware": true,
     "typeCheck": true,
@@ -13,13 +16,21 @@
     "reportUnusedDisableDirectives": "error"
   },
   "settings": {
-    "react": { "version": "19" }
+    "react": {
+      "version": "19"
+    }
   },
   "ignorePatterns": ["dist", ".output", ".tanstack", "src/routeTree.gen.ts", "work"],
   "rules": {
     "react/rules-of-hooks": "error",
     "react/exhaustive-deps": "error",
-    "react/only-export-components": ["error", { "allowConstantExport": true, "allowExportNames": ["Route"] }],
+    "react/only-export-components": [
+      "error",
+      {
+        "allowConstantExport": true,
+        "allowExportNames": ["Route"]
+      }
+    ],
     "react/react-in-jsx-scope": "off",
     "import/no-cycle": "error",
     "import/no-duplicates": "error",
@@ -29,11 +40,21 @@
     "typescript/no-misused-promises": "error",
     "typescript/await-thenable": "error",
     "typescript/no-unnecessary-type-assertion": "error",
-    "eslint/no-console": ["error", { "allow": ["warn", "error"] }],
+    "eslint/no-console": [
+      "error",
+      {
+        "allow": ["warn", "error"]
+      }
+    ],
     "eslint/eqeqeq": ["error", "smart"],
     "unicorn/no-array-sort": "off",
     "unicorn/no-array-reverse": "off",
-    "react/no-unstable-nested-components": ["error", { "allowAsProps": true }],
+    "react/no-unstable-nested-components": [
+      "error",
+      {
+        "allowAsProps": true
+      }
+    ],
     "typescript/no-unsafe-type-assertion": "off",
     "typescript/consistent-return": "off",
     "jsx-a11y/prefer-tag-over-role": "off"
@@ -50,12 +71,20 @@
     },
     {
       "files": ["vite.config.ts"],
-      "env": { "node": true, "browser": false }
+      "env": {
+        "node": true,
+        "browser": false
+      }
     },
     {
-      "files": ["scripts/**"],
-      "env": { "node": true, "browser": false },
-      "rules": { "eslint/no-console": "off" }
+      "files": ["scripts/**", "tests/**"],
+      "env": {
+        "node": true,
+        "browser": false
+      },
+      "rules": {
+        "eslint/no-console": "off"
+      }
     }
   ]
 }
