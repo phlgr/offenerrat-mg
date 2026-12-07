@@ -63,8 +63,9 @@ def refs(seg,iso,learn=False):
       if len(ps)==1: stated=ps[0]; break
     k,_=R.resolve(iso,mt.group(1),text,stated,learn)
     if k is None and R.status=='unknown' and stated and len([t for t in toks if t!=','])==1:
-      # not seated around that time per the attendance lists: use the one person with that surname, if unique
-      k=R.unique_surname(toks[0]) or toks[0]
+      # not found where expected: the one person with that surname, else a misspelling of someone
+      # seated in that session ("Paul" for Pauls). Never invent a surname-only person.
+      k=R.unique_surname(toks[0]) or R.near_surname(iso,toks[0],stated)
     end=mt.end()+len(consumed)+(pm.end() if pm else 0)
     out.append((mt.start(),k,stated,end))
   return out
