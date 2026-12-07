@@ -84,6 +84,7 @@ class Resolver:
     self.wp=dict(wpr)
     self.gender=collections.defaultdict(collections.Counter)   # key -> m/f counts
     self.party=collections.defaultdict(collections.Counter)    # (key,wp) -> party counts
+    self.dated=collections.defaultdict(lambda: collections.defaultdict(collections.Counter))  # key -> iso -> party counts
     self.stats=collections.Counter()
 
   @staticmethod
@@ -187,6 +188,6 @@ class Resolver:
     # only learn gender/party from references that are unambiguous by name alone
     if learn and len([x for x in cands if filters[0](x)])==1:
       if g: self.gender[k][g]+=1
-      if party: self.party[(k,self.wp_of(iso))][party]+=1
+      if party: self.party[(k,self.wp_of(iso))][party]+=1; self.dated[k][iso][party]+=1
     self.stats['resolved']+=1; self.status='resolved'
     return k,rest

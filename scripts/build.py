@@ -3,7 +3,7 @@ S=sys.argv[1]
 sess=json.load(open(f'{S}/sessions.json'))
 def norm(t):
   t=re.sub(r'-\n\s*(?=[a-zäöüß])','',t); t=re.sub(r'(?<=[a-zäöüß])-\n\s*(?=[A-ZÄÖÜ][a-zäöüß])','-',t); t=re.sub(r'\n\s*(Seite )?\d+\s*\n','\n',t); return re.sub(r'\s+',' ',t)
-PR=[('CDU',r'\bCDU\b'),('SPD',r'\bSPD\b'),('Grüne',r'GR[ÜU]NE|Grüne|Grünen|B[ÜU]NDNIS 90|Bündnis 90'),('FDP',r'\bFDP\b'),('Linke',r'LINKE|Linke|LiNKE'),('AfD',r'\bAfD\b'),('FWG',r'\bFWG\b'),('Piraten',r'Piraten|PiPa'),('Volt',r'VOLT|Volt\b'),('Andere',r'B[ÜU]NDNIS DEUTSCHLAND|Bündnis Deutschland|\bALFA\b|\bLKR\b|[Ff]raktionslos')]
+PR=[('CDU',r'\bCDU\b'),('SPD',r'\bSPD\b'),('Grüne',r'GR[ÜU]NE|Grüne|Grünen|B[ÜU]NDNIS 90|Bündnis 90'),('FDP',r'\bFDP\b'),('Linke',r'LINKE|Linke|LiNKE'),('AfD',r'\bAfD\b'),('FWG',r'\bFWG\b'),('Piraten',r'Piraten|PiPa'),('Volt',r'VOLT|Volt\b'),('Andere',r'B[ÜU]NDNIS DEUTSCHLAND|Bündnis Deutschland|\bALFA\b|\bLKR\b|\bLi[Ll][Oo]\b|[Ff]raktionslos')]
 def parties(s):
   ps=[p for p,r in PR if re.search(r,s)]
   if 'Andere' in ps and len(ps)>1: ps.remove('Andere')
@@ -113,6 +113,37 @@ def party_of(k,w):
           p=c.most_common(1)[0][0]
           if party_ok(p,w): return p
   return None
+_TL={}
+def timeline(k):
+  """[(iso, party)] per session in which k's Fraktion is stated. Within a Wahlperiode, an isolated
+  label that differs from both the previous and the next labelled session (which agree) is treated
+  as a mislabel; anything else stands – so real switches (Gutowski: Piraten -> FDP in Dec 2016) and
+  sparse but correct labels (Schoutz: AfD in 2014) are kept."""
+  if k not in _TL:
+    overall=collections.Counter()
+    for c in R.dated.get(k,{}).values(): overall.update(c)
+    raw=[]
+    for d,c in sorted(R.dated.get(k,{}).items()):
+      ok={q:n for q,n in c.items() if party_ok(q,wp(d))}
+      if not ok: continue
+      top=max(ok.values()); tied=[q for q,n in ok.items() if n==top]
+      # tie within a session: stay with the previous session's Fraktion, else the overall dominant one
+      p=raw[-1][1] if raw and raw[-1][1] in tied else max(tied,key=lambda q:overall[q])
+      raw.append((d,p))
+    out=[]
+    for i,(d,p) in enumerate(raw):
+      prev=raw[i-1] if i>0 and wp(raw[i-1][0])==wp(d) else None
+      nxt=raw[i+1] if i+1<len(raw) and wp(raw[i+1][0])==wp(d) else None
+      out.append((d,prev[1] if prev and nxt and prev[1]==nxt[1]!=p else p))
+    _TL[k]=out
+  return _TL[k]
+def party_at(k,iso):
+  """Fraktion of k at a session: the smoothed stated Fraktion at or before that date within the same
+  Wahlperiode (else the next one after it), falling back to party_of for WPs without any label."""
+  w=wp(iso); tl=[(d,p) for d,p in timeline(k) if wp(d)==w]
+  if not tl: return party_of(k,w)
+  before=[p for d,p in tl if d<=iso]
+  return before[-1] if before else tl[0][1]
 for iso,raw in RAW.items(): refs(norm(raw),iso,learn=True)
 R.stats.clear()
 members=collections.defaultdict(collections.Counter)
@@ -161,11 +192,9 @@ for x in sess:
     for _,k,stated,_ in speaking(seg,refs(seg,iso)):
       if k is None: continue
       if stated and not party_ok(stated,srec['wp']): stated=None
-      p=stated or party_of(k,srec['wp'])
-      # a lone stated party that contradicts what the minutes say about this person in this WP
-      # is almost always the neighbour's label – fall back to the dominant Fraktion
-      c=R.party.get((k,srec['wp']))
-      if stated and c and c[stated]/sum(c.values())<0.25: p=c.most_common(1)[0][0]
+      # the timeline already contains every stated label; using it (rather than this mention's own
+      # label) drops the occasional neighbour's label and handles switches within a Wahlperiode
+      p=party_at(k,iso) or stated
       if not p: continue
       if stated: members[(R.name(k),srec['wp'])][p]+=1
       if k not in seen: seen.add(k); recs['speech'].append([iso,R.name(k),p,tp])
@@ -175,7 +204,7 @@ for x in sess:
       for md in re.finditer(rx,low):
         ctx=seg[max(0,md.start()-220):md.end()+60]
         off=md.start()-max(0,md.start()-220); who=None
-        sp=[(q,k,st or party_of(k,srec['wp'])) for q,k,st,_ in refs(ctx,iso) if k]
+        sp=[(q,k,party_at(k,iso) or st) for q,k,st,_ in refs(ctx,iso) if k]
         sp=[x for x in sp if x[2]]
         if sp:
           q,k,p=min(sp,key=lambda x:abs(x[0]-off))
