@@ -2,7 +2,7 @@
 import json,sys
 src,dst=sys.argv[1],sys.argv[2]
 r=json.load(open(src))
-PARTIES=['SPD','CDU','Grüne','Linke','FDP','AfD','FWG','Piraten','Volt']
+PARTIES=['SPD','CDU','Grüne','Linke','FDP','AfD','FWG','Piraten','Volt','Andere']
 OUT=['Einstimmig','Mehrheitlich','Abgelehnt','Kenntnisnahme','Vertagt','Sonstiges']
 DIS=['Geschäftsordnungsantrag','Getrennte/geheime Abstimmung beantragt','Persönliche Erklärung','Zwischenruf','Ordnungsruf']
 T=r['topics']

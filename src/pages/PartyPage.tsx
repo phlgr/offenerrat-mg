@@ -1,0 +1,167 @@
+import { useMemo, useState } from 'react'
+import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts'
+import { DISRUPT_TYPES, OUTCOMES, PARTIES, TOPICS, WPS, WP_LABEL, disrupt, members, motions, partyColor, partyWps, sessions, speech } from '@/data'
+import { fmtDate, fmtPct, focusTopic, nf, spanLabel, topicCounts, yearSpan } from '@/stats'
+import { BarRow, ChipFilter, Dot, FilterField, Grid, Kpis, MemberLink, Note, PageHero, PartyChip, Section, Segmented, TopicBars } from '@/components/Shared'
+import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { Badge } from '@/components/ui/badge'
+import { axis } from '@/ui'
+
+const OUTCOME_GROUP = (o: number) => (o <= 1 ? 'angenommen' : o === 2 ? 'abgelehnt' : 'ohne Entscheidung')
+const GROUP_COLOR: Record<string, string> = { angenommen: 'var(--o0)', abgelehnt: 'var(--o1)', 'ohne Entscheidung': 'var(--o3)' }
+
+export function PartyPage({ p }: { p: number }) {
+  const [wps, setWps] = useState<string[]>([])
+  const [metric, setMetric] = useState<'speech' | 'motions'>('speech')
+  const color = partyColor(p)
+
+  const d = useMemo(() => {
+    const sOk = sessions.map(s => (wps.length === 0 || wps.includes(s.wp)) && partyWps[p].has(s.wp))
+    const allSp = speech.filter(r => sOk[r[0]])
+    const sp = allSp.filter(r => members[r[1]].party === p)
+    const allMo = motions.filter(r => sOk[r[0]])
+    const mo = allMo.filter(r => r[1].includes(p))
+    const di = disrupt.filter(r => sOk[r[0]] && r[3] === p)
+    const span = yearSpan(sp.map(r => r[0]).concat(mo.map(r => r[0])))
+    // per year
+    const years = span ? Array.from({ length: span[1] - span[0] + 1 }, (_, i) => span[0] + i) : []
+    const perYear = new Map(years.map(y => [y, { year: y, Wortmeldungen: 0, Anträge: 0 }]))
+    for (const [s] of sp) perYear.get(sessions[s].year)!.Wortmeldungen++
+    for (const [s] of mo) perYear.get(sessions[s].year)!.Anträge++
+    // members
+    const partyCounts = topicCounts(sp)
+    const byMember = new Map<number, typeof sp>()
+    for (const r of sp) { const a = byMember.get(r[1]) ?? []; a.push(r); byMember.set(r[1], a) }
+    const dis = new Map<number, number>(); for (const r of di) if (r[2] >= 0) dis.set(r[2], (dis.get(r[2]) ?? 0) + 1)
+    const people = [...byMember.entries()].map(([m, rows]) => ({
+      m, n: rows.length, span: yearSpan(rows.map(r => r[0])), focus: focusTopic(topicCounts(rows), partyCounts), dis: dis.get(m) ?? 0,
+    })).sort((a, b) => b.n - a.n)
+    // motions
+    const decided = mo.filter(r => r[3] <= 2)
+    const outcome = new Map<string, number>(); for (const r of mo) { const g = OUTCOME_GROUP(r[3]); outcome.set(g, (outcome.get(g) ?? 0) + 1) }
+    const partners = new Map<number, number>(); for (const r of mo) for (const q of r[1]) if (q !== p) partners.set(q, (partners.get(q) ?? 0) + 1)
+    const disByType = DISRUPT_TYPES.map((_, i) => di.filter(r => r[1] === i).length)
+    return {
+      sp, mo, di, span, perYear: [...perYear.values()], people, partyCounts,
+      allCounts: topicCounts(allSp), moCounts: topicCounts(mo), allMoCounts: topicCounts(allMo),
+      shareOfCouncil: allSp.length ? sp.length / allSp.length : 0,
+      rate: decided.length ? decided.filter(r => r[3] !== 2).length / decided.length : null,
+      solo: mo.filter(r => r[1].length === 1).length,
+      outcome, partners: [...partners.entries()].sort((a, b) => b[1] - a[1]), disByType,
+      latest: [...mo].sort((a, b) => sessions[b[0]].date.localeCompare(sessions[a[0]].date)).slice(0, 12),
+    }
+  }, [p, wps])
+
+  const maxPartner = Math.max(1, ...d.partners.map(x => x[1]))
+  const maxDis = Math.max(1, ...d.disByType)
+  const outcomeTotal = [...d.outcome.values()].reduce((a, b) => a + b, 0)
+  const GROUPS = ['angenommen', 'abgelehnt', 'ohne Entscheidung']
+
+  return (
+    <>
+      <PageHero eyebrow="Fraktion" title={<><Dot color={color} className="size-4 rounded" />{PARTIES[p]}</>}
+        aside={(
+          <FilterField label="Wahlperiode">
+            <ChipFilter label="Wahlperiode" value={wps} onChange={setWps}
+              options={WPS.map(w => ({ v: w as string, label: w, disabled: !partyWps[p].has(w),
+                title: partyWps[p].has(w) ? WP_LABEL[w] : `${WP_LABEL[w]}: ${PARTIES[p]} war in dieser Wahlperiode nicht im Rat` }))} />
+          </FilterField>
+        )}>
+        <p className="text-sm text-muted-foreground">Aktiv in den Protokollen: {spanLabel(d.span)}</p>
+      </PageHero>
+
+      <Kpis items={[
+        [nf.format(d.sp.length), 'Wortmeldungen'],
+        [fmtPct(d.shareOfCouncil), 'aller Wortmeldungen im Rat'],
+        [nf.format(d.people.length), 'Mitglieder mit Wortmeldung'],
+        [nf.format(d.mo.length), `Anträge (${d.solo} allein)`],
+        [d.rate === null ? '–' : fmtPct(d.rate), 'Anträge angenommen (von entschiedenen)'],
+        [nf.format(d.di.length), 'Störfeuer-Ereignisse'],
+      ]} />
+
+      <Grid>
+        <Section title="Themen" description="Themenmix der Fraktion, verglichen mit dem ganzen Rat im selben Zeitraum"
+          action={<Segmented label="Grundlage" value={metric} onChange={setMetric} options={[['speech', 'Wortmeldungen'], ['motions', 'Anträge']]} />}>
+          {metric === 'speech'
+            ? <TopicBars counts={d.partyCounts} base={d.allCounts} refLabel="Rat gesamt" color={color} />
+            : <TopicBars counts={d.moCounts} base={d.allMoCounts} refLabel="alle Anträge" color={color} what="Anträgen" />}
+        </Section>
+        <Section title="Aktivität pro Jahr" description="Beratungspunkte mit Wortmeldung eines Fraktionsmitglieds; eigene und gemeinsame Anträge">
+          <p className="mb-1 text-xs font-medium">Wortmeldungen</p>
+          <YearBars data={d.perYear} k="Wortmeldungen" color={color} />
+          <p className="mt-4 mb-1 text-xs font-medium">Anträge</p>
+          <YearBars data={d.perYear} k="Anträge" color={color} />
+        </Section>
+      </Grid>
+
+      <Section title="Mitglieder" description={`Alle Mitglieder mit Wortmeldung für die Fraktion ${PARTIES[p]}. Schwerpunkt = Thema, das bei der Person deutlich häufiger vorkommt als in der Fraktion. Klick öffnet das Profil`}>
+        <Table>
+          <TableHeader><TableRow><TableHead>#</TableHead><TableHead>Name</TableHead><TableHead className="text-right">Wortmeldungen</TableHead><TableHead>Schwerpunkt</TableHead><TableHead className="text-right">Störfeuer</TableHead><TableHead>aktiv</TableHead></TableRow></TableHeader>
+          <TableBody>{d.people.map((r, i) => (
+            <TableRow key={r.m}>
+              <TableCell className="text-muted-foreground tabular-nums">{i + 1}</TableCell><TableCell><MemberLink m={r.m} party={false} /></TableCell>
+              <TableCell className="text-right tabular-nums">{r.n}</TableCell><TableCell className="whitespace-normal text-muted-foreground">{r.focus === null ? '–' : TOPICS[r.focus]}</TableCell>
+              <TableCell className="text-right tabular-nums">{r.dis || ''}</TableCell><TableCell className="text-muted-foreground tabular-nums">{spanLabel(r.span)}</TableCell>
+            </TableRow>
+          ))}</TableBody>
+        </Table>
+      </Section>
+
+      <Grid>
+        <div className="flex flex-col gap-4">
+          <Section title="Anträge" description={`Ergebnis der ${nf.format(outcomeTotal)} Anträge, an denen die Fraktion ${PARTIES[p]} beteiligt war`}>
+            <div className="flex h-3.5 gap-0.5 overflow-hidden rounded-sm">
+              {GROUPS.map(g => d.outcome.get(g) ? (
+                <div key={g} style={{ flex: d.outcome.get(g), background: GROUP_COLOR[g] }} title={`${g}: ${d.outcome.get(g)}`} />) : null)}
+            </div>
+            <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+              {GROUPS.map(g => <span key={g} className="inline-flex items-center gap-1.5"><Dot color={GROUP_COLOR[g]} />{g} <b className="font-medium text-foreground tabular-nums">{d.outcome.get(g) ?? 0}</b></span>)}
+            </div>
+          </Section>
+          <Section title="Gemeinsame Anträge mit" description="Wie oft die Fraktion zusammen mit einer anderen einen Antrag gestellt hat">
+            {d.partners.length === 0 ? <Note>Keine gemeinsamen Anträge.</Note> : (
+              <div className="flex flex-col gap-2">
+                {d.partners.map(([q, n]) => <BarRow key={q} label={<PartyChip p={q} />} value={n} share={n / maxPartner} color={partyColor(q)} />)}
+              </div>
+            )}
+          </Section>
+          <Section title="Störfeuer" description="Prozedurale Ereignisse, die der Fraktion zugeordnet wurden">
+            {d.di.length === 0 ? <Note>Keine zugeordneten Ereignisse.</Note> : (
+              <div className="flex flex-col gap-2">
+                {DISRUPT_TYPES.map((t, i) => d.disByType[i] ? <BarRow key={t} label={t} value={d.disByType[i]} share={d.disByType[i] / maxDis} color={color} /> : null)}
+              </div>
+            )}
+          </Section>
+        </div>
+        <Section title="Letzte Anträge" description="Datum, Thema, Ergebnis und Mitantragsteller">
+          <Table>
+            <TableHeader><TableRow><TableHead>Datum</TableHead><TableHead>Thema</TableHead><TableHead>Ergebnis</TableHead><TableHead>mit</TableHead></TableRow></TableHeader>
+            <TableBody>{d.latest.map((r, i) => (
+              <TableRow key={i}>
+                <TableCell className="tabular-nums">{fmtDate(sessions[r[0]].date)}</TableCell>
+                <TableCell className="whitespace-normal text-muted-foreground">{TOPICS[r[2]]}</TableCell>
+                <TableCell><Badge variant="outline" className="font-normal"><Dot color={GROUP_COLOR[OUTCOME_GROUP(r[3])]} className="size-2" />{OUTCOMES[r[3]]}</Badge></TableCell>
+                <TableCell><div className="flex flex-wrap gap-1">{r[1].filter(q => q !== p).map(q => <PartyChip key={q} p={q} />)}</div></TableCell>
+              </TableRow>
+            ))}</TableBody>
+          </Table>
+        </Section>
+      </Grid>
+    </>
+  )
+}
+
+function YearBars({ data, k, color }: { data: Record<string, number>[]; k: string; color: string }) {
+  return (
+    <ChartContainer config={{ [k]: { label: k } }} className="aspect-auto h-[160px] w-full">
+      <BarChart data={data} margin={{ left: 0, right: 4, top: 4 }}>
+        <CartesianGrid {...axis.grid} />
+        <XAxis dataKey="year" {...axis.x} interval="preserveStartEnd" />
+        <YAxis {...axis.y} allowDecimals={false} />
+        <ChartTooltip cursor={{ fill: 'var(--muted)' }} content={<ChartTooltipContent labelFormatter={(_, p) => p[0]?.payload?.year} />} />
+        <Bar isAnimationActive={false} dataKey={k} fill={color} radius={[4, 4, 0, 0]} />
+      </BarChart>
+    </ChartContainer>
+  )
+}

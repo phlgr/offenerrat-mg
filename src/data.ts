@@ -32,3 +32,29 @@ export const YEARS = [...new Set(sessions.map(s => s.year))].sort((a, b) => a - 
 /** Validated categorical order (CVD-safe adjacent pairs, light + dark). Piraten/Volt fold into neutral. */
 export const partyColor = (p: number) => (p <= 6 ? `var(--p${p})` : 'var(--p-other)')
 export const MAIN_PARTIES = [0, 1, 2, 3, 4, 5, 6]
+
+/** URL-safe slug, e.g. "Hans-Peter Schlegelmilch" -> "hans-peter-schlegelmilch" */
+export const slug = (s: string) => s.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
+  .normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+export const PARTY_SLUGS = PARTIES.map(slug)
+
+/** A person can appear as several member entries (one per Fraktion they spoke for). */
+export type Person = { slug: string; name: string; ids: number[] }
+export const people: Person[] = (() => {
+  const by = new Map<string, Person>()
+  members.forEach((m, i) => {
+    const p = by.get(m.name) ?? { slug: slug(m.name), name: m.name, ids: [] }
+    p.ids.push(i); by.set(m.name, p)
+  })
+  return [...by.values()]
+})()
+export const personOf: number[] = (() => {
+  const a: number[] = []; people.forEach((p, i) => p.ids.forEach(id => { a[id] = i })); return a
+})()
+
+/** Wahlperioden in which a Fraktion / member shows up at all (speech, motions, procedural events). */
+export const partyWps: Set<string>[] = PARTIES.map(() => new Set<string>())
+export const memberWps: Set<string>[] = members.map(() => new Set<string>())
+for (const [s, m] of speech) { partyWps[members[m].party].add(sessions[s].wp); memberWps[m].add(sessions[s].wp) }
+for (const [s, ps] of motions) for (const p of ps) partyWps[p].add(sessions[s].wp)
+for (const [s, , m, p] of disrupt) { if (p >= 0) partyWps[p].add(sessions[s].wp); if (m >= 0) memberWps[m].add(sessions[s].wp) }
