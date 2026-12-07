@@ -3,7 +3,7 @@ import { ArrowRight } from 'lucide-react'
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts'
 import { DISRUPT_TYPES, PARTIES, TOPICS, disrupt, members, partyColor, people, personOf, sessions, speech, type Person } from '@/data'
 import { cosine, fmtDate, fmtLift, fmtMonth, fmtPct, nf, shares, spanLabel, substantive, topicCounts, yearSpan } from '@/stats'
-import { Grid, Kpis, Legend, MemberLink, Note, PageHero, PartyChip, Section, TopicBars } from '@/components/Shared'
+import { Grid, Kpis, Legend, MemberLink, Note, PageHero, PartyChip, Section, SourceLink, TopicBars } from '@/components/Shared'
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Badge } from '@/components/ui/badge'
@@ -52,10 +52,12 @@ export function MemberPage({ person }: { person: Person }) {
     const years = span ? Array.from({ length: span[1] - span[0] + 1 }, (_, i) => span[0] + i) : []
     const rows = new Map(years.map(y => [y, { year: y } as Record<string, number>]))
     for (const [s, m] of sp) { const r = rows.get(sessions[s].year)!; const k = PARTIES[members[m].party]; r[k] = (r[k] ?? 0) + 1 }
-    // latest sessions with the topics spoken on
-    const recent = [...spokeIn].sort((a, b) => sessions[b].date.localeCompare(sessions[a].date)).slice(0, 12).map(s => ({
-      s, topics: [...new Set(sp.filter(r => r[0] === s).map(r => r[2]))],
-    }))
+    // latest sessions with the topics spoken on and the minutes pages of those Wortmeldungen
+    const recent = [...spokeIn].sort((a, b) => sessions[b].date.localeCompare(sessions[a].date)).slice(0, 12).map(s => {
+      const pages = new Map<number, Set<number>>()
+      for (const r of sp) if (r[0] === s) pages.set(r[2], (pages.get(r[2]) ?? new Set()).add(r[3]))
+      return { s, topics: [...pages.entries()].map(([t, ps]) => ({ t, pages: [...ps].sort((a, b) => a - b) })) }
+    })
     // similar profiles
     const me = people.indexOf(person)
     const mine = profiles.find(p => p.pi === me)
@@ -113,11 +115,18 @@ export function MemberPage({ person }: { person: Person }) {
       <Grid>
         <Section title="Zuletzt zu Wort gemeldet" description={`Die letzten ${d.recent.length} Sitzungen mit Wortmeldung und die Themen der Beratungspunkte`}>
           <Table>
-            <TableHeader><TableRow><TableHead>Sitzung</TableHead><TableHead>Themen</TableHead></TableRow></TableHeader>
+            <TableHeader><TableRow><TableHead>Sitzung</TableHead><TableHead>Themen und Fundstellen</TableHead></TableRow></TableHeader>
             <TableBody>{d.recent.map(r => (
               <TableRow key={r.s}>
-                <TableCell className="align-top tabular-nums">{fmtDate(sessions[r.s].date)}</TableCell>
-                <TableCell className="whitespace-normal"><div className="flex flex-wrap gap-1">{r.topics.map(t => <Badge key={t} variant="secondary" className="font-normal">{TOPICS[t]}</Badge>)}</div></TableCell>
+                <TableCell className="align-top tabular-nums"><SourceLink s={r.s}>{fmtDate(sessions[r.s].date)}</SourceLink></TableCell>
+                <TableCell className="whitespace-normal">
+                  <div className="flex flex-wrap gap-x-3 gap-y-1">{r.topics.map(({ t, pages }) => (
+                    <span key={t} className="inline-flex items-center gap-1.5 text-xs">
+                      <Badge variant="secondary" className="font-normal">{TOPICS[t]}</Badge>
+                      {pages.map(p => <SourceLink key={p} s={r.s} page={p} />)}
+                    </span>
+                  ))}</div>
+                </TableCell>
               </TableRow>
             ))}</TableBody>
           </Table>
@@ -133,19 +142,19 @@ export function MemberPage({ person }: { person: Person }) {
               </Table>
             )}
           </Section>
-          <Section title="Störfeuer" description="Geschäftsordnungsanträge, persönliche Erklärungen, Zwischen- und Ordnungsrufe">
+          <Section title="Störfeuer" description="Geschäftsordnungsanträge, persönliche Erklärungen, Zwischen- und Ordnungsrufe mit Fundstelle in der Niederschrift">
             {d.di.length === 0 ? <Note>Keine zugeordneten Ereignisse.</Note> : (
               <Table>
-                <TableHeader><TableRow><TableHead>Datum</TableHead><TableHead>Was</TableHead><TableHead>Thema</TableHead></TableRow></TableHeader>
+                <TableHeader><TableRow><TableHead>Datum</TableHead><TableHead>Was</TableHead><TableHead>Thema</TableHead><TableHead className="text-right">Quelle</TableHead></TableRow></TableHeader>
                 <TableBody>{[...d.di].sort((a, b) => sessions[b[0]].date.localeCompare(sessions[a[0]].date)).map((r, i) => (
-                  <TableRow key={i}><TableCell className="tabular-nums">{fmtDate(sessions[r[0]].date)}</TableCell><TableCell>{DISRUPT_TYPES[r[1]]}</TableCell><TableCell className="text-muted-foreground">{TOPICS[r[4]]}</TableCell></TableRow>
+                  <TableRow key={i}><TableCell className="tabular-nums">{fmtDate(sessions[r[0]].date)}</TableCell><TableCell>{DISRUPT_TYPES[r[1]]}</TableCell><TableCell className="text-muted-foreground">{TOPICS[r[4]]}</TableCell><TableCell className="text-right tabular-nums text-xs"><SourceLink s={r[0]} page={r[5]} /></TableCell></TableRow>
                 ))}</TableBody>
               </Table>
             )}
           </Section>
         </div>
       </Grid>
-      <Note>Lesebeispiel Themen: {fmtLift(1.5)} heißt, das Thema kommt bei {person.name} anderthalbmal so oft vor wie in der Fraktion insgesamt.</Note>
+      <Note>Fundstellen verweisen auf die öffentliche Niederschrift im Ratsinformationssystem der Stadt; „S.“ ist die Seite im PDF, auf der der Name zum Beratungspunkt genannt wird. Lesebeispiel Themen: {fmtLift(1.5)} heißt, das Thema kommt bei {person.name} anderthalbmal so oft vor wie in der Fraktion insgesamt.</Note>
     </>
   )
 }

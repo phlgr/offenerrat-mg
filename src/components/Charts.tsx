@@ -12,7 +12,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
-import { BarRow, Dot, Legend, Note, Section, Segmented } from './Shared'
+import { BarRow, Dot, Legend, Note, Section, Segmented, SourceLink } from './Shared'
 
 type SetF = (f: Filters) => void
 const toggleTopic = (f: Filters, t: number): Filters => ({ ...f, topics: f.topics.includes(t) ? f.topics.filter(x => x !== t) : [...f.topics, t] })
@@ -152,7 +152,7 @@ export function Disruptions({ d, set, f }: { d: Filtered; f: Filters; set: SetF 
           </CollapsibleTrigger>
           <CollapsibleContent>
             <Table>
-              <TableHeader><TableRow><TableHead>Datum</TableHead><TableHead>Wer</TableHead><TableHead>Was</TableHead><TableHead>Thema</TableHead></TableRow></TableHeader>
+              <TableHeader><TableRow><TableHead>Datum</TableHead><TableHead>Wer</TableHead><TableHead>Was</TableHead><TableHead>Thema</TableHead><TableHead className="text-right">Quelle</TableHead></TableRow></TableHeader>
               <TableBody>
                 {attributed.slice().sort((a, b) => sessions[b[0]].date.localeCompare(sessions[a[0]].date)).slice(0, 60).map((r, i) => (
                   <TableRow key={i}>
@@ -160,6 +160,7 @@ export function Disruptions({ d, set, f }: { d: Filtered; f: Filters; set: SetF 
                     <TableCell><span className="inline-flex items-center gap-1.5"><Dot color={partyColor(r[3])} className="size-2" />{r[2] >= 0 ? members[r[2]].name : PARTIES[r[3]]}</span></TableCell>
                     <TableCell>{DISRUPT_TYPES[r[1]]}</TableCell>
                     <TableCell className="text-muted-foreground">{TOPICS[r[4]]}</TableCell>
+                    <TableCell className="text-right text-xs tabular-nums"><SourceLink s={r[0]} page={r[5]} /></TableCell>
                   </TableRow>
                 ))}
               </TableBody>

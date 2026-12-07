@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react'
-import { PARTIES, TOPICS, partyColor, members } from '@/data'
+import { PARTIES, TOPICS, partyColor, members, minutesUrl, sessions } from '@/data'
 import { Link } from '@tanstack/react-router'
 import { memberLink, partyLink } from '@/ui'
-import { fmtLift, fmtPct, substantive } from '@/stats'
+import { fmtDate, fmtLift, fmtPct, substantive } from '@/stats'
 import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -26,6 +26,20 @@ export function MemberLink({ m, party = true }: { m: number; party?: boolean }) 
       <Dot color={partyColor(members[m].party)} className="size-2" />{members[m].name}
       {party && <span className="text-xs font-normal text-muted-foreground">{PARTIES[members[m].party]}</span>}
     </Link>
+  )
+}
+
+/** link to the public minutes (PDF) of session s, at a page if given; plain text when no PDF is known */
+export function SourceLink({ s, page, children }: { s: number; page?: number; children?: ReactNode }) {
+  const url = minutesUrl(s, page)
+  const label = children ?? (page ? `S. ${page}` : 'PDF')
+  if (!url) return <span className="text-muted-foreground">{label}</span>
+  return (
+    <a href={url} target="_blank" rel="noopener noreferrer"
+      title={`Niederschrift vom ${fmtDate(sessions[s].date)}${page ? `, Seite ${page}` : ''} (PDF im Ratsinformationssystem)`}
+      className="whitespace-nowrap text-muted-foreground underline decoration-dotted underline-offset-4 hover:text-foreground hover:decoration-solid">
+      {label}
+    </a>
   )
 }
 
