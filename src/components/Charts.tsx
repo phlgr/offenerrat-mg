@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react'
 import { Bar, BarChart, CartesianGrid, Scatter, ScatterChart, XAxis, YAxis, ZAxis } from 'recharts'
 import { ArrowUpRight, ChevronDown, Info } from 'lucide-react'
-import { DISRUPT_TYPES, MAIN_PARTIES, OUTCOMES, PARTIES, TOPICS, members, partyColor, sessions } from '@/data'
+import { DISRUPT_TYPES, GENDERS, GENDER_LABEL, MAIN_PARTIES, OUTCOMES, PARTIES, TOPICS, genderColor, members, partyColor, personOf, sessions } from '@/data'
 import type { Filtered, Filters } from '@/filters'
 import { Link } from '@tanstack/react-router'
 import { axis, memberLink } from '@/ui'
-import { fmtDate, fmtPct } from '@/stats'
+import { fmtDate, fmtPct, nf } from '@/stats'
 import { cn } from '@/lib/utils'
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
@@ -167,6 +167,91 @@ export function Disruptions({ d, set, f }: { d: Filtered; f: Filters; set: SetF 
           </CollapsibleContent>
         </Collapsible>
       )}
+    </Section>
+  )
+}
+
+type GenderMetric = 'speech' | 'people'
+const genderLegend = GENDERS.map(g => [GENDER_LABEL[g], genderColor(g)] as [string, string])
+const genderConfig = labels(GENDERS.map(g => GENDER_LABEL[g]))
+const GENDER_METRICS: [GenderMetric, string][] = [['speech', 'Wortmeldungen'], ['people', 'Aktive Personen']]
+
+/** [men, women] per group key; 'people' counts each speaking person once per group. Uses spAll (ignores the gender filter). */
+function countByGender(d: Filtered, metric: GenderMetric, key: (s: number, m: number) => number | null) {
+  const out = new Map<number, [number, number]>()
+  const seen = new Set<string>()
+  for (const [s, m] of d.spAll) {
+    const g = members[m].gender; const k = key(s, m)
+    if (g < 0 || k === null) continue
+    if (metric === 'people') { const id = `${k}:${personOf[m]}`; if (seen.has(id)) continue; seen.add(id) }
+    const r = out.get(k) ?? [0, 0]; r[g as 0 | 1]++; out.set(k, r)
+  }
+  return out
+}
+
+/** Women/men share of speech contributions (or speaking people) per year */
+export function GenderTimeline({ d, f, set }: { d: Filtered; f: Filters; set: SetF }) {
+  const [metric, setMetric] = useState<GenderMetric>('speech')
+  const data = useMemo(() => {
+    const c = countByGender(d, metric, s => sessions[s].year)
+    return [...c.entries()].sort((a, b) => a[0] - b[0]).map(([year, [m, w]]) => ({ year, [GENDER_LABEL[1]]: w, [GENDER_LABEL[0]]: m }))
+  }, [d, metric])
+  const unknown = d.spAll.filter(([, m]) => members[m].gender < 0).length
+  return (
+    <Section title="Geschlechterverteilung im Zeitverlauf" description="Anteil von Frauen und Männern je Jahr, unabhängig vom Geschlechterfilter. Klick auf eine Gruppe filtert"
+      action={<Segmented label="Kennzahl" value={metric} onChange={setMetric} options={GENDER_METRICS} />}>
+      <Legend items={genderLegend} />
+      {data.length === 0 ? <Note>Keine Wortmeldungen in der aktuellen Auswahl.</Note> : (
+        <ChartContainer config={genderConfig} className="aspect-auto h-[240px] w-full">
+          <BarChart data={data} stackOffset="expand" margin={{ left: 0, right: 4, top: 4 }}>
+            <CartesianGrid {...axis.grid} />
+            <XAxis dataKey="year" {...axis.x} interval="preserveStartEnd" />
+            <YAxis {...axis.y} tickFormatter={v => `${Math.round(v * 100)}%`} />
+            <ChartTooltip cursor={{ fill: 'var(--muted)' }} content={<ChartTooltipContent labelFormatter={yearLabel} />} />
+            {GENDERS.map(g => (
+              <Bar key={g} isAnimationActive={false} dataKey={GENDER_LABEL[g]} stackId="g" fill={genderColor(g)} stroke="var(--card)" strokeWidth={1}
+                fillOpacity={f.gender === null || f.gender === g ? 1 : 0.35} className="cursor-pointer"
+                onClick={() => set({ ...f, gender: f.gender === g ? null : g, member: null })} />
+            ))}
+          </BarChart>
+        </ChartContainer>
+      )}
+      {unknown > 0 && <Note className="mt-2">{unknown} Wortmeldungen ohne erkennbares Geschlecht sind nicht enthalten.</Note>}
+    </Section>
+  )
+}
+
+/** Women's share per Fraktion */
+export function GenderByParty({ d, f, set }: { d: Filtered; f: Filters; set: SetF }) {
+  const [metric, setMetric] = useState<GenderMetric>('speech')
+  const rows = useMemo(() => {
+    const c = countByGender(d, metric, (_, m) => (members[m].party <= 6 ? members[m].party : null))
+    return [...c.entries()].map(([p, [m, w]]) => ({ p, m, w, n: m + w, share: w / Math.max(1, m + w) }))
+      .filter(r => r.n > 0).sort((a, b) => b.share - a.share)
+  }, [d, metric])
+  const women = rows.reduce((a, r) => a + r.w, 0), total = rows.reduce((a, r) => a + r.n, 0)
+  return (
+    <Section title="Frauenanteil je Fraktion"
+      description={metric === 'speech' ? 'Anteil der Wortmeldungen von Ratsfrauen. Klick auf eine Gruppe filtert' : 'Anteil der Frauen unter den Mitgliedern, die sich mindestens einmal zu Wort gemeldet haben. Klick auf eine Gruppe filtert'}
+      action={<Segmented label="Kennzahl" value={metric} onChange={setMetric} options={GENDER_METRICS} />}>
+      <Legend items={genderLegend} />
+      {rows.length === 0 ? <Note>Keine Wortmeldungen in der aktuellen Auswahl.</Note> : (
+        <div className="flex flex-col gap-2">
+          {rows.map(r => (
+            <BarRow key={r.p} share={1} value={<><b className="text-foreground">{fmtPct(r.share)}</b> Frauen · n={r.n}</>}
+              label={<button className="inline-flex items-center gap-1.5 hover:underline" onClick={() => set({ ...f, parties: [r.p], member: null })}>
+                <Dot color={partyColor(r.p)} />{PARTIES[r.p]}</button>}>
+              {GENDERS.map(g => {
+                const v = g === 1 ? r.w : r.m
+                return v ? <button key={g} title={`${PARTIES[r.p]} · ${GENDER_LABEL[g]}: ${v} (${fmtPct(v / r.n)})`} aria-label={`${GENDER_LABEL[g]} filtern`}
+                  className="h-full rounded-sm" style={{ flex: v, background: genderColor(g), opacity: f.gender === null || f.gender === g ? 1 : 0.35 }}
+                  onClick={() => set({ ...f, gender: f.gender === g ? null : g, member: null })} /> : null
+              })}
+            </BarRow>
+          ))}
+        </div>
+      )}
+      {total > 0 && <Note className="mt-3">Gesamt: {fmtPct(women / total)} Frauen ({nf.format(women)} von {nf.format(total)} {metric === 'speech' ? 'Wortmeldungen' : 'Personen je Fraktion'}).</Note>}
     </Section>
   )
 }

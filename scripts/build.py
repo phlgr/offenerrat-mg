@@ -40,7 +40,7 @@ def topic(title,body):
   for k,r in TOP.items(): sc[k]=len(re.findall(r,bl))
   k,v=sc.most_common(1)[0]
   return k if v>=3 else 'Sonstiges'
-from names import Resolver,roster,TITLE
+from names import Resolver,roster,TITLE,GENDER
 RAW={}
 for x in sess:
   d,m,y=x['date'].split('.'); iso=f'{y}-{m}-{d}'
@@ -48,6 +48,17 @@ for x in sess:
 R=Resolver({iso:roster(r) for iso,r in RAW.items()},wp)
 # party right after the name: "(CDU)" or ", CDU," – but not the next person in a list ("…, RH Baues (CDU)")
 PTXT=re.compile(r'\s*[\(,]\s*(?!(?:RH|RF|Rh\.|Rf\.|Ratsherr|Ratsfrau|Herr|Frau|Bürgermeister|Oberbürgermeister|Stadt|Beigeordnete)\b)([^(),;:]{2,45})[),]')
+# Gender per person from the form of address (RF/Ratsfrau/Bürgermeisterin vs. RH/Ratsherr/Bürgermeister).
+# OBS[key][iso] counts the titles a resolved reference used in that session; "Bgm." says nothing about gender.
+OBS=collections.defaultdict(lambda: collections.defaultdict(collections.Counter))
+GTITLE={t:g for t,g in GENDER.items() if not t.startswith('Bgm')}
+def gender_of(k):
+  """The MOST RECENT session with a clear majority decides, not the all-time majority, so people whose
+  gender changed appear with their current gender throughout."""
+  for iso in sorted(OBS.get(k,{}),reverse=True):
+    c=OBS[k][iso]
+    if c['f']!=c['m']: return 'f' if c['f']>c['m'] else 'm'
+  return None
 def refs(seg,iso,learn=False):
   """[(pos, member display name or None, stated party or None)] for each title+name reference in seg."""
   out=[]
@@ -66,6 +77,7 @@ def refs(seg,iso,learn=False):
       # not found where expected: the one person with that surname, else a misspelling of someone
       # seated in that session ("Paul" for Pauls). Never invent a surname-only person.
       k=R.unique_surname(toks[0]) or R.near_surname(iso,toks[0],stated)
+    if learn and k and mt.group(1) in GTITLE: OBS[k][iso][GTITLE[mt.group(1)]]+=1
     end=mt.end()+len(consumed)+(pm.end() if pm else 0)
     out.append((mt.start(),k,stated,end))
   return out
@@ -149,6 +161,7 @@ for iso,raw in RAW.items(): refs(norm(raw),iso,learn=True)
 R.stats.clear()
 members=collections.defaultdict(collections.Counter)
 recs=dict(sessions=[],speech=[],motions=[],votes=[],disrupt=[])
+KEYS={}  # display name -> member key
 DIS=[('Geschäftsordnungsantrag',r'geschäftsordnungsantrag|zur geschäftsordnung'),('Persönliche Erklärung',r'persönliche erklärung'),('Zwischenruf',r'zwischenruf'),('Ordnungsruf',r'ordnungsruf'),('Getrennte/geheime Abstimmung beantragt',r'beantragt (?:eine )?(?:getrennte|geheime|namentliche) abstimmung|(?:getrennte|geheime|namentliche) abstimmung beantragt')]
 for x in sess:
   d,m,y=x['date'].split('.'); iso=f'{y}-{m}-{d}'
@@ -198,7 +211,7 @@ for x in sess:
       p=party_at(k,iso) or stated
       if not p: continue
       if stated: members[(R.name(k),srec['wp'])][p]+=1
-      if k not in seen: seen.add(k); recs['speech'].append([iso,R.name(k),p,tp])
+      if k not in seen: seen.add(k); KEYS[R.name(k)]=k; recs['speech'].append([iso,R.name(k),p,tp])
     # disruptions
     low=seg.lower()
     for typ,rx in DIS:
@@ -209,7 +222,7 @@ for x in sess:
         sp=[x for x in sp if x[2]]
         if sp:
           q,k,p=min(sp,key=lambda x:abs(x[0]-off))
-          who=[R.name(k),p]
+          who=[R.name(k),p]; KEYS[R.name(k)]=k
         else:
           ps=parties(ctx[150:300])
           if len(ps)==1: who=[None,ps[0]]
@@ -217,6 +230,7 @@ for x in sess:
 # normalize motions dedupe by (iso, date, parties)
 u={};[u.setdefault((m[0],m[4],tuple(m[1])),m) for m in recs['motions']]; recs['motions']=list(u.values())
 recs['topics']=TOPK+['Sonstiges']
+recs['gender']={n:gender_of(k) for n,k in KEYS.items()}
 nm=collections.defaultdict(dict)
 for (n,w),c in members.items():
   nm[n][w]=c.most_common(1)[0][0]; nm[n].setdefault('_all',collections.Counter()).update(c)
@@ -232,3 +246,4 @@ print('motions',len(recs['motions']))
 print('disrupt',len(recs['disrupt']),C((r[1],r[3]) for r in recs['disrupt']).most_common(30))
 print(C((r[1],r[2]) for r in recs['speech']).most_common(25))
 print("namen",dict(R.stats))
+print('gender',C(recs['gender'].values()))

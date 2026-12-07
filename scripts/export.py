@@ -19,6 +19,7 @@ out=dict(parties=PARTIES,outcomes=OUT,disruptTypes=DIS,topics=T,
  votes=[[si[d],OUT.index(c),T.index(t)] for d,c,t in r['votes']],
  disrupt=[[si[d],DIS.index(ty),mi(n,p) if n and p in PARTIES else -1,PARTIES.index(p) if p in PARTIES else -1,T.index(t)] for d,ty,n,p,t in r['disrupt']],
 )
-out['members']=M
+G=r.get('gender',{})
+out['members']=[[n,p,{'m':0,'f':1}.get(G.get(n),-1)] for n,p in M]
 json.dump(out,open(dst,'w'),ensure_ascii=False,separators=(',',':'))
 print({k:len(v) for k,v in out.items() if isinstance(v,list)})

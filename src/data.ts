@@ -1,7 +1,8 @@
 import raw from './data/rat.json'
 
 export type Session = { date: string; year: number; wp: string; dur: number | null; words: number | null; hasMinutes: boolean }
-export type Member = { name: string; party: number }
+/** gender: 0 = männlich, 1 = weiblich, -1 = unbekannt (aus der jüngsten Anrede Ratsherr/Ratsfrau im Protokoll) */
+export type Member = { name: string; party: number; gender: -1 | 0 | 1 }
 
 export const PARTIES: string[] = raw.parties
 export const OUTCOMES: string[] = raw.outcomes
@@ -16,7 +17,7 @@ export const sessions: Session[] = raw.sessions.map(([d, wp, dur, words, prot]) 
   date: d as string, year: Number((d as string).slice(0, 4)), wp: wp as string,
   dur: dur as number | null, words: words as number | null, hasMinutes: prot === 1,
 }))
-export const members: Member[] = raw.members.map(([n, p]) => ({ name: n as string, party: p as number }))
+export const members: Member[] = raw.members.map(([n, p, g]) => ({ name: n as string, party: p as number, gender: g as Member['gender'] }))
 
 /** [session, member, topic] – one entry per member per agenda item they spoke on */
 export const speech = raw.speech as [number, number, number][]
@@ -32,6 +33,10 @@ export const YEARS = [...new Set(sessions.map(s => s.year))].sort((a, b) => a - 
 /** Validated categorical order (CVD-safe adjacent pairs, light + dark). Piraten/Volt fold into neutral. */
 export const partyColor = (p: number) => (p <= 6 ? `var(--p${p})` : 'var(--p-other)')
 export const MAIN_PARTIES = [0, 1, 2, 3, 4, 5, 6]
+
+export const GENDERS = [1, 0] as const
+export const GENDER_LABEL: Record<number, string> = { 1: 'Frauen', 0: 'Männer' }
+export const genderColor = (g: number) => (g === 1 ? 'var(--g1)' : g === 0 ? 'var(--g0)' : 'var(--p-other)')
 
 /** URL-safe slug, e.g. "Hans-Peter Schlegelmilch" -> "hans-peter-schlegelmilch" */
 export const slug = (s: string) => s.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
