@@ -9,7 +9,6 @@ import { cn } from '@/lib/utils'
 import { fmtDate, fmtLift, fmtPct, substantive } from '@/stats'
 import { memberLink, partyLink } from '@/ui'
 
-/** small colour square used for parties and legends */
 export function Dot({ color, className }: { color: string; className?: string }) {
   return (
     <i
@@ -52,7 +51,6 @@ export function MemberLink({ m, party = true }: { m: number; party?: boolean }) 
   )
 }
 
-/** marks a sachkundige Bürgerin / sachkundigen Bürger */
 export function SbMark() {
   return (
     <abbr
@@ -64,7 +62,6 @@ export function SbMark() {
   )
 }
 
-/** link to the public minutes (PDF) of session s, at a page if given; plain text when no PDF is known */
 export function SourceLink({ s, page, children }: { s: number; page?: number; children?: ReactNode }) {
   const url = minutesUrl(s, page)
   const label = children ?? (page ? `S. ${page}` : 'PDF')
@@ -99,7 +96,6 @@ export function Kpis({ items }: { items: [ReactNode, string][] }) {
   )
 }
 
-/** a titled card; `action` sits top right (e.g. a toggle) */
 export function Section({
   title,
   description,
@@ -146,7 +142,6 @@ export function Legend({ items }: { items: [string, string][] }) {
   )
 }
 
-/** single-choice segmented control */
 export function Segmented<T extends string>({
   value,
   onChange,
@@ -177,7 +172,6 @@ export function Segmented<T extends string>({
   )
 }
 
-/** multi-choice filter chips; disabled options explain themselves via `title` */
 export function ChipFilter<T extends string | number>({
   value,
   onChange,
@@ -225,10 +219,6 @@ export function FilterField({ label, children }: { label: string; children: Reac
   )
 }
 
-/**
- * Horizontal bar per topic: own share (bar) vs. a reference share (tick).
- * Sorted by own share; procedural topics are left out.
- */
 export function TopicBars({
   counts,
   base,
@@ -306,7 +296,6 @@ export function TopicBars({
   )
 }
 
-/** label + proportional bar + value, for small ranked lists */
 export function BarRow({
   label,
   value,
@@ -331,7 +320,6 @@ export function BarRow({
   )
 }
 
-/** page heading for profile pages */
 export function PageHero({
   eyebrow,
   title,

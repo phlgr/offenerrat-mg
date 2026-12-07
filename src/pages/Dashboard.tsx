@@ -23,11 +23,10 @@ export function Dashboard() {
   const [f, set] = useDashboardFilters()
   const d = useFiltered(f)
 
-  const spKnown = d.spAll.filter(([, m]) => members[m].gender >= 0)
+  const spKnown = d.spAnyGender.filter(([, m]) => members[m].gender >= 0)
   const womenShare = spKnown.length ? spKnown.filter(([, m]) => members[m].gender === 1).length / spKnown.length : 0
 
   const time = rangeLabel(f)
-  // active filters as removable badges
   const active: [string, Filters][] = [
     ...(time ? [[time, { ...f, ...FULL_RANGE }] as [string, Filters]] : []),
     ...f.parties.map(p => [PARTIES[p], { ...f, parties: f.parties.filter(x => x !== p) }] as [string, Filters]),

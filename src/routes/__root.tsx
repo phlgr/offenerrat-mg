@@ -7,11 +7,9 @@ import { SITE, meta } from '@/meta'
 
 import appCss from '@/index.css?url'
 
-/** self-hosted Rybbit analytics (data.gartz.dev), only loaded in production builds */
 const RYBBIT_SCRIPT = 'https://data.gartz.dev/api/script.js?siteId=facb82694726'
 
 export const Route = createRootRoute({
-  // dashboard filters (see filters.ts); retained on every link so they survive a visit to a profile page
   validateSearch: validateFilterSearch,
   search: { middlewares: [retainSearchParams([...FILTER_KEYS])] },
   head: () => ({

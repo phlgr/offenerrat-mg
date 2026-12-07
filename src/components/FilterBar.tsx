@@ -65,7 +65,6 @@ export function FilterBar({ f, set, reset, dirty }: Props) {
             label="Geschlecht"
             value={f.gender === null ? [] : [f.gender]}
             onChange={vs => {
-              // single choice: the newly pressed chip wins, pressing the active one clears it
               set({ ...f, gender: vs.find(v => v !== f.gender) ?? null })
             }}
             options={GENDERS.map(g => ({
@@ -110,7 +109,6 @@ export function FilterBar({ f, set, reset, dirty }: Props) {
   )
 }
 
-/** Dropdown with checkboxes; an empty selection means "all" (the first entry). */
 function MultiDropdown({
   label,
   all,
@@ -162,10 +160,6 @@ function MultiDropdown({
   )
 }
 
-/**
- * One time filter: Wahlperiode chips are presets for the date range, the year selects fine-tune it.
- * Selecting several Wahlperioden covers everything from the first to the last.
- */
 export function TimeFilter({
   value,
   onChange,

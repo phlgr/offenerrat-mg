@@ -47,11 +47,9 @@ import {
 } from '@/stats'
 import { axis } from '@/ui'
 
-/** topic vectors of everyone with enough activity, for "similar profiles" */
 const MIN_FOR_SIMILAR = 25
 const speechCount = members.map(() => 0)
 for (const [, m] of speech) speechCount[m]++
-/** the member entry a person spoke for most often (for links/colour) */
 const mainId = (ids: number[]) => [...ids].sort((a, b) => speechCount[b] - speechCount[a])[0]
 const profiles = (() => {
   const by = new Map<number, number[]>()
@@ -72,7 +70,6 @@ export function MemberPage({ person }: { person: Person }) {
     const sp = speech.filter(r => ids.includes(r[1]))
     const di = disrupt.filter(r => ids.includes(r[2]))
     const counts = topicCounts(sp)
-    // per Fraktion: own rows, Fraktion baseline over the same years, rank within Fraktion
     const byParty = ids
       .map(id => {
         const mine = sp.filter(r => r[1] === id)
@@ -108,7 +105,6 @@ export function MemberPage({ person }: { person: Person }) {
     )
     const span = yearSpan(sp.map(r => r[0]))
     const spokeIn = new Set(sp.map(r => r[0]))
-    // Gremien the person spoke in: [gremium, Wortmeldungen, sessions], most first
     const byGremium = new Map<number, { n: number; ses: Set<number> }>()
     for (const [s] of sp) {
       const g = byGremium.get(sessions[s].gremium) ?? { n: 0, ses: new Set<number>() }
@@ -117,11 +113,9 @@ export function MemberPage({ person }: { person: Person }) {
       byGremium.set(sessions[s].gremium, g)
     }
     const gremien = [...byGremium.entries()].map(([g, v]) => ({ g, n: v.n, ses: v.ses.size })).sort((a, b) => b.n - a.n)
-    // only sessions of those Gremien count: nobody sits in every committee
     const withMinutes = sessions.filter(
       s => s.hasMinutes && byGremium.has(s.gremium) && span && s.year >= span[0] && s.year <= span[1],
     ).length
-    // per year, stacked by Fraktion
     const years = span ? Array.from({ length: span[1] - span[0] + 1 }, (_, i) => span[0] + i) : []
     const rows = new Map<number, Record<string, number>>(years.map(y => [y, { year: y }]))
     for (const [s, m] of sp) {
@@ -129,7 +123,6 @@ export function MemberPage({ person }: { person: Person }) {
       const k = PARTIES[members[m].party]
       r[k] = (r[k] ?? 0) + 1
     }
-    // latest sessions with the topics spoken on and the minutes pages of those Wortmeldungen
     const recent = [...spokeIn]
       .sort((a, b) => sessions[b].date.localeCompare(sessions[a].date))
       .slice(0, 12)
@@ -138,7 +131,6 @@ export function MemberPage({ person }: { person: Person }) {
         for (const r of sp) if (r[0] === s) pages.set(r[2], (pages.get(r[2]) ?? new Set()).add(r[3]))
         return { s, topics: [...pages.entries()].map(([t, ps]) => ({ t, pages: [...ps].sort((a, b) => a - b) })) }
       })
-    // similar profiles
     const me = people.indexOf(person)
     const mine = profiles.find(p => p.pi === me)
     const similar = mine

@@ -1,10 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useSyncExternalStore } from 'react'
 
 export type Theme = 'light' | 'dark' | 'system'
 const KEY = 'theme'
 const mq = () => window.matchMedia('(prefers-color-scheme: dark)')
 
-function read(): Theme {
+function readStored(): Theme {
   try {
     const v = localStorage.getItem(KEY)
     return v === 'light' || v === 'dark' ? v : 'system'
@@ -19,29 +19,37 @@ function apply(t: Theme) {
 /** inline script for <head>: sets the class before first paint, so dark mode doesn't flash */
 export const themeScript = `try{var t=localStorage.getItem('${KEY}');if(t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('dark')}catch(e){}`
 
+let current: Theme | null = null
+const listeners = new Set<() => void>()
+const subscribe = (cb: () => void) => {
+  listeners.add(cb)
+  return () => {
+    listeners.delete(cb)
+  }
+}
+const getSnapshot = () => (current ??= readStored())
+const getServerSnapshot = (): Theme => 'system'
+
+function setTheme(t: Theme) {
+  current = t
+  try {
+    if (t === 'system') localStorage.removeItem(KEY)
+    else localStorage.setItem(KEY, t)
+  } catch {
+    /* private mode */
+  }
+  apply(t)
+  for (const l of listeners) l()
+}
+
 export function useTheme() {
-  // the server doesn't know the stored theme: start with 'system' and read it after hydration
-  const [theme, setTheme] = useState<Theme>('system')
-  const [ready, setReady] = useState(false)
+  const theme = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot)
   useEffect(() => {
-    // oxlint-disable-next-line react/set-state-in-effect -- stored theme is only readable after hydration
-    setTheme(read())
-    setReady(true)
-  }, [])
-  useEffect(() => {
-    if (!ready) return
-    apply(theme)
-    try {
-      if (theme === 'system') localStorage.removeItem(KEY)
-      else localStorage.setItem(KEY, theme)
-    } catch {
-      /* private mode */
-    }
     if (theme !== 'system') return
     const m = mq()
     const on = () => apply('system')
     m.addEventListener('change', on)
     return () => m.removeEventListener('change', on)
-  }, [theme, ready])
+  }, [theme])
   return [theme, setTheme] as const
 }

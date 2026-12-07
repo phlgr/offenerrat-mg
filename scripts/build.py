@@ -2,8 +2,6 @@ import re,glob,json,collections,sys,os,bisect
 from gremien import GREMIEN,RAT
 from parse import minutes_id
 S=sys.argv[1]
-# every Gremium fetched into S/<kgrnr>/ (scripts/fetch.py). A session is keyed by "<ISO date>#<kgrnr>_<id>":
-# it sorts by date and its first 10 characters are the date, which is all wp() and the name resolver read.
 sess=[]
 for g in GREMIEN:
   if not os.path.exists(f'{S}/{g}/sessions.json'): continue
@@ -11,7 +9,7 @@ for g in GREMIEN:
     d,m,y=x['date'].split('.'); x['iso']=f'{y}-{m}-{d}'; x['g']=g; x['sid']=f"{x['iso']}#{g}_{x['ksinr']}"
     x['txt']=f"{S}/{g}/txt/{x['iso']}_{x['ksinr']}.txt"
     sess.append(x)
-sess.sort(key=lambda x:x['sid'],reverse=True)  # newest first, as listed in the RIS: the name resolver's spelling merges depend on this order
+sess.sort(key=lambda x:x['sid'],reverse=True)
 def norm(t):
   t=re.sub(r'-\n\s*(?=[a-zäöüß])','',t); t=re.sub(r'(?<=[a-zäöüß])-\n\s*(?=[A-ZÄÖÜ][a-zäöüß])','-',t); t=re.sub(r'\n\s*(Seite )?\d+\s*\n','\n',t); return re.sub(r'\s+',' ',t)
 PR=[('CDU',r'\bCDU\b'),('SPD',r'\bSPD\b'),('Grüne',r'GR[ÜU]NE|Grüne|Grünen|B[ÜU]NDNIS 90|Bündnis 90'),('FDP',r'\bFDP\b'),('Linke',r'LINKE|Linke|LiNKE'),('AfD',r'\bAfD\b'),('FWG',r'\bFWG\b'),('Piraten',r'Piraten|PiPa'),('Volt',r'VOLT|Volt\b'),('Andere',r'B[ÜU]NDNIS DEUTSCHLAND|Bündnis Deutschland|\bALFA\b|\bLKR\b|\bLi[Ll][Oo]\b|[Ff]raktionslos')]
@@ -106,11 +104,8 @@ def item_topic(g,title,body):
 from names import Resolver,roster,TITLE,GENDER,is_sb,fold
 RAW={x['sid']:open(x['txt']).read() for x in sess if os.path.exists(x['txt'])}
 GOF={x['sid']:x['g'] for x in sess}
-# Two pools of people. R: Ratsmitglieder (Rat attendance lists, and in committees those listed with a council
-# title). RS: sachkundige Bürger, the "Herr/Frau X" in a committee's member block – they sit in committees but
-# not in the Rat. Both share what they learn about a person's party and gender (same key = same person).
 R=Resolver({sid:roster(r,only=None if GOF[sid]==RAT else 'council') for sid,r in RAW.items()},wp)
-SAL={}  # (first names, surname) -> 'm'/'f' from the salutation in a committee list
+SAL={}
 RS=Resolver({sid:roster(r,only='sb',sal=SAL) for sid,r in RAW.items() if GOF[sid]!=RAT},wp)
 RS.gender,RS.party,RS.dated,RS.stats=R.gender,R.party,R.dated,R.stats
 SB_GENDER={}
@@ -120,7 +115,7 @@ for (f,l),g in SAL.items():
 def NAME(k): return R.display.get(k) or RS.display.get(k) or k
 # current members of each Gremium with their Fraktion (S/<g>/members.json, from fetch.py). The RIS keeps
 # these only for the current Wahlperiode, so they are a fallback for people never written with a party.
-CURRENT={}  # (surname, first given name) -> Fraktion
+CURRENT={}
 for g in GREMIEN:
   if not os.path.exists(f'{S}/{g}/members.json'): continue
   for n,fr,_ in json.load(open(f'{S}/{g}/members.json')):
@@ -130,31 +125,22 @@ for g in GREMIEN:
 def current_party(k):
   ws=NAME(k).split()
   return CURRENT.get((fold(ws[-1]),ws[0])) if len(ws)>=2 else None
-# party right after the name: "(CDU)" or ", CDU," – but not the next person in a list ("…, RH Baues (CDU)")
 PTXT=re.compile(r'\s*[\(,]\s*(?!(?:sB|SB|RH|RF|Rh\.|Rf\.|Ratsherr|Ratsfrau|Herr|Frau|Bürgermeister|Oberbürgermeister|Stadt|Beigeordnete)\b)([^(),;:]{2,45})[),]')
-# heading of a Fraktion's group in a list of committee seats ("Mitglieder (FDP):", "Mitglied Die Grünen")
 SEATHEAD=re.compile(r'(?:Mitglied\w*|Stellvertret\w*|Stellv\.|Fraktion|\d+\.)\s*\(?\s*([A-ZÄÖÜ][\w/ .\-]{1,40}?)\s*\)?\s*:?\s+(?=(?:RH|RF|sB|SB|Ratsherr|Ratsfrau|Herr|Frau|[A-ZÄÖÜ]))')
-# Gender per person from the form of address (RF/Ratsfrau/Bürgermeisterin vs. RH/Ratsherr/Bürgermeister).
-# OBS[key][iso] counts the titles a resolved reference used in that session; "Bgm." says nothing about gender.
 OBS=collections.defaultdict(lambda: collections.defaultdict(collections.Counter))
 GTITLE={t:g for t,g in GENDER.items() if not t.startswith('Bgm')}
 def gender_of(k):
-  """The MOST RECENT session with a clear majority decides, not the all-time majority, so people whose
-  gender changed appear with their current gender throughout."""
   for iso in sorted(OBS.get(k,{}),reverse=True):
     c=OBS[k][iso]
     if c['f']!=c['m']: return 'f' if c['f']>c['m'] else 'm'
-  c=SB_GENDER.get(k)  # sachkundige Bürger are rarely addressed with a gendered title: use "Herr"/"Frau"
+  c=SB_GENDER.get(k)
   if c and c['f']!=c['m']: return 'f' if c['f']>c['m'] else 'm'
   return None
 def refs(seg,iso,learn=False):
-  """[(pos, member display name or None, stated party or None)] for each title+name reference in seg."""
   out=[]
   rat=GOF[iso]==RAT
   for mt in TITLE.finditer(seg):
     sb=is_sb(mt.group(1))
-    # sachkundige Bürger don't sit in the Rat: mentions there are appointments ("sB X (CDU)"), which are
-    # only read to learn the person's Fraktion – never counted as speech
     if sb and rat and not learn: continue
     text=seg[mt.end():mt.end()+120]
     toks,dr,rest=R.parse(text)
@@ -166,16 +152,12 @@ def refs(seg,iso,learn=False):
       ps=parties(c)
       if len(ps)==1: stated=ps[0]; break
     if sb and rat and stated is None:
-      # committee seats in the Rat minutes, grouped under the Fraktion: "Mitglieder (FDP): RH Baus, sB Hölters"
-      hs=list(SEATHEAD.finditer(seg[max(0,mt.start()-160):mt.end()]))  # up to the title: the heading's lookahead needs it
+      hs=list(SEATHEAD.finditer(seg[max(0,mt.start()-160):mt.end()]))
       ps=parties(hs[-1].group(1)) if hs else []
       if len(ps)==1: stated=ps[0]
-    # an sB may also have been (or become) a Ratsmitglied: try the council pool after the sB pool
     for P in ((RS,) if sb and rat else (RS,R) if sb else (R,)):
       k,_=P.resolve(iso,mt.group(1),text,stated,learn)
       if k is None and P.status=='unknown' and stated and len([t for t in toks if t!=','])==1:
-        # not found where expected: the one person with that surname, else a misspelling of someone
-        # seated in that session ("Paul" for Pauls). Never invent a surname-only person.
         k=P.unique_surname(toks[0]) or P.near_surname(iso,toks[0],stated)
       if k: break
     if learn and k and mt.group(1) in GTITLE: OBS[k][iso][GTITLE[mt.group(1)]]+=1
@@ -183,16 +165,10 @@ def refs(seg,iso,learn=False):
     out.append((mt.start(),k,stated,end))
   return out
 
-# --- Wortmeldung or not? -------------------------------------------------------------------------
-# Names also appear in attendance lists, committee appointments, election results and conflict-of-
-# interest notes. A reference counts as a Wortmeldung if it stands alone (usually with a verb:
-# "RH X erklärt …") or belongs to a speaker list ("Diskussionsteilnehmer: RH A (CDU), RH B (SPD)").
-# Runs of three or more names without such a header are treated as lists, not speeches.
 LISTGAP=re.compile(r'[\s,;/.\-–]*(?:und|sowie)?[\s,;]*(?:\d+\.)?[\s,;]*(?:(?:Bisherige[sr]?|Neue[sr]?|persönlich(?:e[sr]?)?|stellv(?:ertretende[sr]?)?\.?|Stellvertr(?:eter(?:in)?)?\.?|Vertreter(?:in)?|Mitglied(?:er)?|bisher|neu)\s*:?\s*)*[\s,;]*')
 SPEAKERHEAD=re.compile(r'(Diskussionsteilnehm\w*(?:\*innen)?|Wortmeldung\w*|Redner(?:liste|innen)?|Es sprechen|beteiligen sich|Zu (?:Tagesordnungs)?[Pp]unkt [\d.]+\s*:)\s*:?')
 SENTENCE=re.compile(r'\b(beschlie\w*|beschlossen|Beschluss\w*|Abstimmung\w*|erklärt|fragt|bittet|teilt|stellt|führt|weist|verweist|regt)\b')
 def speaker_head(seg,pos):
-  """a speaker-list header shortly before pos, with only names/officials in between"""
   win=seg[max(0,pos-400):pos]; ms=list(SPEAKERHEAD.finditer(win))
   return bool(ms) and not SENTENCE.search(win[ms[-1].end():])
 NOSPEECH_BEFORE=re.compile(r'(Mitglied(?:er)?|Stellvertret\w*|Stellvertr\.|stellv\.|Vertreter\w*|bisher\w*|anstelle|anstatt|Nachfolge\w*|[Ff]ür|neu\w*|gewählt\w*|benannt\w*|vorgeschlagen\w*|Kandidat\w*|Anwesend\w*|Entschuldigt\w*|Abwesend\w*)\s*:?\s*(?:\d+\.\s*)?$')
@@ -202,7 +178,6 @@ def speaking(seg,rs):
   while i<len(rs):
     j=i
     while j+1<len(rs) and rs[j+1][0]-rs[j][3]<60 and LISTGAP.fullmatch(seg[rs[j][3]:rs[j+1][0]]): j+=1
-    # a speaker list may be split into several runs (e.g. by a line with an official's name)
     head=speaker_head(seg,rs[i][0]) or (i>0 and prevhead and rs[i][0]-rs[i-1][3]<80)
     if j-i+1>=3 and not head:
       for x in range(i,j+1): flags[x]=False
@@ -212,12 +187,9 @@ def speaking(seg,rs):
     prevhead=head; i=j+1
   return [r for r,f in zip(rs,flags) if f]
 WP_ORDER=['VI','VII','VIII','IX','X','XI']
-# first Wahlperiode in which a party sat in the Rat Mönchengladbach (AfD and Piraten from 2014)
 PARTY_FROM={'AfD':'IX','Piraten':'IX','Volt':'X'}
 def party_ok(p,w): return WP_ORDER.index(w)>=WP_ORDER.index(PARTY_FROM.get(p,'VI'))
 def party_of(k,w):
-  """Fraktion of member k in Wahlperiode w: as stated in that WP, else the nearest WP
-  (earlier wins on ties) where it was stated – never a party that wasn't in the council yet."""
   i=WP_ORDER.index(w)
   for dist in range(len(WP_ORDER)):
     for j in (i-dist,i+dist):
@@ -229,10 +201,6 @@ def party_of(k,w):
   return None
 _TL={}
 def timeline(k):
-  """[(iso, party)] per session in which k's Fraktion is stated. Within a Wahlperiode, an isolated
-  label that differs from both the previous and the next labelled session (which agree) is treated
-  as a mislabel; anything else stands – so real switches (Gutowski: Piraten -> FDP in Dec 2016) and
-  sparse but correct labels (Schoutz: AfD in 2014) are kept."""
   if k not in _TL:
     overall=collections.Counter()
     for c in R.dated.get(k,{}).values(): overall.update(c)
@@ -241,7 +209,6 @@ def timeline(k):
       ok={q:n for q,n in c.items() if party_ok(q,wp(d))}
       if not ok: continue
       top=max(ok.values()); tied=[q for q,n in ok.items() if n==top]
-      # tie within a session: stay with the previous session's Fraktion, else the overall dominant one
       p=raw[-1][1] if raw and raw[-1][1] in tied else max(tied,key=lambda q:overall[q])
       raw.append((d,p))
     out=[]
@@ -252,8 +219,6 @@ def timeline(k):
     _TL[k]=out
   return _TL[k]
 def party_at(k,iso):
-  """Fraktion of k at a session: the smoothed stated Fraktion at or before that date within the same
-  Wahlperiode (else the next one after it), falling back to party_of for WPs without any label."""
   w=wp(iso); tl=[(d,p) for d,p in timeline(k) if wp(d)==w]
   if not tl: return party_of(k,w)
   before=[p for d,p in tl if d<=iso]
@@ -262,8 +227,8 @@ for iso,raw in RAW.items(): refs(norm(raw),iso,learn=True)
 R.stats.clear()
 members=collections.defaultdict(collections.Counter)
 recs=dict(sessions=[],speech=[],motions=[],votes=[],disrupt=[])
-KEYS={}  # display name -> member key
-NOPARTY=collections.Counter()  # speakers dropped because their Fraktion is unknown
+KEYS={}
+NOPARTY=collections.Counter()
 DIS=[('Geschäftsordnungsantrag',r'geschäftsordnungsantrag|zur geschäftsordnung'),('Persönliche Erklärung',r'persönliche erklärung'),('Zwischenruf',r'zwischenruf'),('Ordnungsruf',r'ordnungsruf'),('Getrennte/geheime Abstimmung beantragt',r'beantragt (?:eine )?(?:getrennte|geheime|namentliche) abstimmung|(?:getrennte|geheime|namentliche) abstimmung beantragt')]
 for x in sess:
   iso=x['sid']
@@ -279,11 +244,7 @@ for x in sess:
   pstart=[0]; cut=0
   for pg in raw.split('\f')[:-1]: cut+=len(pg)+1; pstart.append(len(norm(raw[:cut])))
   def page(pos): return bisect.bisect_right(pstart,pos)
-  # skip TOC: body starts at first Abstimmungsergebnis minus ~ 3000 chars? use position of "Tagesordnung" end: first occurrence of 'Abstimmungsergebnis'
-  first=t.find('Abstimmungsergebnis')
-  # body start = last occurrence of first item heading pattern before first vote
   segs=re.split(r'Abstimmungsergebnis',t)
-  # first segment includes attendance+TOC: keep only last 3000 chars
   segoff=[];o=0
   for sg in segs: segoff.append(o); o+=len(sg)+len('Abstimmungsergebnis')
   segoff[0]=max(0,len(segs[0])-3000)
@@ -315,13 +276,10 @@ for x in sess:
     for pos,k,stated,_ in speaking(seg,refs(seg,iso)):
       if k is None: continue
       if stated and not party_ok(stated,srec['wp']): stated=None
-      # the timeline already contains every stated label; using it (rather than this mention's own
-      # label) drops the occasional neighbour's label and handles switches within a Wahlperiode
       p=party_at(k,iso) or stated or (current_party(k) if srec['wp']==WP_ORDER[-1] else None)
       if not p: NOPARTY[NAME(k)]+=1; continue
       if stated: members[(NAME(k),srec['wp'])][p]+=1
       if k not in seen: seen.add(k); KEYS[NAME(k)]=k; recs['speech'].append([iso,NAME(k),p,tp,page(segoff[i]+pos)])
-    # disruptions
     low=seg.lower()
     for typ,rx in DIS:
       for md in re.finditer(rx,low):
@@ -336,18 +294,15 @@ for x in sess:
           ps=parties(ctx[150:300])
           if len(ps)==1: who=[None,ps[0]]
         recs['disrupt'].append([iso,typ,who[0] if who else None,who[1] if who else None,tp,page(segoff[i]+md.start())])
-# normalize motions dedupe by (iso, date, parties)
 u={};[u.setdefault((m[0],m[4],tuple(m[1])),m) for m in recs['motions']]; recs['motions']=list(u.values())
 recs['topics']=TOPK+['Sonstiges']
 recs['gremien']={str(g):n for g,n in GREMIEN.items()}
 recs['gender']={n:gender_of(k) for n,k in KEYS.items()}
-# Ratsmitglied if ever listed or addressed as one, else sachkundige/r Bürger/in
 recs['role']={n:'rat' if k in R.all else 'sb' for n,k in KEYS.items()}
 nm=collections.defaultdict(dict)
 for (n,w),c in members.items():
   nm[n][w]=c.most_common(1)[0][0]; nm[n].setdefault('_all',collections.Counter()).update(c)
 json.dump(nm,open(f'{S}/namemap.json','w'),ensure_ascii=False)
-# dedupe disruptions per session/type/name
 u={};[u.setdefault((r[0],r[1],r[2] or id(r)),r) for r in recs['disrupt']]; recs['disrupt']=list(u.values())
 json.dump(recs,open(f'{S}/records.json','w'),ensure_ascii=False)
 C=collections.Counter

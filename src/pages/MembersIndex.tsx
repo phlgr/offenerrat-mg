@@ -23,7 +23,6 @@ import {
 import { focusTopic, nf, spanLabel, topicCounts, yearSpan } from '@/stats'
 import { memberLink, partyLink } from '@/ui'
 
-/** Rows and Fraktion totals for the speech of the selected Wahlperioden (empty = all). */
 function compute(wps: string[]) {
   const sp = wps.length ? speech.filter(r => wps.includes(sessions[r[0]].wp)) : speech
   const all = topicCounts(sp)
@@ -33,7 +32,6 @@ function compute(wps: string[]) {
     .map((p, i) => {
       const own = by[i]
       const n = (id: number) => own.filter(r => r[1] === id).length
-      // only the Fraktionen the person spoke for within the selection
       const ids = p.ids.filter(id => n(id) > 0).sort((a, b) => n(b) - n(a))
       return { p, ids, n: own.length, span: yearSpan(own.map(r => r[0])), focus: focusTopic(topicCounts(own), all) }
     })
@@ -47,7 +45,7 @@ function compute(wps: string[]) {
 }
 const ALL = compute([])
 
-const ROLES = ['rat', 'sb'] // 0 = Ratsmitglieder, 1 = sachkundige Bürger
+const ROLES = ['rat', 'sb']
 type MembersSearch = { suche?: string; partei?: string; rolle?: string; wp?: string }
 
 export function MembersIndex() {
@@ -55,7 +53,6 @@ export function MembersIndex() {
   const navigate = useNavigate({ from: '/mitglieder' })
   const update = (next: MembersSearch) =>
     void navigate({ search: prev => ({ ...prev, ...next }), replace: true, resetScroll: false })
-  // the text field keeps its own state so typing never waits for the router; the URL follows it
   const [q, setQ] = useState(search.suche ?? '')
   const party = PARTY_SLUGS.includes(search.partei ?? '') ? PARTY_SLUGS.indexOf(search.partei!) : null
   const role = ROLES.includes(search.rolle ?? '') ? ROLES.indexOf(search.rolle!) : null

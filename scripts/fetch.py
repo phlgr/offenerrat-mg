@@ -16,7 +16,7 @@ import sys,os,re,json,time,html,shutil,subprocess,urllib.request
 from gremien import GREMIEN,BASE
 from parse import parse_list,minutes_id
 
-DELAY=1.0  # seconds between requests, to go easy on the city's server
+DELAY=1.0
 
 def get(url,tries=3):
   for i in range(tries):
@@ -28,7 +28,6 @@ def get(url,tries=3):
       time.sleep(5*(i+1))
 
 def write(path,data):
-  """atomic write: a reader (or a crash) never sees a half-written file"""
   tmp=path+'.part'
   with open(tmp,'wb' if isinstance(data,bytes) else 'w') as f: f.write(data)
   os.replace(tmp,path)
@@ -37,7 +36,6 @@ def iso(x):
   d,m,y=x['date'].split('.'); return f'{y}-{m}-{d}'
 
 def stem(x):
-  """file name of a session's minutes: ISO date and session id, stable no matter what is added later"""
   return f"{iso(x)}_{x['ksinr']}"
 
 def members(page):
@@ -52,8 +50,6 @@ def members(page):
   return out
 
 def migrate(d,sess):
-  """files from older versions of this script were named <ISO date>.* (or <ISO date>_<id> on days with
-  two sessions): rename them to the stable scheme instead of downloading them again"""
   days={}
   for x in sess: days.setdefault(iso(x),[]).append(x)
   for x in sess:
@@ -65,7 +61,6 @@ def migrate(d,sess):
         if os.path.exists(f'{d}/{sub}/{old}.{ext}'): os.replace(f'{d}/{sub}/{old}.{ext}',f'{d}/{sub}/{new}.{ext}')
 
 def fetch(root,g):
-  """returns [(date, 'new'|'updated')] of the minutes downloaded in this run"""
   d=f'{root}/{g}'; os.makedirs(f'{d}/pdfs',exist_ok=True); os.makedirs(f'{d}/txt',exist_ok=True)
   page=get(f'{BASE}/si0041.asp?__kgrnr={g}&__cwpall=1')
   sess=parse_list(page.decode('utf-8',errors='replace'))
@@ -89,7 +84,7 @@ def fetch(root,g):
     if not doc: continue
     have=os.path.exists(txt)
     if have and fetched.get(x['file']) in (None,doc):
-      fetched[x['file']]=doc  # files from before fetched.json existed: assume they are current
+      fetched[x['file']]=doc
       continue
     time.sleep(DELAY)
     try: data=get(f'{BASE}/getfile.asp?id={doc}&type=do')
@@ -98,7 +93,7 @@ def fetch(root,g):
     write(pdf,data)
     subprocess.run(['pdftotext','-layout',pdf,txt+'.part'],check=True); os.replace(txt+'.part',txt)
     fetched[x['file']]=doc; done.append((x['date'],'updated' if have else 'new'))
-    write(f'{d}/fetched.json',json.dumps(fetched,indent=1))  # after every file: an interrupted run resumes
+    write(f'{d}/fetched.json',json.dumps(fetched,indent=1))
   write(f'{d}/fetched.json',json.dumps(fetched,indent=1))
   n=len([x for x in sess if os.path.exists(f"{d}/txt/{x['file']}.txt")])
   print(f'{g} {GREMIEN.get(g,"?")}: {len(sess)} sessions, {n} with minutes, {len(done)} downloaded now',flush=True)

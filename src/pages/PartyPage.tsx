@@ -45,7 +45,6 @@ const GROUP_COLOR: Record<string, string> = {
 }
 
 export function PartyPage({ p }: { p: number }) {
-  // the time range is shared with the dashboard filters; the page always covers the Rat and all Ausschüsse
   const [f, setF] = useDashboardFilters()
   const [metric, setMetric] = useState<'speech' | 'motions'>('speech')
   const color = partyColor(p)
@@ -58,12 +57,10 @@ export function PartyPage({ p }: { p: number }) {
     const mo = allMo.filter(r => r[1].includes(p))
     const di = disrupt.filter(r => sOk[r[0]] && r[3] === p)
     const span = yearSpan(sp.map(r => r[0]).concat(mo.map(r => r[0])))
-    // per year
     const years = span ? Array.from({ length: span[1] - span[0] + 1 }, (_, i) => span[0] + i) : []
     const perYear = new Map(years.map(y => [y, { year: y, Wortmeldungen: 0, Anträge: 0 }]))
     for (const [s] of sp) perYear.get(sessions[s].year)!.Wortmeldungen++
     for (const [s] of mo) perYear.get(sessions[s].year)!.Anträge++
-    // members
     const partyCounts = topicCounts(sp)
     const byMember = new Map<number, typeof sp>()
     for (const r of sp) {
@@ -82,7 +79,6 @@ export function PartyPage({ p }: { p: number }) {
         dis: dis.get(m) ?? 0,
       }))
       .sort((a, b) => b.n - a.n)
-    // motions
     const decided = mo.filter(r => r[3] <= 2)
     const outcome = new Map<string, number>()
     for (const r of mo) {

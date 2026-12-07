@@ -5,7 +5,7 @@
 import json,sys,datetime
 src,dst=sys.argv[1],sys.argv[2]
 r=json.load(open(src))
-GR=list(r['gremien'])  # kgrnr as strings, Rat first
+GR=list(r['gremien'])
 want=sys.argv[3:] or GR
 GR=[g for g in GR if g in want]
 # the session lists also announce upcoming sessions: only those that have taken place count

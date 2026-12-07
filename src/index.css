@@ -132,7 +132,6 @@
     @apply font-sans;
   }
 }
-/* Datenfarben: Geschlecht (g*), Fraktionen (p*), Abstimmungsergebnisse (o*), sequentielle Skala (seq*) */
 :root {
   --g0: #5b6b7d;
   --g1: #00a3a3;
