@@ -1,5 +1,9 @@
-import { useState } from 'react'
-import { PARTIES, TOPICS, WP_LABEL, YEARS, members, partyColor, sessions } from './data'
+import { useEffect, useState } from 'react'
+import { PARTIES, PARTY_SLUGS, TOPICS, WP_LABEL, YEARS, members, partyColor, people, sessions } from './data'
+import { MemberPage } from './pages/MemberPage'
+import { PartyPage } from './pages/PartyPage'
+import { MembersIndex } from './pages/MembersIndex'
+import { memberHref } from './ui'
 import { useFiltered, type Filters } from './filters'
 import { FilterBar } from './components/FilterBar'
 import { Disruptions, Durations, MemberTable, MotionSuccess, SpeechTimeline, TopicProfile, VoteOutcomes } from './components/Charts'
@@ -7,8 +11,43 @@ import { Disruptions, Durations, MemberTable, MotionSuccess, SpeechTimeline, Top
 const initial: Filters = { wps: [], from: YEARS[0], to: YEARS[YEARS.length - 1], parties: [], member: null, topic: null }
 const nf = new Intl.NumberFormat('de-DE')
 
+function useRoute() {
+  const [hash, setHash] = useState(location.hash)
+  useEffect(() => {
+    const on = () => { setHash(location.hash); window.scrollTo(0, 0) }
+    addEventListener('hashchange', on); return () => removeEventListener('hashchange', on)
+  }, [])
+  return hash.replace(/^#\/?/, '').split('/').map(decodeURIComponent)
+}
+
 export default function App() {
+  // dashboard filters live here so they survive a visit to a profile page
   const [f, setF] = useState<Filters>(initial)
+  const [section, id] = useRoute()
+  const person = section === 'mitglied' ? people.find(p => p.slug === id) : undefined
+  const party = section === 'fraktion' ? PARTY_SLUGS.indexOf(id) : -1
+  const page = person ? 'person' : party >= 0 ? 'party' : section === 'mitglieder' ? 'index' : section === '' || section === undefined ? 'home' : 'missing'
+  useEffect(() => {
+    document.title = person ? `${person.name} · Ratsmonitor MG` : party >= 0 ? `${PARTIES[party]} · Ratsmonitor MG` : 'Ratsmonitor Mönchengladbach'
+  }, [person, party])
+
+  return (
+    <div className="app">
+      <nav className="topnav">
+        <a href="#/" className="brand">Ratsmonitor Mönchengladbach</a>
+        <a href="#/" aria-current={page === 'home' ? 'page' : undefined}>Übersicht</a>
+        <a href="#/mitglieder" aria-current={page === 'index' || page === 'person' || page === 'party' ? 'page' : undefined}>Mitglieder &amp; Fraktionen</a>
+      </nav>
+      {page === 'home' && <Dashboard f={f} setF={setF} />}
+      {page === 'index' && <MembersIndex />}
+      {page === 'person' && <MemberPage key={person!.slug} person={person!} />}
+      {page === 'party' && <PartyPage key={party} p={party} />}
+      {page === 'missing' && <div className="card"><h2>Seite nicht gefunden</h2><p className="note">Diese Person oder Fraktion gibt es in den Daten nicht. <a href="#/mitglieder">Zur Übersicht aller Mitglieder</a></p></div>}
+    </div>
+  )
+}
+
+function Dashboard({ f, setF }: { f: Filters; setF: (f: Filters) => void }) {
   const set = (n: Filters) => setF(n.from > n.to ? { ...n, to: n.from } : n)
   const d = useFiltered(f)
 
@@ -26,7 +65,7 @@ export default function App() {
   ].filter(Boolean)
 
   return (
-    <div className="app">
+    <>
       <header>
         <h1>Ratsmonitor Mönchengladbach</h1>
         <p>{sessions.length} Ratssitzungen von 2003 bis 2026, ausgewertet aus den öffentlichen Niederschriften. {active.length ? <>Auswahl: <b>{active.join(' · ')}</b></> : 'Alle Daten.'}</p>
@@ -38,6 +77,7 @@ export default function App() {
           <span className="pchip"><i style={{ background: partyColor(members[f.member].party), width: 12, height: 12 }} /></span>
           <h3>{members[f.member].name}</h3>
           <span className="note">{PARTIES[members[f.member].party]} · {nf.format(d.sp.length)} Wortmeldungen · {d.di.length} Störfeuer-Ereignisse · Anträge unten = Anträge der eigenen Fraktion</span>
+          <a href={memberHref(f.member)}>Profilseite öffnen →</a>
         </div>
       )}
 
@@ -72,11 +112,12 @@ export default function App() {
             <b> Wortmeldung</b> = ein Mitglied wird bei einem Beratungspunkt mit Namen genannt.
             <b> Themen</b> werden über Stichwörter im Titel und Text des Beratungspunkts zugeordnet.
             <b> Erfolgsquote</b> = Anteil angenommener Anträge, soweit ein Abstimmungsergebnis zugeordnet werden konnte.
+            <b> Fraktion</b> = die im Protokoll neben dem Namen genannte Fraktion, sonst die der Person in derselben (oder nächstgelegenen) Wahlperiode; „Andere“ fasst Fraktionslose und Kleingruppen wie ALFA oder Bündnis Deutschland zusammen.
             Ältere Protokolle (vor etwa 2009) nennen Redner seltener, daher sind frühe Jahre unterrepräsentiert.
             Die Filter für Fraktion und Mitglied wirken auf Wortmeldungen, Anträge und Störfeuer, nicht auf Abstimmungsergebnisse und Sitzungsdauer.
           </p>
         </div>
       </div>
-    </div>
+    </>
   )
 }

@@ -1,0 +1,149 @@
+import { useMemo } from 'react'
+import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { DISRUPT_TYPES, PARTIES, TOPICS, disrupt, members, partyColor, people, personOf, sessions, speech, type Person } from '../data'
+import { cosine, fmtDate, fmtLift, fmtPct, nf, shares, spanLabel, substantive, topicCounts, yearSpan } from '../stats'
+import { Kpis, MemberLink, PartyChip, TopicBars } from '../components/Shared'
+import { Legend } from '../components/Charts'
+import { tooltipStyle } from '../ui'
+
+/** topic vectors of everyone with enough activity, for "similar profiles" */
+const MIN_FOR_SIMILAR = 25
+const speechCount = members.map(() => 0); for (const [, m] of speech) speechCount[m]++
+/** the member entry a person spoke for most often (for links/colour) */
+const mainId = (ids: number[]) => [...ids].sort((a, b) => speechCount[b] - speechCount[a])[0]
+const profiles = (() => {
+  const by = new Map<number, number[]>()
+  for (const [, m, t] of speech) {
+    const pi = personOf[m]
+    const c = by.get(pi) ?? TOPICS.map(() => 0); c[t]++; by.set(pi, c)
+  }
+  return [...by.entries()].filter(([, c]) => c.reduce((a, v, i) => a + (substantive(i) ? v : 0), 0) >= MIN_FOR_SIMILAR)
+    .map(([pi, c]) => ({ pi, vec: shares(c) }))
+})()
+
+export function MemberPage({ person }: { person: Person }) {
+  const ids = person.ids
+  const d = useMemo(() => {
+    const sp = speech.filter(r => ids.includes(r[1]))
+    const di = disrupt.filter(r => ids.includes(r[2]))
+    const counts = topicCounts(sp)
+    // per Fraktion: own rows, Fraktion baseline over the same years, rank within Fraktion
+    const byParty = ids.map(id => {
+      const mine = sp.filter(r => r[1] === id)
+      const span = yearSpan(mine.map(r => r[0]))
+      const inSpan = (s: number) => span !== null && sessions[s].year >= span[0] && sessions[s].year <= span[1]
+      const p = members[id].party
+      const cnt = new Map<number, number>()
+      for (const [s, m] of speech) if (members[m].party === p && inSpan(s)) cnt.set(m, (cnt.get(m) ?? 0) + 1)
+      const ranked = [...cnt.entries()].sort((a, b) => b[1] - a[1])
+      return { id, p, n: mine.length, span, rank: ranked.findIndex(([m]) => m === id) + 1, of: ranked.length }
+    }).sort((a, b) => (a.span?.[0] ?? 0) - (b.span?.[0] ?? 0))
+    const main = [...byParty].sort((a, b) => b.n - a.n)[0]
+    const mainSpan = main.span
+    const partyBase = topicCounts(speech.filter(([s, m]) => members[m].party === main.p && mainSpan !== null && sessions[s].year >= mainSpan[0] && sessions[s].year <= mainSpan[1]))
+    const span = yearSpan(sp.map(r => r[0]))
+    const spokeIn = new Set(sp.map(r => r[0]))
+    const withMinutes = sessions.filter(s => s.hasMinutes && span && s.year >= span[0] && s.year <= span[1]).length
+    // per year, stacked by Fraktion
+    const years = span ? Array.from({ length: span[1] - span[0] + 1 }, (_, i) => span[0] + i) : []
+    const rows = new Map(years.map(y => [y, { year: y } as Record<string, number>]))
+    for (const [s, m] of sp) { const r = rows.get(sessions[s].year)!; const k = PARTIES[members[m].party]; r[k] = (r[k] ?? 0) + 1 }
+    // latest sessions with the topics spoken on
+    const recent = [...spokeIn].sort((a, b) => sessions[b].date.localeCompare(sessions[a].date)).slice(0, 12).map(s => ({
+      s, topics: [...new Set(sp.filter(r => r[0] === s).map(r => r[2]))],
+    }))
+    // similar profiles
+    const me = people.indexOf(person)
+    const mine = profiles.find(p => p.pi === me)
+    const similar = mine ? profiles.filter(p => p.pi !== me).map(p => ({ pi: p.pi, sim: cosine(mine.vec, p.vec) }))
+      .sort((a, b) => b.sim - a.sim).slice(0, 5) : []
+    return { sp, di, counts, byParty, main, partyBase, span, spokeIn, withMinutes, perYear: [...rows.values()], recent, similar }
+  }, [ids, person])
+
+  const parties = [...new Set(d.byParty.map(b => b.p))]
+  const color = partyColor(d.main.p)
+  const substantiveN = d.counts.reduce((a, v, i) => a + (substantive(i) ? v : 0), 0)
+
+  return (
+    <>
+      <div className="card hero">
+        <div>
+          <p className="eyebrow">Ratsmitglied</p>
+          <h1>{person.name}</h1>
+          <div className="partyline">
+            {d.byParty.map(b => <PartyChip key={b.id} p={b.p}>{PARTIES[b.p]} <span className="note">{spanLabel(b.span)}</span></PartyChip>)}
+          </div>
+        </div>
+      </div>
+
+      <Kpis items={[
+        [nf.format(d.sp.length), 'Wortmeldungen'],
+        [nf.format(d.spokeIn.size), 'Sitzungen mit Wortmeldung'],
+        [d.withMinutes ? fmtPct(d.spokeIn.size / d.withMinutes) : '–', 'der protokollierten Sitzungen im aktiven Zeitraum'],
+        [d.main.rank ? `${d.main.rank}. von ${d.main.of}` : '–', `aktivste Person der ${PARTIES[d.main.p]} (${spanLabel(d.main.span)})`],
+        [nf.format(d.di.length), 'Störfeuer-Ereignisse'],
+        [spanLabel(d.span), 'aktiv (laut Protokollen)'],
+      ]} />
+
+      <div className="grid">
+        <div className="card">
+          <h2>Themen</h2>
+          <p className="sub">{nf.format(substantiveN)} inhaltlich zugeordnete Wortmeldungen, verglichen mit der eigenen Fraktion im selben Zeitraum</p>
+          <TopicBars counts={d.counts} base={d.partyBase} refLabel={`${PARTIES[d.main.p]} gesamt`} color={color} />
+        </div>
+        <div className="card">
+          <h2>Wortmeldungen pro Jahr</h2>
+          <p className="sub">Zahl der Beratungspunkte, zu denen {person.name} gesprochen hat</p>
+          {parties.length > 1 && <Legend items={parties.map(p => [PARTIES[p], partyColor(p)])} />}
+          <ResponsiveContainer width="100%" height={240}>
+            <BarChart data={d.perYear} margin={{ left: -18, right: 4, top: 4 }}>
+              <CartesianGrid vertical={false} stroke="var(--grid)" />
+              <XAxis dataKey="year" tickLine={false} axisLine={{ stroke: 'var(--axis)' }} interval="preserveStartEnd" />
+              <YAxis tickLine={false} axisLine={false} allowDecimals={false} />
+              <Tooltip {...tooltipStyle} cursor={{ fill: 'var(--chip)' }} />
+              {parties.map((p, i) => <Bar key={p} isAnimationActive={false} dataKey={PARTIES[p]} stackId="a" fill={partyColor(p)}
+                stroke="var(--card)" strokeWidth={1} radius={i === parties.length - 1 ? [4, 4, 0, 0] : 0} />)}
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
+      </div>
+
+      <div className="grid">
+        <div className="card">
+          <h2>Zuletzt zu Wort gemeldet</h2>
+          <p className="sub">Die letzten {d.recent.length} Sitzungen mit Wortmeldung und die Themen der Beratungspunkte</p>
+          <table>
+            <thead><tr><th>Sitzung</th><th>Themen</th></tr></thead>
+            <tbody>{d.recent.map(r => (
+              <tr key={r.s}><td style={{ whiteSpace: 'nowrap' }}>{fmtDate(sessions[r.s].date)}</td>
+                <td><div className="tags">{r.topics.map(t => <span key={t} className="tag">{TOPICS[t]}</span>)}</div></td></tr>
+            ))}</tbody>
+          </table>
+        </div>
+        <div className="card">
+          <h2>Ähnliches Themenprofil</h2>
+          <p className="sub">Ratsmitglieder, deren Wortmeldungen sich am ähnlichsten auf die Themen verteilen (ab {MIN_FOR_SIMILAR} inhaltlichen Wortmeldungen)</p>
+          {d.similar.length === 0 ? <p className="note">Zu wenige Wortmeldungen für einen Vergleich.</p> : (
+            <table>
+              <thead><tr><th>Name</th><th className="num">Ähnlichkeit</th></tr></thead>
+              <tbody>{d.similar.map(s => {
+                return <tr key={s.pi}><td><MemberLink m={mainId(people[s.pi].ids)} /></td><td className="num">{fmtPct(s.sim)}</td></tr>
+              })}</tbody>
+            </table>
+          )}
+          <h2 style={{ marginTop: 20 }}>Störfeuer</h2>
+          <p className="sub">Geschäftsordnungsanträge, persönliche Erklärungen, Zwischen- und Ordnungsrufe</p>
+          {d.di.length === 0 ? <p className="note">Keine zugeordneten Ereignisse.</p> : (
+            <table>
+              <thead><tr><th>Datum</th><th>Was</th><th>Thema</th></tr></thead>
+              <tbody>{[...d.di].sort((a, b) => sessions[b[0]].date.localeCompare(sessions[a[0]].date)).map((r, i) => (
+                <tr key={i}><td>{fmtDate(sessions[r[0]].date)}</td><td>{DISRUPT_TYPES[r[1]]}</td><td className="note">{TOPICS[r[4]]}</td></tr>
+              ))}</tbody>
+            </table>
+          )}
+        </div>
+      </div>
+      <p className="note">Lesebeispiel Themen: {fmtLift(1.5)} heißt, das Thema kommt bei {person.name} anderthalbmal so oft vor wie in der Fraktion insgesamt.</p>
+    </>
+  )
+}
