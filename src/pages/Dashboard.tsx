@@ -105,7 +105,11 @@ export function Dashboard() {
             </p>
             <p>
               <b className="text-foreground">Themen</b> werden über Stichwörter im Titel und Text des Beratungspunkts
-              zugeordnet. <b className="text-foreground">Erfolgsquote</b> = Anteil angenommener Anträge, soweit ein
+              zugeordnet. In einem Fachausschuss gilt sein Thema nur, wenn kein Stichwort eindeutig ist (z. B.
+              Sozialausschuss: Soziales & Gesundheit statt „Sonstiges“). Kommt ein Punkt laut Niederschrift auf
+              Empfehlung eines Fachausschusses in den Rat, Haupt- oder Finanzausschuss, erhält er das Thema dieses
+              Ausschusses. Wahlen, Besetzungen und Formalia bleiben bei „Rat, Gremien & Personal“.{' '}
+              <b className="text-foreground">Erfolgsquote</b> = Anteil angenommener Anträge, soweit ein
               Abstimmungsergebnis zugeordnet werden konnte.
             </p>
             <p>

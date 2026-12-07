@@ -183,7 +183,10 @@ export function TopicProfile({ d, f, set }: { d: Filtered; f: Filters; set: SetF
           </div>
         </div>
       )}
-      <Note className="mt-3">Werte in %. Themen werden per Stichwort aus dem Beratungspunkt zugeordnet.</Note>
+      <Note className="mt-3">
+        Werte in %. Themen per Stichwort; im Rat gilt das Thema des empfehlenden Fachausschusses, in Fachausschüssen
+        ohne klaren Treffer deren eigenes.
+      </Note>
     </Section>
   )
 }
