@@ -24,7 +24,10 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bunx oxfmt --check
       - run: bunx oxlint -f github
+      # Pages serves the site under /<repo>/
       - run: bun run build
+        env:
+          BASE_PATH: /${{ github.event.repository.name }}/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist/client
