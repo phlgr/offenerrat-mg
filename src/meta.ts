@@ -1,0 +1,36 @@
+import { PARTIES, members, partyWps, sessions, speech, type Person } from './data'
+import { nf } from './stats'
+
+export const SITE = 'Ratsmonitor Mönchengladbach'
+const years = (rows: typeof speech) => {
+  const ys = rows.map(r => sessions[r[0]].year)
+  return ys.length ? (Math.min(...ys) === Math.max(...ys) ? `${ys[0]}` : `${Math.min(...ys)}–${Math.max(...ys)}`) : ''
+}
+
+/** title + description meta tags (also used for link previews) */
+export function meta(title: string, description: string) {
+  return [
+    { title },
+    { name: 'description', content: description },
+    { property: 'og:title', content: title },
+    { property: 'og:description', content: description },
+    { property: 'og:type', content: 'website' },
+    { property: 'og:site_name', content: SITE },
+  ]
+}
+
+export function memberMeta(person: Person) {
+  const rows = speech.filter(r => person.ids.includes(r[1]))
+  // Fraktionen in order of first appearance
+  const order = [...new Set(rows.slice().sort((a, b) => sessions[a[0]].date.localeCompare(sessions[b[0]].date)).map(r => members[r[1]].party))]
+  const parties = (order.length ? order : person.ids.map(id => members[id].party)).map(p => PARTIES[p]).join(' → ')
+  return meta(`${person.name} · ${SITE}`,
+    `${person.name} (${parties}) im Rat der Stadt Mönchengladbach: ${nf.format(rows.length)} Wortmeldungen ${years(rows)}, Themen, Störfeuer und ähnliche Ratsmitglieder – ausgewertet aus den öffentlichen Niederschriften.`)
+}
+
+export function partyMeta(p: number) {
+  const rows = speech.filter(r => members[r[1]].party === p)
+  const wps = [...partyWps[p]].join(', ')
+  return meta(`${PARTIES[p]} · ${SITE}`,
+    `Fraktion ${PARTIES[p]} im Rat der Stadt Mönchengladbach (Wahlperiode ${wps}): ${nf.format(rows.length)} Wortmeldungen, Themen, Mitglieder, Anträge und gemeinsame Anträge mit anderen Fraktionen.`)
+}

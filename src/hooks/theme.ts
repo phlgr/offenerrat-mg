@@ -10,17 +10,22 @@ function read(): Theme {
 function apply(t: Theme) {
   document.documentElement.classList.toggle('dark', t === 'dark' || (t === 'system' && mq().matches))
 }
-/** call once before the first render, so there is no light flash in dark mode */
-export const initTheme = () => apply(read())
+
+/** inline script for <head>: sets the class before first paint, so dark mode doesn't flash */
+export const themeScript = `try{var t=localStorage.getItem('${KEY}');if(t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('dark')}catch(e){}`
 
 export function useTheme() {
-  const [theme, setTheme] = useState<Theme>(read)
+  // the server doesn't know the stored theme: start with 'system' and read it after hydration
+  const [theme, setTheme] = useState<Theme>('system')
+  const [ready, setReady] = useState(false)
+  useEffect(() => { setTheme(read()); setReady(true) }, [])
   useEffect(() => {
+    if (!ready) return
     apply(theme)
     try { if (theme === 'system') localStorage.removeItem(KEY); else localStorage.setItem(KEY, theme) } catch { /* private mode */ }
     if (theme !== 'system') return
     const m = mq(); const on = () => apply('system')
     m.addEventListener('change', on); return () => m.removeEventListener('change', on)
-  }, [theme])
+  }, [theme, ready])
   return [theme, setTheme] as const
 }
