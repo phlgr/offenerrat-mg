@@ -61,6 +61,8 @@ Quelle: <https://ris-moenchengladbach.itk-rheinland.de/sessionnetmglbi/si0041.as
    aus `pdftotext`), die App verlinkt damit die Niederschrift im Ratsinformationssystem.
 3. `bun scripts/export.ts work/records.json src/data/rat.json` (`bun run data:export`) schreibt alle Gremien in den Datensatz der App;
    mit angehängten Nummern (`… 83 76`) nur diese.
+4. `bun run og` rendert das Vorschaubild für geteilte Links (`public/og.png`, 1200×630) mit dem aktuellen Datenstand neu
+   (einmalig `bunx playwright install chromium-headless-shell`).
 
 Alle Werte sind per Textmuster extrahierte Näherungen; die ausführliche Methodik steht in der App unter `/methodik` (`src/pages/Methodik.tsx`).
 Ändert sich eine Regel in `scripts/`, bitte dort mitpflegen.

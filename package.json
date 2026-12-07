@@ -16,7 +16,8 @@
     "data:build": "bun scripts/build.ts work",
     "data:export": "bun scripts/export.ts work/records.json src/data/rat.json",
     "test": "bun test",
-    "smoke": "bun tests/smoke.ts"
+    "smoke": "bun tests/smoke.ts",
+    "og": "bun scripts/og.ts"
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.1",
