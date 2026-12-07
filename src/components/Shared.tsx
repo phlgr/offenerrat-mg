@@ -31,7 +31,7 @@ export function MemberLink({ m, party = true }: { m: number; party?: boolean }) 
 
 export function Kpis({ items }: { items: [ReactNode, string][] }) {
   return (
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+    <div className={cn('grid grid-cols-2 gap-3 sm:grid-cols-3', items.length > 6 ? 'sm:grid-cols-4 lg:grid-cols-7' : 'lg:grid-cols-6')}>
       {items.map(([v, l]) => (
         <Card key={l} size="sm" className="gap-1">
           <CardContent>
