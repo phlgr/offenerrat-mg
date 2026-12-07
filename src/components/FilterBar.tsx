@@ -1,8 +1,9 @@
 import { useMemo } from 'react'
-import { RotateCcw } from 'lucide-react'
+import { ChevronDown, RotateCcw } from 'lucide-react'
 import { MAIN_PARTIES, PARTIES, TOPICS, WPS, WP_LABEL, YEARS, memberWps, members, partyColor, partyWps, sessions, speech } from '@/data'
 import type { Filters } from '@/filters'
 import { Button } from '@/components/ui/button'
+import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { ChipFilter, Dot, FilterField } from './Shared'
 
@@ -62,13 +63,23 @@ export function FilterBar({ f, set, reset, dirty }: Props) {
           </Select>
         </FilterField>
         <FilterField label="Thema">
-          <Select value={f.topic === null ? ALL : String(f.topic)} onValueChange={v => set({ ...f, topic: v === ALL ? null : +v })}>
-            <SelectTrigger size="sm" className="w-52" aria-label="Thema"><SelectValue /></SelectTrigger>
-            <SelectContent className="max-h-80">
-              <SelectItem value={ALL}>Alle Themen</SelectItem>
-              {TOPICS.map((t, i) => <SelectItem key={t} value={String(i)}>{t}</SelectItem>)}
-            </SelectContent>
-          </Select>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" size="sm" className="w-52 justify-between font-normal" aria-label="Thema">
+                <span className="truncate">{f.topics.length === 0 ? 'Alle Themen' : f.topics.length === 1 ? TOPICS[f.topics[0]] : `${f.topics.length} Themen`}</span>
+                <ChevronDown className="text-muted-foreground" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="max-h-80 w-60">
+              <DropdownMenuCheckboxItem checked={f.topics.length === 0} onSelect={e => e.preventDefault()}
+                onCheckedChange={() => set({ ...f, topics: [] })}>Alle Themen</DropdownMenuCheckboxItem>
+              <DropdownMenuSeparator />
+              {TOPICS.map((t, i) => (
+                <DropdownMenuCheckboxItem key={t} checked={f.topics.includes(i)} onSelect={e => e.preventDefault()}
+                  onCheckedChange={on => set({ ...f, topics: on ? [...f.topics, i] : f.topics.filter(x => x !== i) })}>{t}</DropdownMenuCheckboxItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
         </FilterField>
         <Button variant="ghost" size="sm" onClick={reset} disabled={!dirty} className="text-muted-foreground">
           <RotateCcw />Zurücksetzen

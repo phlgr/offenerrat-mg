@@ -14,6 +14,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/component
 import { BarRow, Dot, Legend, Note, Section, Segmented } from './Shared'
 
 type SetF = (f: Filters) => void
+const toggleTopic = (f: Filters, t: number): Filters => ({ ...f, topics: f.topics.includes(t) ? f.topics.filter(x => x !== t) : [...f.topics, t] })
 const partyLegend = MAIN_PARTIES.map(p => [PARTIES[p], partyColor(p)] as [string, string])
 const labels = (keys: string[]): ChartConfig => Object.fromEntries(keys.map(k => [k, { label: k }]))
 const yearLabel = (_: unknown, p: readonly { payload?: { year?: number } }[]) => p[0]?.payload?.year
@@ -67,7 +68,7 @@ export function TopicProfile({ d, f, set }: { d: Filtered; f: Filters; set: SetF
   const avg = topicIdx.map(i => rows.reduce((a, p) => a + mat[p][i], 0) / Math.max(1, rows.reduce((a, p) => a + tot[p], 0)))
   return (
     <Section title="Welche Fraktion setzt auf welches Thema?"
-      description="Anteil am Themenmix der Fraktion. Umrandet: Thema liegt deutlich über dem Ratsdurchschnitt (×1,3). Klick filtert.">
+      description="Anteil am Themenmix der Fraktion. Umrandet: Thema liegt deutlich über dem Ratsdurchschnitt (×1,3). Klick auf Thema oder Zelle schaltet den Themenfilter um.">
       <div className="mb-3 flex flex-wrap gap-2">
         <Segmented label="Grundlage" value={metric} onChange={setMetric} options={[['speech', 'Wortmeldungen'], ['motions', 'Anträge']]} />
         <Segmented label="Themen" value={scope} onChange={setScope} options={[['content', 'Ohne Formalia'], ['all', 'Alle Themen']]} />
@@ -77,8 +78,8 @@ export function TopicProfile({ d, f, set }: { d: Filtered; f: Filters; set: SetF
           <div className="grid gap-0.5 text-[11px]" style={{ gridTemplateColumns: `5.5rem repeat(${topicIdx.length}, minmax(2.1rem, 1fr))` }}>
             <div />
             {topicIdx.map(i => (
-              <button key={i} title={TOPICS[i]} onClick={() => set({ ...f, topic: f.topic === i ? null : i })}
-                className={cn('heat-colh h-32 py-1 text-left text-muted-foreground hover:text-foreground', f.topic === i && 'font-bold text-foreground')}>
+              <button key={i} title={TOPICS[i]} onClick={() => set(toggleTopic(f, i))} aria-pressed={f.topics.includes(i)}
+                className={cn('heat-colh h-32 py-1 text-left text-muted-foreground hover:text-foreground', f.topics.includes(i) && 'font-bold text-foreground')}>
                 {TOPICS[i]}
               </button>
             ))}
@@ -91,7 +92,7 @@ export function TopicProfile({ d, f, set }: { d: Filtered; f: Filters; set: SetF
                 const share = mat[p][i] / Math.max(1, tot[p]); const focus = avg[j] > 0 && share / avg[j] >= 1.3 && mat[p][i] >= 3
                 const k = Math.min(1, Math.sqrt(share / 0.3))
                 return (
-                  <button key={p + '-' + i} onClick={() => set({ ...f, topic: i })}
+                  <button key={p + '-' + i} onClick={() => set(toggleTopic(f, i))}
                     title={`${PARTIES[p]} · ${TOPICS[i]}: ${mat[p][i]} (${fmtPct(share)}; Rat gesamt ${fmtPct(avg[j])})`}
                     className={cn('flex h-7 items-center justify-center rounded tabular-nums transition-[filter] hover:brightness-95',
                       focus && 'font-bold ring-2 ring-foreground ring-inset')}
