@@ -6,7 +6,8 @@ import { ChipFilter, Dot, Note, PartyChip, Section } from '@/components/Shared'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { memberHref, partyHref } from '@/ui'
+import { Link } from '@tanstack/react-router'
+import { memberLink, partyLink } from '@/ui'
 
 const rows = (() => {
   const all = topicCounts(speech)
@@ -42,14 +43,14 @@ export function MembersIndex() {
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         {PARTIES.map((name, p) => partyTotals[p].n > 0 && (
-          <a key={p} href={partyHref(p)} className="group rounded-xl focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none">
+          <Link key={p} {...partyLink(p)} className="group rounded-xl focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none">
             <Card size="sm" className="h-full transition-colors group-hover:bg-muted/50">
               <CardContent className="flex flex-col gap-0.5">
                 <span className="flex items-center gap-2 font-medium"><Dot color={partyColor(p)} />{name}</span>
                 <span className="text-xs text-muted-foreground">{nf.format(partyTotals[p].people)} Mitglieder · {nf.format(partyTotals[p].n)} Wortm.</span>
               </CardContent>
             </Card>
-          </a>
+          </Link>
         ))}
       </div>
 
@@ -66,7 +67,7 @@ export function MembersIndex() {
           <TableHeader><TableRow><TableHead>Name</TableHead><TableHead>Fraktion</TableHead><TableHead className="text-right">Wortmeldungen</TableHead><TableHead>Schwerpunkt</TableHead><TableHead>aktiv</TableHead></TableRow></TableHeader>
           <TableBody>{list.map(r => (
             <TableRow key={r.p.slug}>
-              <TableCell><a className="font-medium underline-offset-4 hover:underline" href={memberHref(r.ids[0])}>{r.p.name}</a></TableCell>
+              <TableCell><Link className="font-medium underline-offset-4 hover:underline" {...memberLink(r.ids[0])}>{r.p.name}</Link></TableCell>
               <TableCell><div className="flex flex-wrap gap-1">{r.ids.map(id => <PartyChip key={id} p={members[id].party} />)}</div></TableCell>
               <TableCell className="text-right tabular-nums">{nf.format(r.n)}</TableCell>
               <TableCell className="text-muted-foreground">{r.focus === null ? '–' : TOPICS[r.focus]}</TableCell>
