@@ -1,6 +1,6 @@
-import { HeadContent, Link, Outlet, Scripts, useLocation, useRouter } from '@tanstack/react-router'
+import { HeadContent, Link, Outlet, Scripts, useLocation } from '@tanstack/react-router'
 import { Landmark, Monitor, Moon, Sun } from 'lucide-react'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 
 import { Note, Section } from '@/components/Shared'
 import { Button } from '@/components/ui/button'
@@ -47,11 +47,6 @@ export function Layout() {
   const [f, setF] = useState<Filters>(initialFilters)
   const path = useLocation({ select: l => l.pathname })
   const membersActive = /^\/(mitglieder|mitglied|fraktion)(\/|$)/.test(path)
-  // old hash links (#/mitglied/…) from the previous version keep working
-  const router = useRouter()
-  useEffect(() => {
-    if (location.hash.startsWith('#/')) router.history.replace(location.hash.slice(1))
-  }, [router])
   return (
     <FiltersContext.Provider value={[f, setF]}>
       <div className="min-h-svh">
