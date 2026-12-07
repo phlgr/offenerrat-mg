@@ -1,8 +1,9 @@
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 
-import { PARTIES, WP_LABEL, WPS, council, partyColor, people, sessions, speech, type Seat } from '@/data'
-import { nf } from '@/stats'
+import { PARTIES, WP_LABEL, WPS, council, members, partyColor, people, sessions, speech, type Seat } from '@/data'
+import { cn } from '@/lib/utils'
+import { fmtPct, nf } from '@/stats'
 
 import { Dot, Note, Section } from './Shared'
 
@@ -41,6 +42,11 @@ const seated = council
   .sort((a, b) => ORDER.indexOf(a.party) - ORDER.indexOf(b.party) || a.name.localeCompare(b.name, 'de'))
 const pts = layout(seated.length)
 const byParty = ORDER.map(p => ({ p, n: seated.filter(s => s.party === p).length })).filter(r => r.n > 0)
+// Wortmeldungen in Rat sessions of the current Wahlperiode, by Fraktion, to set against the seats
+const ratSpeech = PARTIES.map(() => 0)
+for (const [s, m] of speech)
+  if (sessions[s].wp === CURRENT_WP && sessions[s].gremium === 0) ratSpeech[members[m].party]++
+const ratSpeechTotal = ratSpeech.reduce((a, n) => a + n, 0)
 const newcomers = council.filter(isNew).length
 const votes = council.length
 const majority = Math.floor(votes / 2) + 1
@@ -129,22 +135,60 @@ export function Council() {
           </p>
         </div>
         <div className="flex flex-col gap-3">
-          <ul className="grid grid-cols-2 gap-x-6 gap-y-1.5 text-sm">
-            {byParty.map(({ p, n }) => (
-              <li key={p} className="flex items-center gap-2">
-                <Dot color={partyColor(p)} />
-                <span className="min-w-0 flex-1 truncate">{p === 9 ? 'Fraktionslos' : PARTIES[p]}</span>
-                <span className="text-muted-foreground tabular-nums">{n}</span>
-              </li>
-            ))}
-            {mayor && (
-              <li className="flex items-center gap-2">
-                <Dot color="var(--foreground)" />
-                <span className="min-w-0 flex-1 truncate">Oberbürgerm.</span>
-                <span className="text-muted-foreground tabular-nums">1</span>
-              </li>
-            )}
-          </ul>
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="text-xs text-muted-foreground">
+                <th className="pb-1.5 text-left font-normal">Fraktion</th>
+                <th className="pb-1.5 text-right font-normal">Sitze</th>
+                <th className="pb-1.5 text-right font-normal">Sitzanteil</th>
+                <th className="pb-1.5 text-right font-normal">Redeanteil</th>
+              </tr>
+            </thead>
+            <tbody>
+              {byParty.map(({ p, n }) => {
+                const seatShare = n / votes
+                const talkShare = ratSpeechTotal ? ratSpeech[p] / ratSpeechTotal : 0
+                const ratio = seatShare ? talkShare / seatShare : 0
+                return (
+                  <tr key={p}>
+                    <td className="py-0.5">
+                      <span className="flex items-center gap-2">
+                        <Dot color={partyColor(p)} />
+                        {p === 9 ? 'Fraktionslos' : PARTIES[p]}
+                      </span>
+                    </td>
+                    <td className="text-right tabular-nums">{n}</td>
+                    <td className="text-right text-muted-foreground tabular-nums">{fmtPct(seatShare)}</td>
+                    <td
+                      className={cn(
+                        'text-right tabular-nums',
+                        ratio >= 1.5 || (ratio <= 0.67 && n >= 3) ? 'font-semibold' : 'text-muted-foreground',
+                      )}
+                    >
+                      {ratSpeechTotal ? fmtPct(talkShare) : '–'}
+                    </td>
+                  </tr>
+                )
+              })}
+              {mayor && (
+                <tr>
+                  <td className="py-0.5">
+                    <span className="flex items-center gap-2">
+                      <Dot color="var(--foreground)" />
+                      Oberbürgermeister
+                    </span>
+                  </td>
+                  <td className="text-right tabular-nums">1</td>
+                  <td className="text-right text-muted-foreground tabular-nums">{fmtPct(1 / votes)}</td>
+                  <td className="text-right text-muted-foreground">–</td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+          <Note>
+            Redeanteil: Anteil an den {nf.format(ratSpeechTotal)} Wortmeldungen in Ratssitzungen dieser Wahlperiode.
+            Fett: mindestens anderthalbmal oder höchstens zwei Drittel so viel, wie die Sitze erwarten ließen.
+          </Note>
           <Note className="flex items-center gap-2">
             <i aria-hidden className="inline-block size-2.5 shrink-0 rounded-full border-2 border-muted-foreground" />
             <span>
