@@ -230,7 +230,7 @@ export function Methodik() {
 
           <Part id="laden" title="1 · Laden">
             <p>
-              Ein Skript (<Code>scripts/fetch.py</Code>) lädt je Gremium die Sitzungsliste und die Mitgliederliste und
+              Ein Skript (<Code>scripts/fetch.ts</Code>) lädt je Gremium die Sitzungsliste und die Mitgliederliste und
               dann jede Niederschrift als PDF. Zwischen den Anfragen eines Gremiums liegt jeweils eine Sekunde Pause, um
               den Server der Stadt zu schonen. Bei jedem Lauf werden nur Protokolle geladen, die neu sind oder unter
               einer neuen Dokument-ID erneut veröffentlicht wurden. Fällt ein Gremium aus oder liefert das RIS plötzlich
@@ -651,28 +651,28 @@ Bgm. Beispiel    sB Hölters (FDP)    sachkundige Bürgerin Muster`}
           <Part id="nachbauen" title="Selbst nachrechnen">
             <p>
               Der gesamte Code ist offen: <Ext href={REPO}>github.com/phlgr/ratsmonitor-mg</Ext>. Die Pipeline braucht
-              Python 3 und Poppler (<Code>pdftotext</Code>), keine weiteren Pakete:
+              <Ext href="https://bun.sh">Bun</Ext> und Poppler (<Code>pdftotext</Code>); nach <Code>bun install</Code>:
             </p>
             <Example>
-              {`python3 scripts/fetch.py work      # Sitzungslisten + Niederschriften laden
-python3 scripts/build.py work      # Personen, Wortmeldungen, Themen, …
-python3 scripts/export.py work/records.json src/data/rat.json`}
+              {`bun scripts/fetch.ts work      # Sitzungslisten + Niederschriften laden
+bun scripts/build.ts work      # Personen, Wortmeldungen, Themen, …
+bun scripts/export.ts work/records.json src/data/rat.json`}
             </Example>
             <List>
               <li>
-                <Code>scripts/gremien.py</Code> – welche Gremien gelesen werden
+                <Code>scripts/gremien.ts</Code> – welche Gremien gelesen werden
               </li>
               <li>
-                <Code>scripts/fetch.py</Code>, <Code>scripts/parse.py</Code> – Laden aus dem RIS (Schritt 1)
+                <Code>scripts/fetch.ts</Code>, <Code>scripts/parse.ts</Code> – Laden aus dem RIS (Schritt 1)
               </li>
               <li>
-                <Code>scripts/names.py</Code> – Anwesenheitslisten und Namenszuordnung (Schritt 7)
+                <Code>scripts/names.ts</Code> – Anwesenheitslisten und Namenszuordnung (Schritt 7)
               </li>
               <li>
-                <Code>scripts/build.py</Code> – alle übrigen Regeln (Schritte 2–6, 8–12)
+                <Code>scripts/build.ts</Code> – alle übrigen Regeln (Schritte 2–6, 8–12)
               </li>
               <li>
-                <Code>scripts/export.py</Code> – kompakter Datensatz für die App
+                <Code>scripts/export.ts</Code> – kompakter Datensatz für die App
               </li>
             </List>
           </Part>

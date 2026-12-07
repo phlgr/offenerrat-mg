@@ -15,7 +15,7 @@
   "settings": {
     "react": { "version": "19" }
   },
-  "ignorePatterns": ["dist", ".output", ".tanstack", "src/routeTree.gen.ts", "work", "scripts"],
+  "ignorePatterns": ["dist", ".output", ".tanstack", "src/routeTree.gen.ts", "work"],
   "rules": {
     "react/rules-of-hooks": "error",
     "react/exhaustive-deps": "error",
@@ -51,6 +51,11 @@
     {
       "files": ["vite.config.ts"],
       "env": { "node": true, "browser": false }
+    },
+    {
+      "files": ["scripts/**"],
+      "env": { "node": true, "browser": false },
+      "rules": { "eslint/no-console": "off" }
     }
   ]
 }

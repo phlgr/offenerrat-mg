@@ -4,13 +4,17 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite dev",
-    "build": "vite build && tsc --noEmit -p tsconfig.app.json",
-    "preview": "vite preview",
+    "dev": "bunx --bun vite dev",
+    "build": "bunx --bun vite build && tsc --noEmit -p tsconfig.app.json",
+    "preview": "bunx --bun vite preview",
     "check": "oxfmt --check && oxlint",
     "fix": "oxfmt && oxlint --fix",
     "lint": "oxlint",
-    "format": "oxfmt"
+    "format": "oxfmt",
+    "data": "bun run data:fetch && bun run data:build && bun run data:export",
+    "data:fetch": "bun scripts/fetch.ts work",
+    "data:build": "bun scripts/build.ts work",
+    "data:export": "bun scripts/export.ts work/records.json src/data/rat.json"
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.1",
@@ -28,10 +32,12 @@
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",
+    "@types/bun": "^1.4.5",
     "@types/node": "^22.20.7",
     "@types/react": "^19.1.2",
     "@types/react-dom": "^19.1.2",
     "@vitejs/plugin-react": "^6.3.1",
+    "entities": "^9.0.0",
     "oxfmt": "^0.82.0",
     "oxlint": "^1.97.0",
     "oxlint-tsgolint": "^7.0.2009",
