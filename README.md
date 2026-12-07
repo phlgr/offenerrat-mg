@@ -38,6 +38,8 @@ Quelle: <https://ris-moenchengladbach.itk-rheinland.de/sessionnetmglbi/si0041.as
 3. `python3 scripts/build.py work` ausführen. Redner werden über die Anwesenheitsliste
    jeder Niederschrift Personen zugeordnet (`scripts/names.py`), Gleichnamige bleiben getrennt.
    Das Geschlecht ergibt sich aus der jüngsten Anrede (Ratsfrau/RF bzw. Ratsherr/RH) der Person.
+   Zu jeder Wortmeldung und jedem Störfeuer-Ereignis wird die PDF-Seite gespeichert (Seitenumbrüche
+   aus `pdftotext`), die App verlinkt damit die Niederschrift im Ratsinformationssystem.
 4. `python3 scripts/export.py work/records.json src/data/rat.json`
 
 Alle Werte sind per Textmuster extrahierte Näherungen; siehe Abschnitt „Methodik“ in der App.
