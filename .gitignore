@@ -26,3 +26,7 @@ dist-ssr
 # Rohdaten der Pipeline (groß, jederzeit neu ladbar)
 work/pdfs/
 work/txt/
+
+# TanStack Start
+.tanstack
+.output
