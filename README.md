@@ -13,7 +13,7 @@ npm run preview  # liefert den Build lokal aus
 ### Statischer Build
 
 `npm run build` rendert jede Seite vorab als HTML (TanStack Start, `prerender` in `vite.config.ts`):
-Übersicht, `/mitglieder`, jede Profilseite `/mitglied/<name>` und jede Fraktion `/fraktion/<name>`,
+Übersicht, `/mitglieder`, `/methodik`, jede Profilseite `/mitglied/<name>` und jede Fraktion `/fraktion/<name>`,
 derzeit 198 Seiten. Der Crawler folgt dazu den Links ab `/`; neue Personen oder Fraktionen in den Daten
 werden also automatisch mitgebaut. Jede Seite hat eigenen Titel und eine eigene Beschreibung für
 Suchmaschinen und Link-Vorschauen und ist auch ohne JavaScript lesbar; im Browser übernimmt danach React.
@@ -55,4 +55,5 @@ Quelle: <https://ris-moenchengladbach.itk-rheinland.de/sessionnetmglbi/si0041.as
 3. `python3 scripts/export.py work/records.json src/data/rat.json` schreibt alle Gremien in den Datensatz der App;
    mit angehängten Nummern (`… 83 76`) nur diese.
 
-Alle Werte sind per Textmuster extrahierte Näherungen; siehe Abschnitt „Methodik“ in der App.
+Alle Werte sind per Textmuster extrahierte Näherungen; die ausführliche Methodik steht in der App unter `/methodik` (`src/pages/Methodik.tsx`).
+Ändert sich eine Regel in `scripts/`, bitte dort mitpflegen.

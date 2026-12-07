@@ -1,3 +1,4 @@
+import { Link } from '@tanstack/react-router'
 import { X } from 'lucide-react'
 
 import {
@@ -87,51 +88,18 @@ export function Dashboard() {
             <p>
               Quelle: öffentliche Niederschriften des Rats und seiner Ausschüsse im Ratsinformationssystem
               Mönchengladbach ({nf.format(withMinutes)} von {nf.format(sessions.length)} Sitzungen haben ein
-              öffentliches Protokoll; manche Ausschüsse veröffentlichen über längere Zeit keine). Alle Werte wurden
-              automatisch per Textmuster extrahiert und sind Näherungen.
+              öffentliches Protokoll). Alle Werte wurden automatisch per Textmuster extrahiert und sind Näherungen.
             </p>
             <p>
               <b className="text-foreground">Wortmeldung</b> = ein Mitglied wird bei einem Beratungspunkt als Redner
-              genannt (einzeln, z.&nbsp;B. „RH X erklärt …“, oder in der Liste der Diskussionsteilnehmer).
-              Anwesenheits-, Besetzungs- und Wahllisten zählen nicht. Ausschussprotokolle fassen die Beratung oft
-              knapper zusammen als die des Rats, Wortmeldungen sind dort also nur grob vergleichbar.
+              genannt, höchstens einmal pro Punkt. <b className="text-foreground">Fraktion</b> = die Fraktion der Person
+              am Tag der Sitzung. <b className="text-foreground">Themen</b> werden über Stichwörter zugeordnet. Wie
+              ausführlich Redner genannt werden, schwankt zwischen Jahren und Gremien.
             </p>
             <p>
-              <b className="text-foreground">Sachkundige Bürgerinnen und Bürger</b> (sB) sitzen für eine Fraktion in
-              Ausschüssen, ohne dem Rat anzugehören. Sie zählen mit ihren Wortmeldungen in Ausschüssen; ihre Fraktion
-              stammt aus der Angabe im Protokoll, aus der Ausschussbesetzung im Rat oder für die laufende Wahlperiode
-              aus dem Ratsinformationssystem. Ohne bekannte Fraktion bleibt eine Wortmeldung unberücksichtigt.
-            </p>
-            <p>
-              <b className="text-foreground">Themen</b> werden über Stichwörter im Titel und Text des Beratungspunkts
-              zugeordnet. In einem Fachausschuss gilt sein Thema nur, wenn kein Stichwort eindeutig ist (z. B.
-              Sozialausschuss: Soziales & Gesundheit statt „Sonstiges“). Kommt ein Punkt laut Niederschrift auf
-              Empfehlung eines Fachausschusses in den Rat, Haupt- oder Finanzausschuss, erhält er das Thema dieses
-              Ausschusses. Wahlen, Besetzungen und Formalia bleiben bei „Rat, Gremien & Personal“.{' '}
-              <b className="text-foreground">Erfolgsquote</b> = Anteil angenommener Anträge, soweit ein
-              Abstimmungsergebnis zugeordnet werden konnte.
-            </p>
-            <p>
-              <b className="text-foreground">Fraktion</b> = die Fraktion der Person zum Zeitpunkt der Sitzung. Aus allen
-              Fraktionsangaben neben dem Namen entsteht je Person eine Zeitleiste; Wechsel innerhalb einer Wahlperiode
-              (z.&nbsp;B. Gutowski: Piraten → FDP im Dezember 2016) werden berücksichtigt, einzelne abweichende Angaben
-              gelten als Tippfehler. Ohne Angabe in einer Wahlperiode gilt die nächstgelegene. „Andere“ fasst
-              Fraktionslose und Kleingruppen wie Linke Liste (Lilo), ALFA oder Bündnis Deutschland zusammen.
-            </p>
-            <p>
-              <b className="text-foreground">Geschlecht</b> wird aus der Anrede im Protokoll abgeleitet (Ratsfrau/RF
-              bzw. Ratsherr/RH, Bürgermeisterin/Bürgermeister). Maßgeblich ist immer die jüngste Anrede, nicht die
-              häufigste, sodass alle Personen mit ihrem aktuellen Geschlecht erscheinen. Der Geschlechterfilter wirkt
-              nur auf zusammengefasste Wortmeldungen (Kennzahlen, Themen, Zeitverlauf). Die Grafiken zur
-              Geschlechterverteilung zeigen stets beide Gruppen, und Listen einzelner Personen ändern sich mit dem
-              Filter nicht, damit sich daraus nicht das Geschlecht einzelner Personen ablesen lässt.
-            </p>
-            <p>
-              Ältere Protokolle (vor etwa 2009) nennen Redner seltener, daher sind frühe Jahre unterrepräsentiert. Der
-              Fraktionsfilter wirkt auf Wortmeldungen, Anträge und Störfeuer; Sitzungen und Abstimmungsergebnisse werden
-              nur auf die Wahlperioden eingeschränkt, in denen die Fraktion im Rat saß. Konstituierende Sitzungen (2004,
-              2009, 2014, 2025) haben viele Wahl-Tagesordnungspunkte mit jeweils eigener Rednerliste und fallen daher
-              bei den Wortmeldungen auf.
+              <Link to="/methodik" className="font-medium text-foreground underline underline-offset-4">
+                Ausführliche Methodik: Quellen, Regeln und Grenzen →
+              </Link>
             </p>
           </div>
         </Section>

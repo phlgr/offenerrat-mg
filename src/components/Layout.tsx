@@ -26,7 +26,15 @@ function ThemeToggle() {
   )
 }
 
-function NavLink({ to, active, children }: { to: '/' | '/mitglieder'; active: boolean; children: ReactNode }) {
+function NavLink({
+  to,
+  active,
+  children,
+}: {
+  to: '/' | '/mitglieder' | '/methodik'
+  active: boolean
+  children: ReactNode
+}) {
   return (
     <Button
       asChild
@@ -61,6 +69,9 @@ export function Layout() {
           <NavLink to="/mitglieder" active={membersActive}>
             <span className="hidden sm:inline">Mitglieder &amp; Fraktionen</span>
             <span className="sm:hidden">Mitglieder</span>
+          </NavLink>
+          <NavLink to="/methodik" active={path === '/methodik'}>
+            Methodik
           </NavLink>
           <ThemeToggle />
         </nav>
