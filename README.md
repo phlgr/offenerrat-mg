@@ -19,8 +19,8 @@ Quelle: <https://ris-moenchengladbach.itk-rheinland.de/sessionnetmglbi/si0041.as
    `python3 scripts/parse.py work/rat.html work/sessions.json`
 2. Niederschriften (`getfile.asp?id=…&type=do`) nach `work/pdfs/YYYY-MM-DD.pdf` laden
    und mit `pdftotext -layout` nach `work/txt/YYYY-MM-DD.txt` umwandeln.
-3. `python3 scripts/build.py work` zweimal ausführen (der erste Lauf erzeugt die
-   Namen→Fraktion-Zuordnung `namemap.json`, der zweite nutzt sie).
+3. `python3 scripts/build.py work` ausführen. Redner werden über die Anwesenheitsliste
+   jeder Niederschrift Personen zugeordnet (`scripts/names.py`), Gleichnamige bleiben getrennt.
 4. `python3 scripts/export.py work/records.json src/data/rat.json`
 
 Alle Werte sind per Textmuster extrahierte Näherungen; siehe Abschnitt „Methodik“ in der App.

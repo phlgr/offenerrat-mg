@@ -2,10 +2,11 @@ import re,glob,json,collections,sys,os
 S=sys.argv[1]
 sess=json.load(open(f'{S}/sessions.json'))
 def norm(t):
-  t=re.sub(r'-\n\s*(?=[a-zäöüß])','',t); t=re.sub(r'\n\s*(Seite )?\d+\s*\n','\n',t); return re.sub(r'\s+',' ',t)
-PR=[('CDU',r'\bCDU\b'),('SPD',r'\bSPD\b'),('Grüne',r'GR[ÜU]NE|Grüne|Grünen|B[ÜU]NDNIS|Bündnis'),('FDP',r'\bFDP\b'),('Linke',r'LINKE|Linke|LiNKE'),('AfD',r'\bAfD\b'),('FWG',r'\bFWG\b'),('Piraten',r'Piraten'),('Volt',r'VOLT|Volt\b')]
+  t=re.sub(r'-\n\s*(?=[a-zäöüß])','',t); t=re.sub(r'(?<=[a-zäöüß])-\n\s*(?=[A-ZÄÖÜ][a-zäöüß])','-',t); t=re.sub(r'\n\s*(Seite )?\d+\s*\n','\n',t); return re.sub(r'\s+',' ',t)
+PR=[('CDU',r'\bCDU\b'),('SPD',r'\bSPD\b'),('Grüne',r'GR[ÜU]NE|Grüne|Grünen|B[ÜU]NDNIS 90|Bündnis 90'),('FDP',r'\bFDP\b'),('Linke',r'LINKE|Linke|LiNKE'),('AfD',r'\bAfD\b'),('FWG',r'\bFWG\b'),('Piraten',r'Piraten|PiPa'),('Volt',r'VOLT|Volt\b'),('Andere',r'B[ÜU]NDNIS DEUTSCHLAND|Bündnis Deutschland|\bALFA\b|\bLKR\b|[Ff]raktionslos')]
 def parties(s):
   ps=[p for p,r in PR if re.search(r,s)]
+  if 'Andere' in ps and len(ps)>1: ps.remove('Andere')
   if 'FDP' in ps and 'Volt' in ps and len(ps)==2: return ['FDP']
   return ps
 def wp(iso):
@@ -39,14 +40,52 @@ def topic(title,body):
   for k,r in TOP.items(): sc[k]=len(re.findall(r,bl))
   k,v=sc.most_common(1)[0]
   return k if v>=3 else 'Sonstiges'
-SP=re.compile(r'\b(?:RH|RF|Rh\.|Rf\.|Ratsherr|Ratsfrau|Bürgermeister(?:in)?|Bgm\.?)\s+((?:Dr\.\s+)?[A-ZÄÖÜ][\wäöüßé\-]+(?:-[A-ZÄÖÜ][\wäöüß]+)?)\s*(?:\(|,)\s*([^),;:]{2,45})[),]')
+from names import Resolver,roster,TITLE
+RAW={}
+for x in sess:
+  d,m,y=x['date'].split('.'); iso=f'{y}-{m}-{d}'
+  if os.path.exists(f'{S}/txt/{iso}.txt'): RAW[iso]=open(f'{S}/txt/{iso}.txt').read()
+R=Resolver({iso:roster(r) for iso,r in RAW.items()},wp)
+# party right after the name: "(CDU)" or ", CDU," – but not the next person in a list ("…, RH Baues (CDU)")
+PTXT=re.compile(r'\s*[\(,]\s*(?!(?:RH|RF|Rh\.|Rf\.|Ratsherr|Ratsfrau|Herr|Frau|Bürgermeister|Oberbürgermeister|Stadt|Beigeordnete)\b)([^(),;:]{2,45})[),]')
+def refs(seg,iso,learn=False):
+  """[(pos, member display name or None, stated party or None)] for each title+name reference in seg."""
+  out=[]
+  for mt in TITLE.finditer(seg):
+    text=seg[mt.end():mt.end()+120]
+    toks,dr,rest=R.parse(text)
+    if not toks or toks[0] in ('Herr','Frau','Oberbürgermeister'): continue
+    stated=None; pm=PTXT.match(rest); consumed=text[:len(text)-len(rest)]
+    cand=[pm.group(1)] if pm else []
+    if ',' in consumed: cand.append(consumed.split(',',1)[1])
+    for c in cand:
+      ps=parties(c)
+      if len(ps)==1: stated=ps[0]; break
+    k,_=R.resolve(iso,mt.group(1),text,stated,learn)
+    if k is None and R.status=='unknown' and stated and len([t for t in toks if t!=','])==1:
+      # not seated around that time per the attendance lists: use the one person with that surname, if unique
+      k=R.unique_surname(toks[0]) or toks[0]
+    out.append((mt.start(),k,stated))
+  return out
+WP_ORDER=['VI','VII','VIII','IX','X','XI']
+# first Wahlperiode in which a party sat in the Rat Mönchengladbach (AfD and Piraten from 2014)
+PARTY_FROM={'AfD':'IX','Piraten':'IX','Volt':'X'}
+def party_ok(p,w): return WP_ORDER.index(w)>=WP_ORDER.index(PARTY_FROM.get(p,'VI'))
+def party_of(k,w):
+  """Fraktion of member k in Wahlperiode w: as stated in that WP, else the nearest WP
+  (earlier wins on ties) where it was stated – never a party that wasn't in the council yet."""
+  i=WP_ORDER.index(w)
+  for dist in range(len(WP_ORDER)):
+    for j in (i-dist,i+dist):
+      if 0<=j<len(WP_ORDER):
+        c=R.party.get((k,WP_ORDER[j]))
+        if c:
+          p=c.most_common(1)[0][0]
+          if party_ok(p,w): return p
+  return None
+for iso,raw in RAW.items(): refs(norm(raw),iso,learn=True)
+R.stats.clear()
 members=collections.defaultdict(collections.Counter)
-NAMEONLY=re.compile(r'\b(?:RH|RF|Rh\.|Rf\.|Ratsherr|Ratsfrau|Bürgermeister(?:in)?)\s+((?:Dr\.\s+)?(?:[A-Z]\.\s)?[A-ZÄÖÜ][\wäöüßé\-]+)')
-NM=json.load(open(f'{S}/namemap.json')) if os.path.exists(f'{S}/namemap.json') else {}
-def lookup(n,w):
-  d=NM.get(n.replace('Dr. ',''))
-  if not d: return None
-  return d.get(w) or max(d.get('_all',{'?':0}).items(),key=lambda kv:kv[1])[0]
 recs=dict(sessions=[],speech=[],motions=[],votes=[],disrupt=[])
 DIS=[('Geschäftsordnungsantrag',r'geschäftsordnungsantrag|zur geschäftsordnung'),('Persönliche Erklärung',r'persönliche erklärung'),('Zwischenruf',r'zwischenruf'),('Ordnungsruf',r'ordnungsruf'),('Getrennte/geheime Abstimmung beantragt',r'beantragt (?:eine )?(?:getrennte|geheime|namentliche) abstimmung|(?:getrennte|geheime|namentliche) abstimmung beantragt')]
 for x in sess:
@@ -89,29 +128,28 @@ for x in sess:
     nxt=segs[i+1][:0]
     tp=topic(title,seg)
     seen=set()
-    for mt in SP.finditer(seg):
-      ps=parties(mt.group(2))
-      if len(ps)!=1: continue
-      name=mt.group(1).replace('Dr. ','Dr. ')
-      if name in('Herr','Frau','Oberbürgermeister'): continue
-      members[(name.replace('Dr. ',''),srec['wp'])][ps[0]]+=1
-      if name.replace('Dr. ','') not in seen: seen.add(name.replace('Dr. ','')); recs['speech'].append([iso,name.replace('Dr. ',''),ps[0],tp])
-    if NM:
-      for mt in NAMEONLY.finditer(seg):
-        n=mt.group(1).replace('Dr. ','')
-        if n in seen or n in ('Herr','Frau'): continue
-        pp=lookup(n,srec['wp'])
-        if pp: seen.add(n); recs['speech'].append([iso,n,pp,tp])
+    for _,k,stated in refs(seg,iso):
+      if k is None: continue
+      if stated and not party_ok(stated,srec['wp']): stated=None
+      p=stated or party_of(k,srec['wp'])
+      # a lone stated party that contradicts what the minutes say about this person in this WP
+      # is almost always the neighbour's label – fall back to the dominant Fraktion
+      c=R.party.get((k,srec['wp']))
+      if stated and c and c[stated]/sum(c.values())<0.25: p=c.most_common(1)[0][0]
+      if not p: continue
+      if stated: members[(R.name(k),srec['wp'])][p]+=1
+      if k not in seen: seen.add(k); recs['speech'].append([iso,R.name(k),p,tp])
     # disruptions
     low=seg.lower()
     for typ,rx in DIS:
       for md in re.finditer(rx,low):
         ctx=seg[max(0,md.start()-220):md.end()+60]
-        sp=list(NAMEONLY.finditer(ctx)); who=None; off=md.start()-max(0,md.start()-220)
-        sp=[q for q in sp if lookup(q.group(1).replace('Dr. ',''),srec['wp'])]
+        off=md.start()-max(0,md.start()-220); who=None
+        sp=[(q,k,st or party_of(k,srec['wp'])) for q,k,st in refs(ctx,iso) if k]
+        sp=[x for x in sp if x[2]]
         if sp:
-          q=min(sp,key=lambda q:abs(q.start()-off)); n=q.group(1).replace('Dr. ','')
-          who=[n,lookup(n,srec['wp'])]
+          q,k,p=min(sp,key=lambda x:abs(x[0]-off))
+          who=[R.name(k),p]
         else:
           ps=parties(ctx[150:300])
           if len(ps)==1: who=[None,ps[0]]
@@ -133,3 +171,4 @@ print('votes',len(recs['votes']),C(r[2] for r in recs['votes']).most_common(6))
 print('motions',len(recs['motions']))
 print('disrupt',len(recs['disrupt']),C((r[1],r[3]) for r in recs['disrupt']).most_common(30))
 print(C((r[1],r[2]) for r in recs['speech']).most_common(25))
+print("namen",dict(R.stats))
