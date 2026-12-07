@@ -169,15 +169,18 @@ export function MembersIndex() {
             <TableRow>
               <TableHead>Name</TableHead>
               <TableHead>Fraktion</TableHead>
-              <TableHead className="text-right">Wortmeldungen</TableHead>
-              <TableHead>Schwerpunkt</TableHead>
-              <TableHead>aktiv</TableHead>
+              <TableHead className="text-right">
+                <span className="sm:hidden">Wortm.</span>
+                <span className="hidden sm:inline">Wortmeldungen</span>
+              </TableHead>
+              <TableHead className="hidden sm:table-cell">Schwerpunkt</TableHead>
+              <TableHead className="hidden sm:table-cell">aktiv</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {list.map(r => (
               <TableRow key={r.p.slug}>
-                <TableCell>
+                <TableCell className="whitespace-normal">
                   <Link className="font-medium underline-offset-4 hover:underline" {...memberLink(r.ids[0])}>
                     {r.p.name}
                   </Link>
@@ -196,8 +199,12 @@ export function MembersIndex() {
                   </div>
                 </TableCell>
                 <TableCell className="text-right tabular-nums">{nf.format(r.n)}</TableCell>
-                <TableCell className="text-muted-foreground">{r.focus === null ? '–' : TOPICS[r.focus]}</TableCell>
-                <TableCell className="text-muted-foreground tabular-nums">{spanLabel(r.span)}</TableCell>
+                <TableCell className="hidden text-muted-foreground sm:table-cell">
+                  {r.focus === null ? '–' : TOPICS[r.focus]}
+                </TableCell>
+                <TableCell className="hidden text-muted-foreground tabular-nums sm:table-cell">
+                  {spanLabel(r.span)}
+                </TableCell>
               </TableRow>
             ))}
           </TableBody>

@@ -194,16 +194,16 @@ export function Methodik() {
                 <TableHeader>
                   <TableRow>
                     <TableHead>Gremium</TableHead>
-                    <TableHead className="text-right">Nr.</TableHead>
-                    <TableHead className="text-right">Sitzungen</TableHead>
-                    <TableHead className="text-right">mit Protokoll</TableHead>
-                    <TableHead className="text-right">Wortmeldungen</TableHead>
+                    <TableHead className="hidden text-right sm:table-cell">Nr.</TableHead>
+                    <TableHead className="text-right hyphens-auto whitespace-normal">Sitzungen</TableHead>
+                    <TableHead className="text-right hyphens-auto whitespace-normal">mit Protokoll</TableHead>
+                    <TableHead className="text-right hyphens-auto whitespace-normal">Wortmeldungen</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {perGremium.map(g => (
                     <TableRow key={g.kgrnr}>
-                      <TableCell className="whitespace-normal">
+                      <TableCell className="hyphens-auto whitespace-normal">
                         <a
                           href={`${RIS}/si0041.asp?__kgrnr=${g.kgrnr}&__cwpall=1`}
                           target="_blank"
@@ -213,7 +213,7 @@ export function Methodik() {
                           {g.name}
                         </a>
                       </TableCell>
-                      <TableCell className="text-right tabular-nums">{g.kgrnr}</TableCell>
+                      <TableCell className="hidden text-right tabular-nums sm:table-cell">{g.kgrnr}</TableCell>
                       <TableCell className="text-right tabular-nums">{nf.format(g.n)}</TableCell>
                       <TableCell className="text-right tabular-nums">{nf.format(g.prot)}</TableCell>
                       <TableCell className="text-right tabular-nums">{nf.format(g.speech)}</TableCell>
@@ -590,7 +590,7 @@ Bgm. Beispiel    sB Hölters (FDP)    sachkundige Bürgerin Muster`}
                     ] as const
                   ).map(([t, r]) => (
                     <TableRow key={t}>
-                      <TableCell className="font-medium whitespace-normal text-foreground">{t}</TableCell>
+                      <TableCell className="font-medium hyphens-auto whitespace-normal text-foreground">{t}</TableCell>
                       <TableCell className="whitespace-normal">{r}</TableCell>
                     </TableRow>
                   ))}
