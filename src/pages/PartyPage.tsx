@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts'
 import { DISRUPT_TYPES, OUTCOMES, PARTIES, TOPICS, WPS, WP_LABEL, disrupt, members, motions, partyColor, partyWps, sessions, speech } from '@/data'
 import { fmtDate, fmtPct, focusTopic, nf, spanLabel, topicCounts, yearSpan } from '@/stats'
-import { BarRow, ChipFilter, Dot, FilterField, Grid, Kpis, MemberLink, Note, PageHero, PartyChip, Section, Segmented, TopicBars } from '@/components/Shared'
+import { BarRow, ChipFilter, Dot, FilterField, Grid, Kpis, MemberLink, Note, PageHero, PartyChip, Section, Segmented, SourceLink, TopicBars } from '@/components/Shared'
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Badge } from '@/components/ui/badge'
@@ -139,7 +139,7 @@ export function PartyPage({ p }: { p: number }) {
             <TableHeader><TableRow><TableHead>Datum</TableHead><TableHead>Thema</TableHead><TableHead>Ergebnis</TableHead><TableHead>mit</TableHead></TableRow></TableHeader>
             <TableBody>{d.latest.map((r, i) => (
               <TableRow key={i}>
-                <TableCell className="tabular-nums">{fmtDate(sessions[r[0]].date)}</TableCell>
+                <TableCell className="tabular-nums"><SourceLink s={r[0]}>{fmtDate(sessions[r[0]].date)}</SourceLink></TableCell>
                 <TableCell className="whitespace-normal text-muted-foreground">{TOPICS[r[2]]}</TableCell>
                 <TableCell><Badge variant="outline" className="font-normal"><Dot color={GROUP_COLOR[OUTCOME_GROUP(r[3])]} className="size-2" />{OUTCOMES[r[3]]}</Badge></TableCell>
                 <TableCell><div className="flex flex-wrap gap-1">{r[1].filter(q => q !== p).map(q => <PartyChip key={q} p={q} />)}</div></TableCell>
