@@ -131,13 +131,15 @@
     @apply font-sans;
     }
 }
-/* Datenfarben: Fraktionen (p*), Abstimmungsergebnisse (o*), sequentielle Skala (seq*) */
+/* Datenfarben: Geschlecht (g*), Fraktionen (p*), Abstimmungsergebnisse (o*), sequentielle Skala (seq*) */
 :root {
+  --g0: #5b6b7d; --g1: #00a3a3;
   --p0: #ec4647; --p1: #257de0; --p2: #008a17; --p3: #ee7fac; --p4: #f2a600; --p5: #6a4ce2; --p6: #f47230; --p-other: #9c9c9c;
   --o0: #257de0; --o1: #f47230; --o2: #00b894; --o3: #c9c9c9;
   --seq0: #eef5fe; --seq1: #0e3d7e;
 }
 .dark {
+  --g0: #8696a8; --g1: #2cc7c2;
   --p0: #eb6263; --p1: #338ced; --p2: #0aac23; --p3: #e24d8b; --p4: #d28e05; --p5: #9887ef; --p6: #e76624; --p-other: #6b6b6b;
   --o0: #338ced; --o1: #e76624; --o2: #00a888; --o3: #4a4a4a;
   --seq0: #1a2533; --seq1: #84b9f3;
