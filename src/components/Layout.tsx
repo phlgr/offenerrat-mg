@@ -1,11 +1,9 @@
 import { HeadContent, Link, Outlet, Scripts, useLocation } from '@tanstack/react-router'
 import { Landmark, Monitor, Moon, Sun } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 
 import { Note, Section } from '@/components/Shared'
 import { Button } from '@/components/ui/button'
-import type { Filters } from '@/filters'
-import { FiltersContext, initialFilters } from '@/hooks/dashboard'
 import { themeScript, useTheme, type Theme } from '@/hooks/theme'
 import { cn } from '@/lib/utils'
 
@@ -44,36 +42,33 @@ function NavLink({ to, active, children }: { to: '/' | '/mitglieder'; active: bo
 }
 
 export function Layout() {
-  const [f, setF] = useState<Filters>(initialFilters)
   const path = useLocation({ select: l => l.pathname })
   const membersActive = /^\/(mitglieder|mitglied|fraktion)(\/|$)/.test(path)
   return (
-    <FiltersContext.Provider value={[f, setF]}>
-      <div className="min-h-svh">
-        <header className="sticky top-0 z-20 border-b bg-background/85 backdrop-blur supports-[backdrop-filter]:bg-background/70">
-          <nav className="mx-auto flex h-14 max-w-6xl items-center gap-1 px-4">
-            <Link to="/" className="mr-auto flex items-center gap-2 font-semibold tracking-tight">
-              <span className="flex size-7 items-center justify-center rounded-md bg-primary text-primary-foreground">
-                <Landmark className="size-4" />
-              </span>
-              <span className="hidden sm:inline">Ratsmonitor Mönchengladbach</span>
-              <span className="sm:hidden">Ratsmonitor MG</span>
-            </Link>
-            <NavLink to="/" active={path === '/'}>
-              Übersicht
-            </NavLink>
-            <NavLink to="/mitglieder" active={membersActive}>
-              <span className="hidden sm:inline">Mitglieder &amp; Fraktionen</span>
-              <span className="sm:hidden">Mitglieder</span>
-            </NavLink>
-            <ThemeToggle />
-          </nav>
-        </header>
-        <main className="mx-auto flex max-w-6xl flex-col gap-4 px-4 pt-6 pb-16">
-          <Outlet />
-        </main>
-      </div>
-    </FiltersContext.Provider>
+    <div className="min-h-svh">
+      <header className="sticky top-0 z-20 border-b bg-background/85 backdrop-blur supports-[backdrop-filter]:bg-background/70">
+        <nav className="mx-auto flex h-14 max-w-6xl items-center gap-1 px-4">
+          <Link to="/" className="mr-auto flex items-center gap-2 font-semibold tracking-tight">
+            <span className="flex size-7 items-center justify-center rounded-md bg-primary text-primary-foreground">
+              <Landmark className="size-4" />
+            </span>
+            <span className="hidden sm:inline">Ratsmonitor Mönchengladbach</span>
+            <span className="sm:hidden">Ratsmonitor MG</span>
+          </Link>
+          <NavLink to="/" active={path === '/'}>
+            Übersicht
+          </NavLink>
+          <NavLink to="/mitglieder" active={membersActive}>
+            <span className="hidden sm:inline">Mitglieder &amp; Fraktionen</span>
+            <span className="sm:hidden">Mitglieder</span>
+          </NavLink>
+          <ThemeToggle />
+        </nav>
+      </header>
+      <main className="mx-auto flex max-w-6xl flex-col gap-4 px-4 pt-6 pb-16">
+        <Outlet />
+      </main>
+    </div>
   )
 }
 

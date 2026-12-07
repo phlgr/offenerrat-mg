@@ -1,7 +1,8 @@
-import { createRootRoute } from '@tanstack/react-router'
+import { createRootRoute, retainSearchParams } from '@tanstack/react-router'
 
 import { Layout, NotFound, RootDocument } from '@/components/Layout'
 import { sessions } from '@/data'
+import { FILTER_KEYS, validateFilterSearch } from '@/filters'
 import { SITE, meta } from '@/meta'
 
 import appCss from '@/index.css?url'
@@ -10,6 +11,9 @@ import appCss from '@/index.css?url'
 const RYBBIT_SCRIPT = 'https://data.gartz.dev/api/script.js?siteId=facb82694726'
 
 export const Route = createRootRoute({
+  // dashboard filters (see filters.ts); retained on every link so they survive a visit to a profile page
+  validateSearch: validateFilterSearch,
+  search: { middlewares: [retainSearchParams([...FILTER_KEYS])] },
   head: () => ({
     meta: [
       { charSet: 'utf-8' },
