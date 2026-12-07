@@ -1,10 +1,12 @@
 import { useMemo } from 'react'
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { DISRUPT_TYPES, PARTIES, TOPICS, disrupt, members, partyColor, people, personOf, sessions, speech, type Person } from '../data'
-import { cosine, fmtDate, fmtLift, fmtPct, nf, shares, spanLabel, substantive, topicCounts, yearSpan } from '../stats'
-import { Kpis, MemberLink, PartyChip, TopicBars } from '../components/Shared'
-import { Legend } from '../components/Charts'
-import { tooltipStyle } from '../ui'
+import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts'
+import { DISRUPT_TYPES, PARTIES, TOPICS, disrupt, members, partyColor, people, personOf, sessions, speech, type Person } from '@/data'
+import { cosine, fmtDate, fmtLift, fmtPct, nf, shares, spanLabel, substantive, topicCounts, yearSpan } from '@/stats'
+import { Grid, Kpis, Legend, MemberLink, Note, PageHero, PartyChip, Section, TopicBars } from '@/components/Shared'
+import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { Badge } from '@/components/ui/badge'
+import { axis } from '@/ui'
 
 /** topic vectors of everyone with enough activity, for "similar profiles" */
 const MIN_FOR_SIMILAR = 25
@@ -66,15 +68,11 @@ export function MemberPage({ person }: { person: Person }) {
 
   return (
     <>
-      <div className="card hero">
-        <div>
-          <p className="eyebrow">Ratsmitglied</p>
-          <h1>{person.name}</h1>
-          <div className="partyline">
-            {d.byParty.map(b => <PartyChip key={b.id} p={b.p}>{PARTIES[b.p]} <span className="note">{spanLabel(b.span)}</span></PartyChip>)}
-          </div>
+      <PageHero eyebrow="Ratsmitglied" title={person.name}>
+        <div className="flex flex-wrap gap-1.5">
+          {d.byParty.map(b => <PartyChip key={b.id} p={b.p}>{PARTIES[b.p]} <span className="text-muted-foreground">{spanLabel(b.span)}</span></PartyChip>)}
         </div>
-      </div>
+      </PageHero>
 
       <Kpis items={[
         [nf.format(d.sp.length), 'Wortmeldungen'],
@@ -85,65 +83,61 @@ export function MemberPage({ person }: { person: Person }) {
         [spanLabel(d.span), 'aktiv (laut Protokollen)'],
       ]} />
 
-      <div className="grid">
-        <div className="card">
-          <h2>Themen</h2>
-          <p className="sub">{nf.format(substantiveN)} inhaltlich zugeordnete Wortmeldungen, verglichen mit der eigenen Fraktion im selben Zeitraum</p>
+      <Grid>
+        <Section title="Themen" description={`${nf.format(substantiveN)} inhaltlich zugeordnete Wortmeldungen, verglichen mit der eigenen Fraktion im selben Zeitraum`}>
           <TopicBars counts={d.counts} base={d.partyBase} refLabel={`${PARTIES[d.main.p]} gesamt`} color={color} />
-        </div>
-        <div className="card">
-          <h2>Wortmeldungen pro Jahr</h2>
-          <p className="sub">Zahl der Beratungspunkte, zu denen {person.name} gesprochen hat</p>
+        </Section>
+        <Section title="Wortmeldungen pro Jahr" description={`Zahl der Beratungspunkte, zu denen ${person.name} gesprochen hat`}>
           {parties.length > 1 && <Legend items={parties.map(p => [PARTIES[p], partyColor(p)])} />}
-          <ResponsiveContainer width="100%" height={240}>
-            <BarChart data={d.perYear} margin={{ left: -18, right: 4, top: 4 }}>
-              <CartesianGrid vertical={false} stroke="var(--grid)" />
-              <XAxis dataKey="year" tickLine={false} axisLine={{ stroke: 'var(--axis)' }} interval="preserveStartEnd" />
-              <YAxis tickLine={false} axisLine={false} allowDecimals={false} />
-              <Tooltip {...tooltipStyle} cursor={{ fill: 'var(--chip)' }} />
+          <ChartContainer config={Object.fromEntries(parties.map(p => [PARTIES[p], { label: PARTIES[p] }]))} className="aspect-auto h-[240px] w-full">
+            <BarChart data={d.perYear} margin={{ left: 0, right: 4, top: 4 }}>
+              <CartesianGrid {...axis.grid} />
+              <XAxis dataKey="year" {...axis.x} interval="preserveStartEnd" />
+              <YAxis {...axis.y} allowDecimals={false} />
+              <ChartTooltip cursor={{ fill: 'var(--muted)' }} content={<ChartTooltipContent labelFormatter={(_, p) => p[0]?.payload?.year} />} />
               {parties.map((p, i) => <Bar key={p} isAnimationActive={false} dataKey={PARTIES[p]} stackId="a" fill={partyColor(p)}
                 stroke="var(--card)" strokeWidth={1} radius={i === parties.length - 1 ? [4, 4, 0, 0] : 0} />)}
             </BarChart>
-          </ResponsiveContainer>
-        </div>
-      </div>
+          </ChartContainer>
+        </Section>
+      </Grid>
 
-      <div className="grid">
-        <div className="card">
-          <h2>Zuletzt zu Wort gemeldet</h2>
-          <p className="sub">Die letzten {d.recent.length} Sitzungen mit Wortmeldung und die Themen der Beratungspunkte</p>
-          <table>
-            <thead><tr><th>Sitzung</th><th>Themen</th></tr></thead>
-            <tbody>{d.recent.map(r => (
-              <tr key={r.s}><td style={{ whiteSpace: 'nowrap' }}>{fmtDate(sessions[r.s].date)}</td>
-                <td><div className="tags">{r.topics.map(t => <span key={t} className="tag">{TOPICS[t]}</span>)}</div></td></tr>
-            ))}</tbody>
-          </table>
+      <Grid>
+        <Section title="Zuletzt zu Wort gemeldet" description={`Die letzten ${d.recent.length} Sitzungen mit Wortmeldung und die Themen der Beratungspunkte`}>
+          <Table>
+            <TableHeader><TableRow><TableHead>Sitzung</TableHead><TableHead>Themen</TableHead></TableRow></TableHeader>
+            <TableBody>{d.recent.map(r => (
+              <TableRow key={r.s}>
+                <TableCell className="align-top tabular-nums">{fmtDate(sessions[r.s].date)}</TableCell>
+                <TableCell className="whitespace-normal"><div className="flex flex-wrap gap-1">{r.topics.map(t => <Badge key={t} variant="secondary" className="font-normal">{TOPICS[t]}</Badge>)}</div></TableCell>
+              </TableRow>
+            ))}</TableBody>
+          </Table>
+        </Section>
+        <div className="flex flex-col gap-4">
+          <Section title="Ähnliches Themenprofil" description={`Ratsmitglieder, deren Wortmeldungen sich am ähnlichsten auf die Themen verteilen (ab ${MIN_FOR_SIMILAR} inhaltlichen Wortmeldungen)`}>
+            {d.similar.length === 0 ? <Note>Zu wenige Wortmeldungen für einen Vergleich.</Note> : (
+              <Table>
+                <TableHeader><TableRow><TableHead>Name</TableHead><TableHead className="text-right">Ähnlichkeit</TableHead></TableRow></TableHeader>
+                <TableBody>{d.similar.map(s => (
+                  <TableRow key={s.pi}><TableCell><MemberLink m={mainId(people[s.pi].ids)} /></TableCell><TableCell className="text-right tabular-nums">{fmtPct(s.sim)}</TableCell></TableRow>
+                ))}</TableBody>
+              </Table>
+            )}
+          </Section>
+          <Section title="Störfeuer" description="Geschäftsordnungsanträge, persönliche Erklärungen, Zwischen- und Ordnungsrufe">
+            {d.di.length === 0 ? <Note>Keine zugeordneten Ereignisse.</Note> : (
+              <Table>
+                <TableHeader><TableRow><TableHead>Datum</TableHead><TableHead>Was</TableHead><TableHead>Thema</TableHead></TableRow></TableHeader>
+                <TableBody>{[...d.di].sort((a, b) => sessions[b[0]].date.localeCompare(sessions[a[0]].date)).map((r, i) => (
+                  <TableRow key={i}><TableCell className="tabular-nums">{fmtDate(sessions[r[0]].date)}</TableCell><TableCell>{DISRUPT_TYPES[r[1]]}</TableCell><TableCell className="text-muted-foreground">{TOPICS[r[4]]}</TableCell></TableRow>
+                ))}</TableBody>
+              </Table>
+            )}
+          </Section>
         </div>
-        <div className="card">
-          <h2>Ähnliches Themenprofil</h2>
-          <p className="sub">Ratsmitglieder, deren Wortmeldungen sich am ähnlichsten auf die Themen verteilen (ab {MIN_FOR_SIMILAR} inhaltlichen Wortmeldungen)</p>
-          {d.similar.length === 0 ? <p className="note">Zu wenige Wortmeldungen für einen Vergleich.</p> : (
-            <table>
-              <thead><tr><th>Name</th><th className="num">Ähnlichkeit</th></tr></thead>
-              <tbody>{d.similar.map(s => {
-                return <tr key={s.pi}><td><MemberLink m={mainId(people[s.pi].ids)} /></td><td className="num">{fmtPct(s.sim)}</td></tr>
-              })}</tbody>
-            </table>
-          )}
-          <h2 style={{ marginTop: 20 }}>Störfeuer</h2>
-          <p className="sub">Geschäftsordnungsanträge, persönliche Erklärungen, Zwischen- und Ordnungsrufe</p>
-          {d.di.length === 0 ? <p className="note">Keine zugeordneten Ereignisse.</p> : (
-            <table>
-              <thead><tr><th>Datum</th><th>Was</th><th>Thema</th></tr></thead>
-              <tbody>{[...d.di].sort((a, b) => sessions[b[0]].date.localeCompare(sessions[a[0]].date)).map((r, i) => (
-                <tr key={i}><td>{fmtDate(sessions[r[0]].date)}</td><td>{DISRUPT_TYPES[r[1]]}</td><td className="note">{TOPICS[r[4]]}</td></tr>
-              ))}</tbody>
-            </table>
-          )}
-        </div>
-      </div>
-      <p className="note">Lesebeispiel Themen: {fmtLift(1.5)} heißt, das Thema kommt bei {person.name} anderthalbmal so oft vor wie in der Fraktion insgesamt.</p>
+      </Grid>
+      <Note>Lesebeispiel Themen: {fmtLift(1.5)} heißt, das Thema kommt bei {person.name} anderthalbmal so oft vor wie in der Fraktion insgesamt.</Note>
     </>
   )
 }
