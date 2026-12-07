@@ -7,7 +7,13 @@ Niederschriften des Rats der Stadt Mönchengladbach (2003–2026).
 npm install
 npm run dev      # Entwicklungsserver
 npm run build    # erzeugt eine einzelne, eigenständige dist/index.html
+npm run preview  # liefert dist/ lokal aus
 ```
+
+Die App nutzt echte Pfade (TanStack Router): `/`, `/mitglieder`, `/mitglied/<name>`, `/fraktion/<name>`.
+Der Webserver muss deshalb jeden unbekannten Pfad mit `index.html` beantworten (SPA-Fallback),
+z. B. bei nginx `try_files $uri /index.html;`. Direkt per `file://` geöffnet funktioniert nur die Startseite.
+Alte Links der Form `/#/mitglied/<name>` werden beim Laden auf den neuen Pfad umgeschrieben.
 
 ## Daten neu erzeugen
 
