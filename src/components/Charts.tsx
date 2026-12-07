@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router'
-import { ArrowUpRight, ChevronDown, Info } from 'lucide-react'
+import { ChevronDown, Info } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { Bar, BarChart, CartesianGrid, Scatter, ScatterChart, XAxis, YAxis, ZAxis } from 'recharts'
+import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts'
 
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -19,12 +19,11 @@ import {
   genderColor,
   members,
   partyColor,
-  personOf,
   sessions,
 } from '@/data'
 import type { Filtered, Filters } from '@/filters'
 import { cn } from '@/lib/utils'
-import { fmtDate, fmtPct, nf } from '@/stats'
+import { fmtDate, fmtPct } from '@/stats'
 import { axis, memberLink } from '@/ui'
 
 import { BarRow, Dot, Legend, Note, Section, Segmented, SourceLink } from './Shared'
@@ -38,6 +37,9 @@ const partyLegend = MAIN_PARTIES.map(p => [PARTIES[p], partyColor(p)] as [string
 const labels = (keys: string[]): ChartConfig => Object.fromEntries(keys.map(k => [k, { label: k }]))
 const yearLabel = (_: unknown, p: readonly { payload?: { year?: number } }[]) => p[0]?.payload?.year
 const partyConfig = labels(MAIN_PARTIES.map(p => PARTIES[p]))
+
+/** topics shown in the heatmap: procedural ones ("Rat, Gremien & Personal", "Sonstiges") are left out */
+const topicIdx = TOPICS.map((_, i) => i).filter(i => TOPICS[i] !== 'Sonstiges' && !TOPICS[i].startsWith('Rat,'))
 
 /** Speech contributions per year, stacked by party */
 export function SpeechTimeline({ d }: { d: Filtered }) {
@@ -87,13 +89,6 @@ export function SpeechTimeline({ d }: { d: Filtered }) {
 /** Party × topic heatmap: what share of a party's activity goes to each topic */
 export function TopicProfile({ d, f, set }: { d: Filtered; f: Filters; set: SetF }) {
   const [metric, setMetric] = useState<'speech' | 'motions'>('speech')
-  const [scope, setScope] = useState<'content' | 'all'>('content')
-  const hideProc = scope === 'content'
-  const topicIdx = useMemo(
-    () =>
-      TOPICS.map((_, i) => i).filter(i => !(hideProc && (TOPICS[i] === 'Sonstiges' || TOPICS[i].startsWith('Rat,')))),
-    [hideProc],
-  )
   const { mat, tot } = useMemo(() => {
     const counts = MAIN_PARTIES.map(() => TOPICS.map(() => 0))
     if (metric === 'speech')
@@ -103,7 +98,7 @@ export function TopicProfile({ d, f, set }: { d: Filtered; f: Filters; set: SetF
       }
     else for (const [, ps, t] of d.mo) for (const p of ps) if (p <= 6) counts[p][t]++
     return { mat: counts, tot: counts.map(r => topicIdx.reduce((a, i) => a + r[i], 0)) }
-  }, [d, metric, topicIdx])
+  }, [d, metric])
   const rows = MAIN_PARTIES.filter(p => tot[p] >= 5)
   // over-representation vs. council average → highlight focus topics
   const avg = topicIdx.map(
@@ -127,15 +122,6 @@ export function TopicProfile({ d, f, set }: { d: Filtered; f: Filters; set: SetF
           options={[
             ['speech', 'Wortmeldungen'],
             ['motions', 'Anträge'],
-          ]}
-        />
-        <Segmented
-          label="Themen"
-          value={scope}
-          onChange={setScope}
-          options={[
-            ['content', 'Ohne Formalia'],
-            ['all', 'Alle Themen'],
           ]}
         />
       </div>
@@ -166,7 +152,7 @@ export function TopicProfile({ d, f, set }: { d: Filtered; f: Filters; set: SetF
               <button
                 key={'h' + p}
                 className="flex items-center gap-1.5 pr-2 text-left text-xs whitespace-nowrap hover:underline"
-                onClick={() => set({ ...f, parties: [p], member: null })}
+                onClick={() => set({ ...f, parties: [p] })}
               >
                 <Dot color={partyColor(p)} />
                 {PARTIES[p]}
@@ -234,7 +220,7 @@ export function Disruptions({ d, set, f }: { d: Filtered; f: Filters; set: SetF 
           <button
             key={p}
             className="rounded-md text-left hover:bg-muted/60"
-            onClick={() => set({ ...f, parties: [p], member: null })}
+            onClick={() => set({ ...f, parties: [p] })}
           >
             <BarRow
               label={
@@ -309,27 +295,16 @@ export function Disruptions({ d, set, f }: { d: Filtered; f: Filters; set: SetF 
   )
 }
 
-type GenderMetric = 'speech' | 'people'
 const genderLegend = GENDERS.map(g => [GENDER_LABEL[g], genderColor(g)] as [string, string])
 const genderConfig = labels(GENDERS.map(g => GENDER_LABEL[g]))
-const GENDER_METRICS: [GenderMetric, string][] = [
-  ['speech', 'Wortmeldungen'],
-  ['people', 'Aktive Personen'],
-]
 
-/** [men, women] per group key; 'people' counts each speaking person once per group. Uses spAll (ignores the gender filter). */
-function countByGender(d: Filtered, metric: GenderMetric, key: (s: number, m: number) => number | null) {
+/** [men, women] Wortmeldungen per group key. Uses spAll, so it ignores the gender filter. */
+function countByGender(d: Filtered, key: (s: number, m: number) => number | null) {
   const out = new Map<number, [number, number]>()
-  const seen = new Set<string>()
   for (const [s, m] of d.spAll) {
     const g = members[m].gender
     const k = key(s, m)
     if (g < 0 || k === null) continue
-    if (metric === 'people') {
-      const id = `${k}:${personOf[m]}`
-      if (seen.has(id)) continue
-      seen.add(id)
-    }
     const r = out.get(k) ?? [0, 0]
     r[g as 0 | 1]++
     out.set(k, r)
@@ -337,28 +312,48 @@ function countByGender(d: Filtered, metric: GenderMetric, key: (s: number, m: nu
   return out
 }
 
-/** Women/men share of speech contributions (or speaking people) per year */
-export function GenderTimeline({ d, f, set }: { d: Filtered; f: Filters; set: SetF }) {
-  const [metric, setMetric] = useState<GenderMetric>('speech')
-  const data = useMemo(() => {
-    const c = countByGender(d, metric, s => sessions[s].year)
-    return [...c.entries()]
-      .sort((a, b) => a[0] - b[0])
-      .map(([year, [m, w]]) => ({ year, [GENDER_LABEL[1]]: w, [GENDER_LABEL[0]]: m }))
-  }, [d, metric])
+/** Women/men share of Wortmeldungen, per year or per Fraktion */
+export function Gender({ d, f, set }: { d: Filtered; f: Filters; set: SetF }) {
+  const [view, setView] = useState<'year' | 'party'>('year')
+  const toggleGender = (g: number) => set({ ...f, gender: f.gender === g ? null : g })
+  const years = useMemo(
+    () =>
+      [...countByGender(d, s => sessions[s].year).entries()]
+        .sort((a, b) => a[0] - b[0])
+        .map(([year, [m, w]]) => ({ year, [GENDER_LABEL[1]]: w, [GENDER_LABEL[0]]: m })),
+    [d],
+  )
+  const parties = useMemo(
+    () =>
+      [...countByGender(d, (_, m) => (members[m].party <= 6 ? members[m].party : null)).entries()]
+        .map(([p, [m, w]]) => ({ p, m, w, n: m + w, share: w / Math.max(1, m + w) }))
+        .filter(r => r.n > 0)
+        .sort((a, b) => b.share - a.share),
+    [d],
+  )
   const unknown = d.spAll.filter(([, m]) => members[m].gender < 0).length
   return (
     <Section
-      title="Geschlechterverteilung im Zeitverlauf"
-      description="Anteil von Frauen und Männern je Jahr, unabhängig vom Geschlechterfilter. Klick auf eine Gruppe filtert"
-      action={<Segmented label="Kennzahl" value={metric} onChange={setMetric} options={GENDER_METRICS} />}
+      title="Geschlechterverteilung"
+      description="Anteil der Wortmeldungen von Frauen und Männern, unabhängig vom Geschlechterfilter. Klick auf eine Gruppe filtert"
+      action={
+        <Segmented
+          label="Ansicht"
+          value={view}
+          onChange={setView}
+          options={[
+            ['year', 'Zeitverlauf'],
+            ['party', 'je Fraktion'],
+          ]}
+        />
+      }
     >
       <Legend items={genderLegend} />
-      {data.length === 0 ? (
+      {years.length === 0 ? (
         <Note>Keine Wortmeldungen in der aktuellen Auswahl.</Note>
-      ) : (
+      ) : view === 'year' ? (
         <ChartContainer config={genderConfig} className="aspect-auto h-[240px] w-full">
-          <BarChart data={data} stackOffset="expand" margin={{ left: 0, right: 4, top: 4 }}>
+          <BarChart data={years} stackOffset="expand" margin={{ left: 0, right: 4, top: 4 }}>
             <CartesianGrid {...axis.grid} />
             <XAxis dataKey="year" {...axis.x} interval="preserveStartEnd" />
             <YAxis {...axis.y} tickFormatter={v => `${Math.round(v * 100)}%`} />
@@ -377,47 +372,14 @@ export function GenderTimeline({ d, f, set }: { d: Filtered; f: Filters; set: Se
                 strokeWidth={1}
                 fillOpacity={f.gender === null || f.gender === g ? 1 : 0.35}
                 className="cursor-pointer"
-                onClick={() => set({ ...f, gender: f.gender === g ? null : g, member: null })}
+                onClick={() => toggleGender(g)}
               />
             ))}
           </BarChart>
         </ChartContainer>
-      )}
-      {unknown > 0 && (
-        <Note className="mt-2">{unknown} Wortmeldungen ohne erkennbares Geschlecht sind nicht enthalten.</Note>
-      )}
-    </Section>
-  )
-}
-
-/** Women's share per Fraktion */
-export function GenderByParty({ d, f, set }: { d: Filtered; f: Filters; set: SetF }) {
-  const [metric, setMetric] = useState<GenderMetric>('speech')
-  const rows = useMemo(() => {
-    const c = countByGender(d, metric, (_, m) => (members[m].party <= 6 ? members[m].party : null))
-    return [...c.entries()]
-      .map(([p, [m, w]]) => ({ p, m, w, n: m + w, share: w / Math.max(1, m + w) }))
-      .filter(r => r.n > 0)
-      .sort((a, b) => b.share - a.share)
-  }, [d, metric])
-  const women = rows.reduce((a, r) => a + r.w, 0),
-    total = rows.reduce((a, r) => a + r.n, 0)
-  return (
-    <Section
-      title="Frauenanteil je Fraktion"
-      description={
-        metric === 'speech'
-          ? 'Anteil der Wortmeldungen von Ratsfrauen. Klick auf eine Gruppe filtert'
-          : 'Anteil der Frauen unter den Mitgliedern, die sich mindestens einmal zu Wort gemeldet haben. Klick auf eine Gruppe filtert'
-      }
-      action={<Segmented label="Kennzahl" value={metric} onChange={setMetric} options={GENDER_METRICS} />}
-    >
-      <Legend items={genderLegend} />
-      {rows.length === 0 ? (
-        <Note>Keine Wortmeldungen in der aktuellen Auswahl.</Note>
       ) : (
         <div className="flex flex-col gap-2">
-          {rows.map(r => (
+          {parties.map(r => (
             <BarRow
               key={r.p}
               share={1}
@@ -429,7 +391,7 @@ export function GenderByParty({ d, f, set }: { d: Filtered; f: Filters; set: Set
               label={
                 <button
                   className="inline-flex items-center gap-1.5 hover:underline"
-                  onClick={() => set({ ...f, parties: [r.p], member: null })}
+                  onClick={() => set({ ...f, parties: [r.p] })}
                 >
                   <Dot color={partyColor(r.p)} />
                   {PARTIES[r.p]}
@@ -449,7 +411,7 @@ export function GenderByParty({ d, f, set }: { d: Filtered; f: Filters; set: Set
                       background: genderColor(g),
                       opacity: f.gender === null || f.gender === g ? 1 : 0.35,
                     }}
-                    onClick={() => set({ ...f, gender: f.gender === g ? null : g, member: null })}
+                    onClick={() => toggleGender(g)}
                   />
                 ) : null
               })}
@@ -457,11 +419,8 @@ export function GenderByParty({ d, f, set }: { d: Filtered; f: Filters; set: Set
           ))}
         </div>
       )}
-      {total > 0 && (
-        <Note className="mt-3">
-          Gesamt: {fmtPct(women / total)} Frauen ({nf.format(women)} von {nf.format(total)}{' '}
-          {metric === 'speech' ? 'Wortmeldungen' : 'Personen je Fraktion'}).
-        </Note>
+      {unknown > 0 && (
+        <Note className="mt-2">{unknown} Wortmeldungen ohne erkennbares Geschlecht sind nicht enthalten.</Note>
       )}
     </Section>
   )
@@ -576,11 +535,11 @@ export function MotionSuccess({ d }: { d: Filtered }) {
   )
 }
 
-/** Most active members; click selects member filter */
-export function MemberTable({ d, f, set }: { d: Filtered; f: Filters; set: SetF }) {
+/** Most active members, linking to their profiles. Uses spAll, so the list never reacts to the gender filter. */
+export function MemberTable({ d }: { d: Filtered }) {
   const rows = useMemo(() => {
     const m = new Map<number, { n: number; topics: number[]; years: Set<number> }>()
-    for (const [s, mm, t] of d.sp) {
+    for (const [s, mm, t] of d.spAll) {
       const r = m.get(mm) ?? { n: 0, topics: TOPICS.map(() => 0), years: new Set<number>() }
       m.set(mm, r)
       r.n++
@@ -592,11 +551,11 @@ export function MemberTable({ d, f, set }: { d: Filtered; f: Filters; set: SetF 
     // focus topic = most over-represented vs. the whole selection (lift), ignoring procedural topics
     const substantive = (i: number) => !TOPICS[i].startsWith('Rat,') && TOPICS[i] !== 'Sonstiges'
     const all = TOPICS.map(() => 0)
-    for (const [, , t] of d.sp) all[t]++
+    for (const [, , t] of d.spAll) all[t]++
     const allSum = all.reduce((a, v, i) => a + (substantive(i) ? v : 0), 0) || 1
     return [...m.entries()]
       .sort((a, b) => b[1].n - a[1].n)
-      .slice(0, 15)
+      .slice(0, 10)
       .map(([mm, r]) => {
         const sum = r.topics.reduce((a, v, i) => a + (substantive(i) ? v : 0), 0) || 1
         const ord = r.topics
@@ -616,7 +575,7 @@ export function MemberTable({ d, f, set }: { d: Filtered; f: Filters; set: SetF 
   return (
     <Section
       title="Aktivste Ratsmitglieder"
-      description="Nach Wortmeldungen. Schwerpunkt = Thema, das bei der Person überdurchschnittlich oft vorkommt. Klick auf die Zeile wählt das Mitglied aus, der Pfeil öffnet das Profil"
+      description="Nach Wortmeldungen. Schwerpunkt = Thema, das bei der Person überdurchschnittlich oft vorkommt. Klick auf den Namen öffnet das Profil"
     >
       <Table>
         <TableHeader>
@@ -630,25 +589,13 @@ export function MemberTable({ d, f, set }: { d: Filtered; f: Filters; set: SetF 
         </TableHeader>
         <TableBody>
           {rows.map((r, i) => (
-            <TableRow
-              key={r.mm}
-              className="cursor-pointer"
-              data-state={f.member === r.mm ? 'selected' : undefined}
-              onClick={() => set({ ...f, member: f.member === r.mm ? null : r.mm })}
-            >
+            <TableRow key={r.mm}>
               <TableCell className="text-muted-foreground tabular-nums">{i + 1}</TableCell>
               <TableCell>
                 <span className="inline-flex items-center gap-1.5" title={PARTIES[members[r.mm].party]}>
                   <Dot color={partyColor(members[r.mm].party)} className="size-2" />
-                  <span className="font-medium">{members[r.mm].name}</span>
-                  <Link
-                    className="text-muted-foreground hover:text-foreground"
-                    {...memberLink(r.mm)}
-                    onClick={e => e.stopPropagation()}
-                    title="Profilseite"
-                    aria-label={`Profilseite ${members[r.mm].name}`}
-                  >
-                    <ArrowUpRight className="size-3.5" />
+                  <Link className="font-medium underline-offset-4 hover:underline" {...memberLink(r.mm)}>
+                    {members[r.mm].name}
                   </Link>
                 </span>
                 <div className="pl-3.5 text-xs text-muted-foreground tabular-nums">
@@ -668,45 +615,6 @@ export function MemberTable({ d, f, set }: { d: Filtered; f: Filters; set: SetF 
           Alle Mitglieder &amp; Fraktionen →
         </Link>
       </Note>
-    </Section>
-  )
-}
-
-/** Session duration scatter */
-export function Durations({ d }: { d: Filtered }) {
-  const data = d.ses
-    .filter(s => s.dur)
-    .map(s => ({ t: new Date(s.date).getTime(), h: +(s.dur! / 60).toFixed(2), date: fmtDate(s.date) }))
-  return (
-    <Section title="Sitzungsdauer" description="Jede Ratssitzung ein Punkt, in Stunden">
-      <ChartContainer config={{ h: { label: 'Dauer' } }} className="aspect-auto h-[240px] w-full">
-        <ScatterChart margin={{ left: 0, right: 8, top: 4 }}>
-          <CartesianGrid {...axis.grid} />
-          <XAxis
-            dataKey="t"
-            type="number"
-            domain={['dataMin', 'dataMax']}
-            tickFormatter={t => String(new Date(t).getFullYear())}
-            {...axis.x}
-          />
-          <YAxis dataKey="h" unit=" h" {...axis.y} />
-          <ZAxis range={[60, 60]} />
-          <ChartTooltip
-            cursor={false}
-            content={({ payload }) =>
-              payload?.[0] ? (
-                <div className="rounded-lg border bg-background px-2.5 py-1.5 text-xs shadow-xl">
-                  <div className="font-medium">{payload[0].payload.date}</div>
-                  <div className="text-muted-foreground">
-                    {Math.floor(payload[0].payload.h)} h {Math.round((payload[0].payload.h % 1) * 60)} min
-                  </div>
-                </div>
-              ) : null
-            }
-          />
-          <Scatter isAnimationActive={false} data={data} fill="var(--o0)" stroke="var(--card)" strokeWidth={1.5} />
-        </ScatterChart>
-      </ChartContainer>
     </Section>
   )
 }

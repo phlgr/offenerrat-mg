@@ -1,11 +1,10 @@
 import { useMemo, useState } from 'react'
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts'
 
+import { TimeFilter } from '@/components/FilterBar'
 import {
   BarRow,
-  ChipFilter,
   Dot,
-  FilterField,
   Grid,
   Kpis,
   MemberLink,
@@ -25,8 +24,6 @@ import {
   OUTCOMES,
   PARTIES,
   TOPICS,
-  WPS,
-  WP_LABEL,
   disrupt,
   members,
   motions,
@@ -35,6 +32,8 @@ import {
   sessions,
   speech,
 } from '@/data'
+import { inRange } from '@/filters'
+import { useDashboardFilters } from '@/hooks/dashboard'
 import { fmtDate, fmtPct, focusTopic, nf, spanLabel, topicCounts, yearSpan } from '@/stats'
 import { axis } from '@/ui'
 
@@ -46,12 +45,13 @@ const GROUP_COLOR: Record<string, string> = {
 }
 
 export function PartyPage({ p }: { p: number }) {
-  const [wps, setWps] = useState<string[]>([])
+  // the time range is shared with the dashboard filters
+  const [f, setF] = useDashboardFilters()
   const [metric, setMetric] = useState<'speech' | 'motions'>('speech')
   const color = partyColor(p)
 
   const d = useMemo(() => {
-    const sOk = sessions.map(s => (wps.length === 0 || wps.includes(s.wp)) && partyWps[p].has(s.wp))
+    const sOk = sessions.map(s => inRange(f, s.date) && partyWps[p].has(s.wp))
     const allSp = speech.filter(r => sOk[r[0]])
     const sp = allSp.filter(r => members[r[1]].party === p)
     const allMo = motions.filter(r => sOk[r[0]])
@@ -111,7 +111,7 @@ export function PartyPage({ p }: { p: number }) {
       disByType,
       latest: [...mo].sort((a, b) => sessions[b[0]].date.localeCompare(sessions[a[0]].date)).slice(0, 12),
     }
-  }, [p, wps])
+  }, [p, f])
 
   const maxPartner = Math.max(1, ...d.partners.map(x => x[1]))
   const maxDis = Math.max(1, ...d.disByType)
@@ -129,21 +129,12 @@ export function PartyPage({ p }: { p: number }) {
           </>
         }
         aside={
-          <FilterField label="Wahlperiode">
-            <ChipFilter
-              label="Wahlperiode"
-              value={wps}
-              onChange={setWps}
-              options={WPS.map(w => ({
-                v: w as string,
-                label: w,
-                disabled: !partyWps[p].has(w),
-                title: partyWps[p].has(w)
-                  ? WP_LABEL[w]
-                  : `${WP_LABEL[w]}: ${PARTIES[p]} war in dieser Wahlperiode nicht im Rat`,
-              }))}
-            />
-          </FilterField>
+          <TimeFilter
+            value={f}
+            onChange={r => setF({ ...f, ...r })}
+            seated={w => partyWps[p].has(w)}
+            who={PARTIES[p]}
+          />
         }
       >
         <p className="text-sm text-muted-foreground">Aktiv in den Protokollen: {spanLabel(d.span)}</p>

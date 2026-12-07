@@ -72,10 +72,7 @@ export function SourceLink({ s, page, children }: { s: number; page?: number; ch
 export function Kpis({ items }: { items: [ReactNode, string][] }) {
   return (
     <div
-      className={cn(
-        'grid grid-cols-2 gap-3 sm:grid-cols-3',
-        items.length > 6 ? 'sm:grid-cols-4 lg:grid-cols-7' : 'lg:grid-cols-6',
-      )}
+      className={cn('grid grid-cols-2 gap-3', items.length === 4 ? 'sm:grid-cols-4' : 'sm:grid-cols-3 lg:grid-cols-6')}
     >
       {items.map(([v, l]) => (
         <Card key={l} size="sm" className="gap-1">

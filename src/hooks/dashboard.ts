@@ -1,17 +1,8 @@
 import { createContext, useContext } from 'react'
 
-import { YEARS } from '@/data'
-import type { Filters } from '@/filters'
+import { FULL_RANGE, type Filters } from '@/filters'
 
-export const initialFilters: Filters = {
-  wps: [],
-  from: YEARS[0],
-  to: YEARS[YEARS.length - 1],
-  parties: [],
-  member: null,
-  topics: [],
-  gender: null,
-}
+export const initialFilters: Filters = { ...FULL_RANGE, parties: [], topics: [], gender: null }
 
 /** dashboard filters live in the root layout, so they survive a visit to a profile page */
 export const FiltersContext = createContext<[Filters, (f: Filters) => void] | null>(null)
