@@ -1,6 +1,14 @@
 import raw from './data/rat.json'
 
-export type Session = { date: string; year: number; wp: string; dur: number | null; words: number | null; hasMinutes: boolean; pdf: string | null }
+export type Session = {
+  date: string
+  year: number
+  wp: string
+  dur: number | null
+  words: number | null
+  hasMinutes: boolean
+  pdf: string | null
+}
 /** gender: 0 = männlich, 1 = weiblich, -1 = unbekannt (aus der jüngsten Anrede Ratsherr/Ratsfrau im Protokoll) */
 export type Member = { name: string; party: number; gender: -1 | 0 | 1 }
 
@@ -10,12 +18,22 @@ export const DISRUPT_TYPES: string[] = raw.disruptTypes
 export const TOPICS: string[] = raw.topics
 export const WPS = ['VI', 'VII', 'VIII', 'IX', 'X', 'XI'] as const
 export const WP_LABEL: Record<string, string> = {
-  VI: 'VI · 1999–2004', VII: 'VII · 2004–09', VIII: 'VIII · 2009–14', IX: 'IX · 2014–20', X: 'X · 2020–25', XI: 'XI · seit 2025',
+  VI: 'VI · 1999–2004',
+  VII: 'VII · 2004–09',
+  VIII: 'VIII · 2009–14',
+  IX: 'IX · 2014–20',
+  X: 'X · 2020–25',
+  XI: 'XI · seit 2025',
 }
 
 export const sessions: Session[] = raw.sessions.map(([d, wp, dur, words, prot, pdf]) => ({
-  date: d as string, year: Number((d as string).slice(0, 4)), wp: wp as string,
-  dur: dur as number | null, words: words as number | null, hasMinutes: prot === 1, pdf: (pdf as string | null) ?? null,
+  date: d as string,
+  year: Number((d as string).slice(0, 4)),
+  wp: wp as string,
+  dur: dur as number | null,
+  words: words as number | null,
+  hasMinutes: prot === 1,
+  pdf: (pdf as string | null) ?? null,
 }))
 
 /** Public minutes (PDF) of a session in the Ratsinformationssystem, optionally at a page. */
@@ -24,7 +42,11 @@ export const minutesUrl = (s: number, page?: number) => {
   if (!id) return null
   return `https://ris-moenchengladbach.itk-rheinland.de/sessionnetmglbi/getfile.asp?id=${id}&type=do${page ? `#page=${page}` : ''}`
 }
-export const members: Member[] = raw.members.map(([n, p, g]) => ({ name: n as string, party: p as number, gender: g as Member['gender'] }))
+export const members: Member[] = raw.members.map(([n, p, g]) => ({
+  name: n as string,
+  party: p as number,
+  gender: g as Member['gender'],
+}))
 
 /** [session, member, topic, page] – one entry per member per agenda item they spoke on; page of the minutes PDF */
 export const speech = raw.speech as [number, number, number, number][]
@@ -46,8 +68,17 @@ export const GENDER_LABEL: Record<number, string> = { 1: 'Frauen', 0: 'Männer' 
 export const genderColor = (g: number) => (g === 1 ? 'var(--g1)' : g === 0 ? 'var(--g0)' : 'var(--p-other)')
 
 /** URL-safe slug, e.g. "Hans-Peter Schlegelmilch" -> "hans-peter-schlegelmilch" */
-export const slug = (s: string) => s.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
-  .normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+export const slug = (s: string) =>
+  s
+    .toLowerCase()
+    .replace(/ä/g, 'ae')
+    .replace(/ö/g, 'oe')
+    .replace(/ü/g, 'ue')
+    .replace(/ß/g, 'ss')
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')
 export const PARTY_SLUGS = PARTIES.map(slug)
 
 /** A person can appear as several member entries (one per Fraktion they spoke for). */
@@ -56,17 +87,30 @@ export const people: Person[] = (() => {
   const by = new Map<string, Person>()
   members.forEach((m, i) => {
     const p = by.get(m.name) ?? { slug: slug(m.name), name: m.name, ids: [] }
-    p.ids.push(i); by.set(m.name, p)
+    p.ids.push(i)
+    by.set(m.name, p)
   })
   return [...by.values()]
 })()
 export const personOf: number[] = (() => {
-  const a: number[] = []; people.forEach((p, i) => p.ids.forEach(id => { a[id] = i })); return a
+  const a: number[] = []
+  people.forEach((p, i) =>
+    p.ids.forEach(id => {
+      a[id] = i
+    }),
+  )
+  return a
 })()
 
 /** Wahlperioden in which a Fraktion / member shows up at all (speech, motions, procedural events). */
 export const partyWps: Set<string>[] = PARTIES.map(() => new Set<string>())
 export const memberWps: Set<string>[] = members.map(() => new Set<string>())
-for (const [s, m] of speech) { partyWps[members[m].party].add(sessions[s].wp); memberWps[m].add(sessions[s].wp) }
+for (const [s, m] of speech) {
+  partyWps[members[m].party].add(sessions[s].wp)
+  memberWps[m].add(sessions[s].wp)
+}
 for (const [s, ps] of motions) for (const p of ps) partyWps[p].add(sessions[s].wp)
-for (const [s, , m, p] of disrupt) { if (p >= 0) partyWps[p].add(sessions[s].wp); if (m >= 0) memberWps[m].add(sessions[s].wp) }
+for (const [s, , m, p] of disrupt) {
+  if (p >= 0) partyWps[p].add(sessions[s].wp)
+  if (m >= 0) memberWps[m].add(sessions[s].wp)
+}

@@ -1,7 +1,8 @@
 import { createFileRoute, notFound } from '@tanstack/react-router'
+
 import { PARTY_SLUGS } from '@/data'
-import { PartyPage } from '@/pages/PartyPage'
 import { partyMeta } from '@/meta'
+import { PartyPage } from '@/pages/PartyPage'
 
 export const Route = createFileRoute('/fraktion/$slug')({
   loader: ({ params }) => {
