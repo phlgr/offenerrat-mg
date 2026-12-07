@@ -2,6 +2,7 @@ import { Link, useNavigate, useSearch } from '@tanstack/react-router'
 import { Search } from 'lucide-react'
 import { useMemo, useState } from 'react'
 
+import { Council } from '@/components/Council'
 import { ChipFilter, Dot, FilterField, Note, PartyChip, SbMark, Section } from '@/components/Shared'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -90,6 +91,8 @@ export function MembersIndex() {
           />
         </FilterField>
       </div>
+
+      <Council />
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         {PARTIES.map(
