@@ -3,6 +3,8 @@ import { TOPICS, sessions } from './data'
 export const nf = new Intl.NumberFormat('de-DE')
 export const fmtPct = (x: number) => `${Math.round(x * 100)} %`
 export const fmtDate = (d: string) => d.split('-').reverse().join('.')
+/** '2016-12-14' -> '12/2016' */
+export const fmtMonth = (d: string) => `${d.slice(5, 7)}/${d.slice(0, 4)}`
 export const fmtLift = (x: number) => `×${x.toFixed(1).replace('.', ',')}`
 
 /** topics that say something about content (not procedure / unclassified) */
