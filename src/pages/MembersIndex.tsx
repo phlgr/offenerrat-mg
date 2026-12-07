@@ -2,7 +2,7 @@ import { Link } from '@tanstack/react-router'
 import { Search } from 'lucide-react'
 import { useMemo, useState } from 'react'
 
-import { ChipFilter, Dot, FilterField, Note, PartyChip, Section } from '@/components/Shared'
+import { ChipFilter, Dot, FilterField, Note, PartyChip, SbMark, Section } from '@/components/Shared'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
@@ -49,6 +49,7 @@ const ALL = compute([])
 export function MembersIndex() {
   const [q, setQ] = useState('')
   const [party, setParty] = useState<number | null>(null)
+  const [role, setRole] = useState<number | null>(null) // 0 = Ratsmitglieder, 1 = sachkundige Bürger
   const [wps, setWps] = useState<string[]>([])
   const { rows, partyTotals } = useMemo(() => (wps.length ? compute(wps) : ALL), [wps])
   const list = useMemo(() => {
@@ -56,9 +57,10 @@ export function MembersIndex() {
     return rows.filter(
       r =>
         (!needle || r.p.name.toLowerCase().includes(needle)) &&
-        (party === null || r.ids.some(id => members[id].party === party)),
+        (party === null || r.ids.some(id => members[id].party === party)) &&
+        (role === null || members[r.ids[0]].sb === (role === 1)),
     )
-  }, [rows, q, party])
+  }, [rows, q, party, role])
 
   return (
     <>
@@ -105,8 +107,8 @@ export function MembersIndex() {
       </div>
 
       <Section
-        title="Ratsmitglieder"
-        description={`${rows.length} Personen mit mindestens einer Wortmeldung, ${wps.length ? `Wahlperiode ${WPS.filter(w => wps.includes(w)).join(', ')}` : '2003–2026'}. Schwerpunkt = im Vergleich zum Rat überdurchschnittlich häufiges Thema`}
+        title="Personen"
+        description={`${rows.length} Personen mit mindestens einer Wortmeldung in Rat oder Ausschüssen, ${wps.length ? `Wahlperiode ${WPS.filter(w => wps.includes(w)).join(', ')}` : '2003–2026'}. sB = sachkundige Bürgerin / sachkundiger Bürger. Schwerpunkt = im Vergleich zu allen überdurchschnittlich häufiges Thema`}
       >
         <div className="mb-3 flex flex-wrap items-center gap-3">
           <div className="relative w-full sm:w-64">
@@ -135,6 +137,19 @@ export function MembersIndex() {
               ),
             }))}
           />
+          <ChipFilter
+            label="Rolle"
+            value={role === null ? [] : [role]}
+            onChange={v => setRole(v.length ? v[v.length - 1] : null)}
+            options={[
+              { v: 0, label: 'Ratsmitglieder' },
+              {
+                v: 1,
+                label: 'Sachkundige Bürger*innen',
+                title: 'sitzen für eine Fraktion in Ausschüssen, nicht im Rat',
+              },
+            ]}
+          />
         </div>
         <Table>
           <TableHeader>
@@ -153,6 +168,12 @@ export function MembersIndex() {
                   <Link className="font-medium underline-offset-4 hover:underline" {...memberLink(r.ids[0])}>
                     {r.p.name}
                   </Link>
+                  {members[r.ids[0]].sb && (
+                    <>
+                      {' '}
+                      <SbMark />
+                    </>
+                  )}
                 </TableCell>
                 <TableCell>
                   <div className="flex flex-wrap gap-1">

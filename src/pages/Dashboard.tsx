@@ -12,10 +12,12 @@ import {
 import { FilterBar } from '@/components/FilterBar'
 import { Grid, Kpis, Section } from '@/components/Shared'
 import { Badge } from '@/components/ui/badge'
-import { GENDER_LABEL, PARTIES, TOPICS, members, sessions } from '@/data'
+import { GENDER_LABEL, GREMIEN, GREMIUM_NAMES, PARTIES, TOPICS, members, sessions } from '@/data'
 import { FULL_RANGE, rangeLabel, useFiltered, type Filters } from '@/filters'
 import { initialFilters, useDashboardFilters } from '@/hooks/dashboard'
 import { nf } from '@/stats'
+
+const withMinutes = sessions.filter(s => s.hasMinutes).length
 
 export function Dashboard() {
   const [f, set] = useDashboardFilters()
@@ -31,6 +33,7 @@ export function Dashboard() {
     ...f.parties.map(p => [PARTIES[p], { ...f, parties: f.parties.filter(x => x !== p) }] as [string, Filters]),
     ...(f.gender !== null ? [[GENDER_LABEL[f.gender], { ...f, gender: null }] as [string, Filters]] : []),
     ...f.topics.map(t => [TOPICS[t], { ...f, topics: f.topics.filter(x => x !== t) }] as [string, Filters]),
+    ...f.gremien.map(g => [GREMIUM_NAMES[g], { ...f, gremien: f.gremien.filter(x => x !== g) }] as [string, Filters]),
   ]
 
   return (
@@ -38,7 +41,8 @@ export function Dashboard() {
       <div className="flex flex-col gap-1">
         <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Übersicht</h1>
         <p className="text-sm text-muted-foreground">
-          {sessions.length} Ratssitzungen von 2003 bis 2026, ausgewertet aus den öffentlichen Niederschriften.
+          {nf.format(sessions.length)} Sitzungen des Rats und von {GREMIEN.length - 1} Ausschüssen von 2003 bis 2026,
+          ausgewertet aus den öffentlichen Niederschriften.
         </p>
       </div>
       <FilterBar f={f} set={set} reset={() => set(initialFilters)} dirty={active.length > 0} />
@@ -82,14 +86,22 @@ export function Dashboard() {
         <Section title="Methodik">
           <div className="flex flex-col gap-2 text-xs leading-relaxed text-muted-foreground">
             <p>
-              Quelle: öffentliche Niederschriften des Rats im Ratsinformationssystem Mönchengladbach (136 von 152
-              Sitzungen haben ein öffentliches Protokoll). Alle Werte wurden automatisch per Textmuster extrahiert und
-              sind Näherungen.
+              Quelle: öffentliche Niederschriften des Rats und seiner Ausschüsse im Ratsinformationssystem
+              Mönchengladbach ({nf.format(withMinutes)} von {nf.format(sessions.length)} Sitzungen haben ein
+              öffentliches Protokoll; manche Ausschüsse veröffentlichen über längere Zeit keine). Alle Werte wurden
+              automatisch per Textmuster extrahiert und sind Näherungen.
             </p>
             <p>
               <b className="text-foreground">Wortmeldung</b> = ein Mitglied wird bei einem Beratungspunkt als Redner
               genannt (einzeln, z.&nbsp;B. „RH X erklärt …“, oder in der Liste der Diskussionsteilnehmer).
-              Anwesenheits-, Besetzungs- und Wahllisten zählen nicht.
+              Anwesenheits-, Besetzungs- und Wahllisten zählen nicht. Ausschussprotokolle fassen die Beratung oft
+              knapper zusammen als die des Rats, Wortmeldungen sind dort also nur grob vergleichbar.
+            </p>
+            <p>
+              <b className="text-foreground">Sachkundige Bürgerinnen und Bürger</b> (sB) sitzen für eine Fraktion in
+              Ausschüssen, ohne dem Rat anzugehören. Sie zählen mit ihren Wortmeldungen in Ausschüssen; ihre Fraktion
+              stammt aus der Angabe im Protokoll, aus der Ausschussbesetzung im Rat oder für die laufende Wahlperiode
+              aus dem Ratsinformationssystem. Ohne bekannte Fraktion bleibt eine Wortmeldung unberücksichtigt.
             </p>
             <p>
               <b className="text-foreground">Themen</b> werden über Stichwörter im Titel und Text des Beratungspunkts

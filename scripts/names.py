@@ -5,33 +5,48 @@ Members are identified by "<first given name> <surname>", so namesakes such as
 Michael / Simon / Willi Schmitz stay separate."""
 import re,collections,difflib
 
-TITLE=re.compile(r'\b(RH|RF|Rh\.|Rf\.|Ratsherr|Ratsfrau|Bürgermeister(?:in)?|Bgm\.?)(?=\s)')
-GENDER={'RH':'m','Rh.':'m','Ratsherr':'m','Bürgermeister':'m','Bgm':'m','Bgm.':'m','RF':'f','Rf.':'f','Ratsfrau':'f','Bürgermeisterin':'f'}
+TITLE=re.compile(r'\b(RH|RF|Rh\.|Rf\.|Ratsherr|Ratsfrau|Bürgermeister(?:in)?|Bgm\.?|[Ss]achkundige[rn]? Bürger(?:in)?|sachk\. Bürger(?:in)?|s\.\s?B\.|sB|SB)(?=\s)')
+GENDER={'RH':'m','Rh.':'m','Ratsherr':'m','Bürgermeister':'m','Bgm':'m','Bgm.':'m','RF':'f','Rf.':'f','Ratsfrau':'f','Bürgermeisterin':'f',
+  'sachkundiger Bürger':'m','Sachkundiger Bürger':'m','sachkundige Bürgerin':'f','Sachkundige Bürgerin':'f','sachk. Bürgerin':'f'}
+def is_sb(title):
+  """title of a sachkundige Bürgerin / sachkundiger Bürger (committee member who is not in the Rat)"""
+  return title.lower().startswith(('sachk','sb','s.'))
 
 _END=re.compile(r'^\s*(Verwaltung|Von der Verwaltung|Schriftf|Tagesordnung|Protokollf|Gäste|Presse|Sachkundige|Diskussionsteilnehmer)',re.M)
-_LABEL=re.compile(r'^(?:(?:Vorsitz\w*|Mitglied\w*|Ratsherr|Ratsfrau|Ratsmitglied|(?:Ober)?[Bb]ürgermeister(?:in)?|stellv\.|MdL|MdB|MdEP)\s+)+')
-_TAIL=re.compile(r'\s+(?:MdL|MdB|MdEP|(?:ab|bis)\b.*)$')
+_END_SB=re.compile(r'^\s*(Verwaltung|Von der Verwaltung|Schriftf|Tagesordnung|Protokollf|Gäste|Presse|Diskussionsteilnehmer)',re.M)
+_LABEL=re.compile(r'^(?:(?:Vorsitz\w*|Mitglied\w*|Ratsherr|Ratsfrau|Ratsmitglied|(?:Ober)?[Bb]ürgermeister(?:in)?|Bürgerm\.|stellv\.|MdL|MdB|MdEP)\s+)+')
+_TAIL=re.compile(r'\s+(?:MdL|MdB|MdEP|(?:ab|bis)\b.*|[-–]\s*Stellv.*)$')  # \"– Stellvertretung für …\" in committee lists
 _W=r"[A-ZÄÖÜ][\wäöüßéè'\-]+"
 _NAME=re.compile(rf"^(Dr\.\s+)?((?:{_W}\s+){{1,3}})((?:(?:von|van|de|der|den|zu|ter)\s+)*{_W})$")
 
-def roster(raw):
-  """[(first_names, surname, has_dr)] from the attendance block of a raw (layout) text."""
+_COUNCIL=re.compile(r'^(?:(?:Herr|Frau|Vorsitz\w*|stellv\.)\s+)*(?:Ratsherr|Ratsfrau|Ratsmitglied|(?:Ober)?[Bb]ürgermeister(?:in)?|Bürgerm\.|RH|RF)\s')
+
+def roster(raw,only=None,sal=None):
+  """[(first_names, surname, has_dr)] from the attendance block of a raw (layout) text.
+  only='council': people listed with a council title (Ratsherr, Ratsfrau, Bürgermeister…);
+  only='sb': the others, i.e. "Herr/Frau X" – in a committee's member block the sachkundige Bürger.
+  sal: optional dict, filled with (first_names, surname) -> 'm'/'f' from a "Herr"/"Frau" salutation."""
   i=min([j for j in (raw.find('Anwesend'),raw.find('Vorsitz')) if j>=0],default=-1)
   if i<0: return []
-  t=raw[i:i+9000]; m=_END.search(t); t=t[:m.start()] if m else t
+  # in a committee's list the sachkundige Bürger may follow under their own heading: read on for them
+  t=raw[i:i+9000]; m=(_END_SB if only=='sb' else _END).search(t); t=t[:m.start()] if m else t
   out=[]
   for line in t.split('\n'):
     for chunk in re.split(r'\s{3,}',line.strip()):
       # "Frau Lisa Schmerl" (Ersatz-/Nachrücker in some lists): drop the salutation, keep the person
+      council=bool(_COUNCIL.match(chunk.strip()))
+      if (only=='council' and not council) or (only=='sb' and council): continue
       c=_TAIL.sub('',_LABEL.sub('',re.sub(r'^(?:Herr|Frau)\s+(?=[A-ZÄÖÜ])','',chunk.strip())))
       mm=_NAME.match(c)
       if not mm: continue
       first=tuple(w for w in mm.group(2).split() if w!='Dr'); last=mm.group(3)
       if not first: continue
-      if first[0] in ('Herr','Frau','Anwesende','Ende','Beginn','Mitglied','Vorsitzender'): continue
+      if first[0] in ('Herr','Frau','Anwesende','Ende','Beginn','Mitglied','Vorsitzender','Sachkundige','Sachkundiger','Beratende','Beratendes') or last.startswith('Bürger'): continue
       if any(w.isupper() and len(w)>1 for w in first+(last,)): continue  # party headers like "DIE LINKE"
       p=(first,last,bool(mm.group(1)))
       if p not in out: out.append(p)
+      ms=re.match(r'(Herr|Frau)\s',chunk.strip())
+      if sal is not None and ms: sal[(first,last)]={'Herr':'m','Frau':'f'}[ms.group(1)]
   return out
 
 # nickname / contracted forms seen in the minutes -> given names in the attendance lists
@@ -54,7 +69,7 @@ def given_set(first):
 
 _TOK=re.compile(r"\s*(Dr\.|[A-ZÄÖÜ]\.(?:-[A-ZÄÖÜ]\.)?|(?:(?:von|van|de|der|den|zu|ter)\s+)*"+_W+r"|,)")
 _PARTYWORD=re.compile(r'^(?:AfD|Grüne|Grünen|Bündnis|Linke|Piraten|Volt|Fraktion|Ratsfraktion)$')
-_STOP={'RH','RF','Rh','Rf','Ratsherr','Ratsfrau','Herr','Frau','Bürgermeister','Bürgermeisterin','Oberbürgermeister','Stellvertreter'}
+_STOP={'sB','SB','RH','RF','Rh','Rf','Ratsherr','Ratsfrau','Herr','Frau','Bürgermeister','Bürgermeisterin','Oberbürgermeister','Stellvertreter'}
 
 class Resolver:
   def __init__(self,rosters,wp_of):
@@ -73,6 +88,7 @@ class Resolver:
         if same_surname(c[1],k[1]) and k not in together[c] and (given_set(k[0])<=given_set(c[0]) or given_set(c[0])<=given_set(k[0]) or k[0][0]==c[0][0]):
           canon[k]=c; break
       else: canon[k]=k
+    self.canon=canon
     self.display={}; self.given=collections.defaultdict(set)
     for k,c in canon.items(): self.given[self.key(c)]|=given_set(k[0])|set(k[0])
     for c in set(canon.values()): self.display[self.key(c)]=f"{' '.join(c[0])} {c[1]}"

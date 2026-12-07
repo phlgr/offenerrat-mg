@@ -33,7 +33,7 @@ export function memberMeta(person: Person) {
   const parties = (order.length ? order : person.ids.map(id => members[id].party)).map(p => PARTIES[p]).join(' → ')
   return meta(
     `${person.name} · ${SITE}`,
-    `${person.name} (${parties}) im Rat der Stadt Mönchengladbach: ${nf.format(rows.length)} Wortmeldungen ${years(rows)}, Themen, Störfeuer und ähnliche Ratsmitglieder – ausgewertet aus den öffentlichen Niederschriften.`,
+    `${person.name} (${parties}${members[person.ids[0]].sb ? ', sachkundige Bürger*in' : ''}) in Rat und Ausschüssen der Stadt Mönchengladbach: ${nf.format(rows.length)} Wortmeldungen ${years(rows)}, Gremien, Themen, Störfeuer und ähnliche Profile – ausgewertet aus den öffentlichen Niederschriften.`,
   )
 }
 
@@ -42,6 +42,6 @@ export function partyMeta(p: number) {
   const wps = [...partyWps[p]].join(', ')
   return meta(
     `${PARTIES[p]} · ${SITE}`,
-    `Fraktion ${PARTIES[p]} im Rat der Stadt Mönchengladbach (Wahlperiode ${wps}): ${nf.format(rows.length)} Wortmeldungen, Themen, Mitglieder, Anträge und gemeinsame Anträge mit anderen Fraktionen.`,
+    `Fraktion ${PARTIES[p]} in Rat und Ausschüssen der Stadt Mönchengladbach (Wahlperiode ${wps}): ${nf.format(rows.length)} Wortmeldungen, Themen, Mitglieder, Anträge und gemeinsame Anträge mit anderen Fraktionen.`,
   )
 }

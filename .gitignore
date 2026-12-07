@@ -24,10 +24,15 @@ dist-ssr
 *.sw?
 
 # Rohdaten der Pipeline (groß, jederzeit neu ladbar)
-work/pdfs/
-work/txt/
-# lokale Kopie der Sitzungsliste aus dem Ratsinformationssystem (Eingabe für scripts/parse.py)
-work/rat.html
+work/*/pdfs/
+work/*/txt/
+# lokale Kopie der Sitzungslisten aus dem Ratsinformationssystem (von scripts/fetch.py)
+work/*/list.html
+work/fetch.log
+# welche Dokument-ID je PDF lokal geladen wurde (von scripts/fetch.py)
+work/*/fetched.json
+work/*/*.part
+work/*/*/*.part
 
 # TanStack Start
 .tanstack

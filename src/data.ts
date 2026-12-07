@@ -8,10 +8,16 @@ export type Session = {
   words: number | null
   hasMinutes: boolean
   pdf: string | null
+  /** index into GREMIEN */
+  gremium: number
 }
 /** gender: 0 = männlich, 1 = weiblich, -1 = unbekannt (aus der jüngsten Anrede Ratsherr/Ratsfrau im Protokoll) */
-export type Member = { name: string; party: number; gender: -1 | 0 | 1 }
+/** sb: sachkundige/r Bürger/in – sits in committees for a Fraktion but not in the Rat */
+export type Member = { name: string; party: number; gender: -1 | 0 | 1; sb: boolean }
 
+/** [kgrnr in the Ratsinformationssystem, name]; the Rat comes first */
+export const GREMIEN = raw.gremien as [number, string][]
+export const GREMIUM_NAMES = GREMIEN.map(g => g[1])
 export const PARTIES: string[] = raw.parties
 export const OUTCOMES: string[] = raw.outcomes
 export const DISRUPT_TYPES: string[] = raw.disruptTypes
@@ -26,7 +32,7 @@ export const WP_LABEL: Record<string, string> = {
   XI: 'XI · seit 2025',
 }
 
-export const sessions: Session[] = raw.sessions.map(([d, wp, dur, words, prot, pdf]) => ({
+export const sessions: Session[] = raw.sessions.map(([d, wp, dur, words, prot, pdf, g]) => ({
   date: d as string,
   year: Number((d as string).slice(0, 4)),
   wp: wp as string,
@@ -34,7 +40,11 @@ export const sessions: Session[] = raw.sessions.map(([d, wp, dur, words, prot, p
   words: words as number | null,
   hasMinutes: prot === 1,
   pdf: (pdf as string | null) ?? null,
+  gremium: g as number,
 }))
+
+/** "Rat" or the committee's name, for labels */
+export const gremiumOf = (s: number) => GREMIUM_NAMES[sessions[s].gremium]
 
 /** Public minutes (PDF) of a session in the Ratsinformationssystem, optionally at a page. */
 export const minutesUrl = (s: number, page?: number) => {
@@ -42,10 +52,11 @@ export const minutesUrl = (s: number, page?: number) => {
   if (!id) return null
   return `https://ris-moenchengladbach.itk-rheinland.de/sessionnetmglbi/getfile.asp?id=${id}&type=do${page ? `#page=${page}` : ''}`
 }
-export const members: Member[] = raw.members.map(([n, p, g]) => ({
+export const members: Member[] = raw.members.map(([n, p, g, sb]) => ({
   name: n as string,
   party: p as number,
   gender: g as Member['gender'],
+  sb: sb === 1,
 }))
 
 /** [session, member, topic, page] – one entry per member per agenda item they spoke on; page of the minutes PDF */

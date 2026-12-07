@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
-import { PARTIES, TOPICS, partyColor, members, minutesUrl, sessions } from '@/data'
+import { PARTIES, TOPICS, gremiumOf, partyColor, members, minutesUrl, sessions } from '@/data'
 import { cn } from '@/lib/utils'
 import { fmtDate, fmtLift, fmtPct, substantive } from '@/stats'
 import { memberLink, partyLink } from '@/ui'
@@ -47,7 +47,20 @@ export function MemberLink({ m, party = true }: { m: number; party?: boolean }) 
       <Dot color={partyColor(members[m].party)} className="size-2" />
       {members[m].name}
       {party && <span className="text-xs font-normal text-muted-foreground">{PARTIES[members[m].party]}</span>}
+      {members[m].sb && <SbMark />}
     </Link>
+  )
+}
+
+/** marks a sachkundige Bürgerin / sachkundigen Bürger */
+export function SbMark() {
+  return (
+    <abbr
+      title="sachkundige Bürgerin / sachkundiger Bürger: sitzt für die Fraktion in Ausschüssen, nicht im Rat"
+      className="text-xs font-normal text-muted-foreground no-underline"
+    >
+      sB
+    </abbr>
   )
 }
 
@@ -61,7 +74,7 @@ export function SourceLink({ s, page, children }: { s: number; page?: number; ch
       href={url}
       target="_blank"
       rel="noopener noreferrer"
-      title={`Niederschrift vom ${fmtDate(sessions[s].date)}${page ? `, Seite ${page}` : ''} (PDF im Ratsinformationssystem)`}
+      title={`Niederschrift ${gremiumOf(s)} vom ${fmtDate(sessions[s].date)}${page ? `, Seite ${page}` : ''} (PDF im Ratsinformationssystem)`}
       className="whitespace-nowrap text-muted-foreground underline decoration-dotted underline-offset-4 hover:text-foreground hover:decoration-solid"
     >
       {label}

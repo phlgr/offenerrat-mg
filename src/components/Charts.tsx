@@ -26,7 +26,7 @@ import { cn } from '@/lib/utils'
 import { fmtDate, fmtPct } from '@/stats'
 import { axis, memberLink } from '@/ui'
 
-import { BarRow, Dot, Legend, Note, Section, Segmented, SourceLink } from './Shared'
+import { BarRow, Dot, Legend, Note, SbMark, Section, Segmented, SourceLink } from './Shared'
 
 type SetF = (f: Filters) => void
 const toggleTopic = (f: Filters, t: number): Filters => ({
@@ -112,7 +112,7 @@ export function TopicProfile({ d, f, set }: { d: Filtered; f: Filters; set: SetF
   return (
     <Section
       title="Welche Fraktion setzt auf welches Thema?"
-      description="Anteil am Themenmix der Fraktion. Umrandet: Thema liegt deutlich über dem Ratsdurchschnitt (×1,3). Klick auf Thema oder Zelle schaltet den Themenfilter um."
+      description="Anteil am Themenmix der Fraktion. Umrandet: Thema liegt deutlich über dem Durchschnitt aller Fraktionen (×1,3). Klick auf Thema oder Zelle schaltet den Themenfilter um."
     >
       <div className="mb-3 flex flex-wrap gap-2">
         <Segmented
@@ -165,7 +165,7 @@ export function TopicProfile({ d, f, set }: { d: Filtered; f: Filters; set: SetF
                   <button
                     key={p + '-' + i}
                     onClick={() => set(toggleTopic(f, i))}
-                    title={`${PARTIES[p]} · ${TOPICS[i]}: ${mat[p][i]} (${fmtPct(share)}; Rat gesamt ${fmtPct(avg[j])})`}
+                    title={`${PARTIES[p]} · ${TOPICS[i]}: ${mat[p][i]} (${fmtPct(share)}; alle Fraktionen ${fmtPct(avg[j])})`}
                     className={cn(
                       'flex h-7 items-center justify-center rounded tabular-nums transition-[filter] hover:brightness-95',
                       focus && 'font-bold ring-2 ring-foreground ring-inset',
@@ -442,7 +442,7 @@ export function VoteOutcomes({ d }: { d: Filtered }) {
   }, [d])
   return (
     <Section
-      title="Wie einig ist der Rat?"
+      title="Wie einig wird abgestimmt?"
       description="Abstimmungsergebnisse je Jahr, Anteile. „Sonstiges“: Kenntnisnahmen, Wahlen, Vertagungen"
     >
       <Legend items={VOTE_CLS.map((c, i) => [c, `var(--o${i})`])} />
@@ -574,7 +574,7 @@ export function MemberTable({ d }: { d: Filtered }) {
   }, [d])
   return (
     <Section
-      title="Aktivste Ratsmitglieder"
+      title="Aktivste Mitglieder"
       description="Nach Wortmeldungen. Schwerpunkt = Thema, das bei der Person überdurchschnittlich oft vorkommt. Klick auf den Namen öffnet das Profil"
     >
       <Table>
@@ -599,7 +599,14 @@ export function MemberTable({ d }: { d: Filtered }) {
                   </Link>
                 </span>
                 <div className="pl-3.5 text-xs text-muted-foreground tabular-nums">
-                  {PARTIES[members[r.mm].party]} · {r.span}
+                  {PARTIES[members[r.mm].party]}
+                  {members[r.mm].sb && (
+                    <>
+                      {' · '}
+                      <SbMark />
+                    </>
+                  )}{' '}
+                  · {r.span}
                 </div>
               </TableCell>
               <TableCell className="text-right tabular-nums">{r.n}</TableCell>
