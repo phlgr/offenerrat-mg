@@ -50,7 +50,7 @@ export function MemberPage({ person }: { person: Person }) {
     const withMinutes = sessions.filter(s => s.hasMinutes && span && s.year >= span[0] && s.year <= span[1]).length
     // per year, stacked by Fraktion
     const years = span ? Array.from({ length: span[1] - span[0] + 1 }, (_, i) => span[0] + i) : []
-    const rows = new Map(years.map(y => [y, { year: y } as Record<string, number>]))
+    const rows = new Map<number, Record<string, number>>(years.map(y => [y, { year: y }]))
     for (const [s, m] of sp) { const r = rows.get(sessions[s].year)!; const k = PARTIES[members[m].party]; r[k] = (r[k] ?? 0) + 1 }
     // latest sessions with the topics spoken on and the minutes pages of those Wortmeldungen
     const recent = [...spokeIn].sort((a, b) => sessions[b].date.localeCompare(sessions[a].date)).slice(0, 12).map(s => {
