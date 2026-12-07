@@ -37,3 +37,8 @@ work/*/*/*.part
 # TanStack Start
 .tanstack
 .output
+
+# Bun is the package manager (bun.lock); other lockfiles are accidental
+package-lock.json
+yarn.lock
+pnpm-lock.yaml

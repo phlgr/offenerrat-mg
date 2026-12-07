@@ -21,7 +21,10 @@ export const Route = createRootRoute({
         `Interaktive Auswertung von ${sessions.length} Sitzungen des Rats und seiner Ausschüsse in Mönchengladbach (2003–2026): Wortmeldungen, Themen, Anträge, Abstimmungen und Störfeuer je Fraktion, Ratsmitglied und sachkundiger Bürger*in.`,
       ),
     ],
-    links: [{ rel: 'stylesheet', href: appCss }],
+    links: [
+      { rel: 'stylesheet', href: appCss },
+      { rel: 'icon', type: 'image/svg+xml', href: `${import.meta.env.BASE_URL}favicon.svg` },
+    ],
     // Rybbit tracks client-side navigations itself, so one tag in the shell covers every route
     scripts: import.meta.env.PROD ? [{ src: RYBBIT_SCRIPT, defer: true }] : [],
   }),
