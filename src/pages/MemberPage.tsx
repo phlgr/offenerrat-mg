@@ -1,7 +1,8 @@
-import { useMemo } from 'react'
+import { Fragment, useMemo } from 'react'
+import { ArrowRight } from 'lucide-react'
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts'
 import { DISRUPT_TYPES, PARTIES, TOPICS, disrupt, members, partyColor, people, personOf, sessions, speech, type Person } from '@/data'
-import { cosine, fmtDate, fmtLift, fmtPct, nf, shares, spanLabel, substantive, topicCounts, yearSpan } from '@/stats'
+import { cosine, fmtDate, fmtLift, fmtMonth, fmtPct, nf, shares, spanLabel, substantive, topicCounts, yearSpan } from '@/stats'
 import { Grid, Kpis, Legend, MemberLink, Note, PageHero, PartyChip, Section, TopicBars } from '@/components/Shared'
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
@@ -38,8 +39,9 @@ export function MemberPage({ person }: { person: Person }) {
       const cnt = new Map<number, number>()
       for (const [s, m] of speech) if (members[m].party === p && inSpan(s)) cnt.set(m, (cnt.get(m) ?? 0) + 1)
       const ranked = [...cnt.entries()].sort((a, b) => b[1] - a[1])
-      return { id, p, n: mine.length, span, rank: ranked.findIndex(([m]) => m === id) + 1, of: ranked.length }
-    }).sort((a, b) => (a.span?.[0] ?? 0) - (b.span?.[0] ?? 0))
+      const dates = mine.map(r => sessions[r[0]].date).sort()
+      return { id, p, n: mine.length, span, first: dates[0], last: dates[dates.length - 1], rank: ranked.findIndex(([m]) => m === id) + 1, of: ranked.length }
+    }).sort((a, b) => (a.first ?? '').localeCompare(b.first ?? ''))
     const main = [...byParty].sort((a, b) => b.n - a.n)[0]
     const mainSpan = main.span
     const partyBase = topicCounts(speech.filter(([s, m]) => members[m].party === main.p && mainSpan !== null && sessions[s].year >= mainSpan[0] && sessions[s].year <= mainSpan[1]))
@@ -69,8 +71,14 @@ export function MemberPage({ person }: { person: Person }) {
   return (
     <>
       <PageHero eyebrow="Ratsmitglied" title={person.name}>
-        <div className="flex flex-wrap gap-1.5">
-          {d.byParty.map(b => <PartyChip key={b.id} p={b.p}>{PARTIES[b.p]} <span className="text-muted-foreground">{spanLabel(b.span)}</span></PartyChip>)}
+        <div className="flex flex-wrap items-center gap-1.5">
+          {d.byParty.map((b, i) => (
+            <Fragment key={b.id}>
+              {i > 0 && <ArrowRight className="size-3.5 text-muted-foreground" aria-label="dann" />}
+              <PartyChip p={b.p}>{PARTIES[b.p]} <span className="text-muted-foreground">{b.first ? `${fmtMonth(b.first)}–${fmtMonth(b.last)}` : '–'}</span></PartyChip>
+            </Fragment>
+          ))}
+          {d.byParty.length > 1 && <span className="text-xs text-muted-foreground">Fraktion laut Protokoll, Zeitraum der Wortmeldungen</span>}
         </div>
       </PageHero>
 
