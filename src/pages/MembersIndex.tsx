@@ -43,10 +43,9 @@ export function MembersIndex() {
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         {PARTIES.map((name, p) => partyTotals[p].n > 0 && (
           <a key={p} href={partyHref(p)} className="group rounded-xl focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none">
-            <Card size="sm" className="relative h-full transition-colors group-hover:bg-muted/50">
-              <span aria-hidden className="absolute inset-y-0 left-0 w-1" style={{ background: partyColor(p) }} />
-              <CardContent className="flex flex-col gap-0.5 pl-4">
-                <span className="font-medium">{name}</span>
+            <Card size="sm" className="h-full transition-colors group-hover:bg-muted/50">
+              <CardContent className="flex flex-col gap-0.5">
+                <span className="flex items-center gap-2 font-medium"><Dot color={partyColor(p)} />{name}</span>
                 <span className="text-xs text-muted-foreground">{nf.format(partyTotals[p].people)} Mitglieder · {nf.format(partyTotals[p].n)} Wortm.</span>
               </CardContent>
             </Card>
