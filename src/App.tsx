@@ -1,11 +1,10 @@
 import { useEffect, useState, type ReactNode } from 'react'
+import { Link, Outlet, useLocation } from '@tanstack/react-router'
 import { ArrowRight, Landmark, Monitor, Moon, Sun, X } from 'lucide-react'
-import { PARTIES, PARTY_SLUGS, TOPICS, WP_LABEL, YEARS, members, people, sessions } from '@/data'
-import { MemberPage } from '@/pages/MemberPage'
-import { PartyPage } from '@/pages/PartyPage'
-import { MembersIndex } from '@/pages/MembersIndex'
-import { memberHref } from '@/ui'
+import { PARTIES, TOPICS, WP_LABEL, members, sessions } from '@/data'
+import { memberLink } from '@/ui'
 import { useFiltered, type Filters } from '@/filters'
+import { FiltersContext, initialFilters, useDashboardFilters } from '@/hooks/dashboard'
 import { useTheme, type Theme } from '@/hooks/theme'
 import { nf } from '@/stats'
 import { cn } from '@/lib/utils'
@@ -15,17 +14,6 @@ import { Card, CardContent } from '@/components/ui/card'
 import { FilterBar } from '@/components/FilterBar'
 import { Grid, Kpis, MemberLink, Note, Section } from '@/components/Shared'
 import { Disruptions, Durations, MemberTable, MotionSuccess, SpeechTimeline, TopicProfile, VoteOutcomes } from '@/components/Charts'
-
-const initial: Filters = { wps: [], from: YEARS[0], to: YEARS[YEARS.length - 1], parties: [], member: null, topics: [] }
-
-function useRoute() {
-  const [hash, setHash] = useState(location.hash)
-  useEffect(() => {
-    const on = () => { setHash(location.hash); window.scrollTo(0, 0) }
-    addEventListener('hashchange', on); return () => removeEventListener('hashchange', on)
-  }, [])
-  return hash.replace(/^#\/?/, '').split('/').map(decodeURIComponent)
-}
 
 const THEME_NEXT: Record<Theme, Theme> = { system: 'light', light: 'dark', dark: 'system' }
 const THEME_LABEL: Record<Theme, string> = { system: 'Design: System', light: 'Design: Hell', dark: 'Design: Dunkel' }
@@ -40,57 +28,54 @@ function ThemeToggle() {
   )
 }
 
-function NavLink({ href, active, children }: { href: string; active: boolean; children: ReactNode }) {
+function NavLink({ to, active, children }: { to: '/' | '/mitglieder'; active: boolean; children: ReactNode }) {
   return (
     <Button asChild variant="ghost" size="sm" className={cn('text-muted-foreground', active && 'bg-muted text-foreground')}>
-      <a href={href} aria-current={active ? 'page' : undefined}>{children}</a>
+      <Link to={to} aria-current={active ? 'page' : undefined}>{children}</Link>
     </Button>
   )
 }
 
-export default function App() {
-  // dashboard filters live here so they survive a visit to a profile page
-  const [f, setF] = useState<Filters>(initial)
-  const [section, id] = useRoute()
-  const person = section === 'mitglied' ? people.find(p => p.slug === id) : undefined
-  const party = section === 'fraktion' ? PARTY_SLUGS.indexOf(id) : -1
-  const page = person ? 'person' : party >= 0 ? 'party' : section === 'mitglieder' ? 'index' : section === '' || section === undefined ? 'home' : 'missing'
-  useEffect(() => {
-    document.title = person ? `${person.name} · Ratsmonitor MG` : party >= 0 ? `${PARTIES[party]} · Ratsmonitor MG` : 'Ratsmonitor Mönchengladbach'
-  }, [person, party])
-
+export function Layout() {
+  const [f, setF] = useState<Filters>(initialFilters)
+  const path = useLocation({ select: l => l.pathname })
+  const membersActive = /^\/(mitglieder|mitglied|fraktion)(\/|$)/.test(path)
   return (
-    <div className="min-h-svh">
-      <header className="sticky top-0 z-20 border-b bg-background/85 backdrop-blur supports-[backdrop-filter]:bg-background/70">
-        <nav className="mx-auto flex h-14 max-w-6xl items-center gap-1 px-4">
-          <a href="#/" className="mr-auto flex items-center gap-2 font-semibold tracking-tight">
-            <span className="flex size-7 items-center justify-center rounded-md bg-primary text-primary-foreground"><Landmark className="size-4" /></span>
-            <span className="hidden sm:inline">Ratsmonitor Mönchengladbach</span>
-            <span className="sm:hidden">Ratsmonitor MG</span>
-          </a>
-          <NavLink href="#/" active={page === 'home'}>Übersicht</NavLink>
-          <NavLink href="#/mitglieder" active={page === 'index' || page === 'person' || page === 'party'}>
-            <span className="hidden sm:inline">Mitglieder &amp; Fraktionen</span><span className="sm:hidden">Mitglieder</span>
-          </NavLink>
-          <ThemeToggle />
-        </nav>
-      </header>
-      <main className="mx-auto flex max-w-6xl flex-col gap-4 px-4 pt-6 pb-16">
-        {page === 'home' && <Dashboard f={f} setF={setF} />}
-        {page === 'index' && <MembersIndex />}
-        {page === 'person' && <MemberPage key={person!.slug} person={person!} />}
-        {page === 'party' && <PartyPage key={party} p={party} />}
-        {page === 'missing' && (
-          <Section title="Seite nicht gefunden">
-            <Note>Diese Person oder Fraktion gibt es in den Daten nicht. <a className="font-medium text-foreground underline underline-offset-4" href="#/mitglieder">Zur Übersicht aller Mitglieder</a></Note>
-          </Section>
-        )}
-      </main>
-    </div>
+    <FiltersContext.Provider value={[f, setF]}>
+      <div className="min-h-svh">
+        <header className="sticky top-0 z-20 border-b bg-background/85 backdrop-blur supports-[backdrop-filter]:bg-background/70">
+          <nav className="mx-auto flex h-14 max-w-6xl items-center gap-1 px-4">
+            <Link to="/" className="mr-auto flex items-center gap-2 font-semibold tracking-tight">
+              <span className="flex size-7 items-center justify-center rounded-md bg-primary text-primary-foreground"><Landmark className="size-4" /></span>
+              <span className="hidden sm:inline">Ratsmonitor Mönchengladbach</span>
+              <span className="sm:hidden">Ratsmonitor MG</span>
+            </Link>
+            <NavLink to="/" active={path === '/'}>Übersicht</NavLink>
+            <NavLink to="/mitglieder" active={membersActive}>
+              <span className="hidden sm:inline">Mitglieder &amp; Fraktionen</span><span className="sm:hidden">Mitglieder</span>
+            </NavLink>
+            <ThemeToggle />
+          </nav>
+        </header>
+        <main className="mx-auto flex max-w-6xl flex-col gap-4 px-4 pt-6 pb-16">
+          <Outlet />
+        </main>
+      </div>
+    </FiltersContext.Provider>
   )
 }
 
-function Dashboard({ f, setF }: { f: Filters; setF: (f: Filters) => void }) {
+export function NotFound() {
+  return (
+    <Section title="Seite nicht gefunden">
+      <Note>Diese Seite, Person oder Fraktion gibt es in den Daten nicht. <Link className="font-medium text-foreground underline underline-offset-4" to="/mitglieder">Zur Übersicht aller Mitglieder</Link></Note>
+    </Section>
+  )
+}
+
+export function Dashboard() {
+  const [f, setF] = useDashboardFilters()
+  useEffect(() => { document.title = 'Ratsmonitor Mönchengladbach' }, [])
   const set = (n: Filters) => setF(n.from > n.to ? { ...n, to: n.from } : n)
   const d = useFiltered(f)
 
@@ -102,7 +87,7 @@ function Dashboard({ f, setF }: { f: Filters; setF: (f: Filters) => void }) {
   // active filters as removable badges
   const active: [string, Filters][] = [
     ...f.wps.map(w => [`WP ${WP_LABEL[w]}`, { ...f, wps: f.wps.filter(x => x !== w) }] as [string, Filters]),
-    ...(f.from !== initial.from || f.to !== initial.to ? [[`${f.from}–${f.to}`, { ...f, from: initial.from, to: initial.to }] as [string, Filters]] : []),
+    ...(f.from !== initialFilters.from || f.to !== initialFilters.to ? [[`${f.from}–${f.to}`, { ...f, from: initialFilters.from, to: initialFilters.to }] as [string, Filters]] : []),
     ...f.parties.map(p => [PARTIES[p], { ...f, parties: f.parties.filter(x => x !== p) }] as [string, Filters]),
     ...(f.member !== null ? [[members[f.member].name, { ...f, member: null }] as [string, Filters]] : []),
     ...f.topics.map(t => [TOPICS[t], { ...f, topics: f.topics.filter(x => x !== t) }] as [string, Filters]),
@@ -114,7 +99,7 @@ function Dashboard({ f, setF }: { f: Filters; setF: (f: Filters) => void }) {
         <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Übersicht</h1>
         <p className="text-sm text-muted-foreground">{sessions.length} Ratssitzungen von 2003 bis 2026, ausgewertet aus den öffentlichen Niederschriften.</p>
       </div>
-      <FilterBar f={f} set={set} reset={() => setF(initial)} dirty={active.length > 0} />
+      <FilterBar f={f} set={set} reset={() => setF(initialFilters)} dirty={active.length > 0} />
       {active.length > 0 && (
         <div className="-mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
           Auswahl:
@@ -131,7 +116,7 @@ function Dashboard({ f, setF }: { f: Filters; setF: (f: Filters) => void }) {
           <CardContent className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <span className="text-base"><MemberLink m={f.member} /></span>
             <span className="text-xs text-muted-foreground">{nf.format(d.sp.length)} Wortmeldungen · {d.di.length} Störfeuer-Ereignisse · Anträge unten = Anträge der eigenen Fraktion</span>
-            <Button asChild size="sm" variant="outline" className="ml-auto"><a href={memberHref(f.member)}>Profilseite öffnen<ArrowRight /></a></Button>
+            <Button asChild size="sm" variant="outline" className="ml-auto"><Link {...memberLink(f.member)}>Profilseite öffnen<ArrowRight /></Link></Button>
           </CardContent>
         </Card>
       )}

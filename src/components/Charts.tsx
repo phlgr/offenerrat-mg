@@ -3,7 +3,8 @@ import { Bar, BarChart, CartesianGrid, Scatter, ScatterChart, XAxis, YAxis, ZAxi
 import { ArrowUpRight, ChevronDown, Info } from 'lucide-react'
 import { DISRUPT_TYPES, MAIN_PARTIES, OUTCOMES, PARTIES, TOPICS, members, partyColor, sessions } from '@/data'
 import type { Filtered, Filters } from '@/filters'
-import { axis, memberHref } from '@/ui'
+import { Link } from '@tanstack/react-router'
+import { axis, memberLink } from '@/ui'
 import { fmtDate, fmtPct } from '@/stats'
 import { cn } from '@/lib/utils'
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart'
@@ -258,8 +259,8 @@ export function MemberTable({ d, f, set }: { d: Filtered; f: Filters; set: SetF 
             <TableCell>
               <span className="inline-flex items-center gap-1.5" title={PARTIES[members[r.mm].party]}><Dot color={partyColor(members[r.mm].party)} className="size-2" />
                 <span className="font-medium">{members[r.mm].name}</span>
-                <a className="text-muted-foreground hover:text-foreground" href={memberHref(r.mm)} onClick={e => e.stopPropagation()}
-                  title="Profilseite" aria-label={`Profilseite ${members[r.mm].name}`}><ArrowUpRight className="size-3.5" /></a></span>
+                <Link className="text-muted-foreground hover:text-foreground" {...memberLink(r.mm)} onClick={e => e.stopPropagation()}
+                  title="Profilseite" aria-label={`Profilseite ${members[r.mm].name}`}><ArrowUpRight className="size-3.5" /></Link></span>
               <div className="pl-3.5 text-xs text-muted-foreground tabular-nums">{PARTIES[members[r.mm].party]} · {r.span}</div>
             </TableCell>
             <TableCell className="text-right tabular-nums">{r.n}</TableCell>
@@ -268,7 +269,7 @@ export function MemberTable({ d, f, set }: { d: Filtered; f: Filters; set: SetF 
           </TableRow>))}
         </TableBody>
       </Table>
-      <Note className="mt-3">Mitglieder werden über die Anwesenheitslisten der Protokolle erkannt, Gleichnamige bleiben getrennt. <a className="font-medium text-foreground underline-offset-4 hover:underline" href="#/mitglieder">Alle Mitglieder &amp; Fraktionen →</a></Note>
+      <Note className="mt-3">Mitglieder werden über die Anwesenheitslisten der Protokolle erkannt, Gleichnamige bleiben getrennt. <Link className="font-medium text-foreground underline-offset-4 hover:underline" to="/mitglieder">Alle Mitglieder &amp; Fraktionen →</Link></Note>
     </Section>
   )
 }
