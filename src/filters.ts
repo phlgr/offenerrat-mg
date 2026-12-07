@@ -7,7 +7,7 @@ export type Filters = {
   to: number
   parties: number[]      // empty = all
   member: number | null  // member index
-  topic: number | null
+  topics: number[]       // empty = all
 }
 
 export function useFiltered(f: Filters) {
@@ -18,7 +18,7 @@ export function useFiltered(f: Filters) {
       : f.parties.length === 0 || f.parties.some(p => partyWps[p].has(wp)))
     const sOk = sessions.map(s => (f.wps.length === 0 || f.wps.includes(s.wp)) && s.year >= f.from && s.year <= f.to && seated(s.wp))
     const pOk = (p: number) => f.parties.length === 0 || f.parties.includes(p)
-    const tOk = (t: number) => f.topic === null || f.topic === t
+    const tOk = (t: number) => f.topics.length === 0 || f.topics.includes(t)
     const sp = speech.filter(([s, m, t]) => sOk[s] && tOk(t) && pOk(members[m].party) && (f.member === null || f.member === m))
     const mo = motions.filter(([s, ps, t]) => sOk[s] && tOk(t) && (f.parties.length === 0 || ps.some(pOk))
       && (f.member === null || ps.includes(members[f.member].party)))
