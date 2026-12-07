@@ -20,7 +20,7 @@ import { BASE, GREMIEN } from './gremien.ts'
 import { finditer, re, search, strip, sub } from './lib/py.ts'
 import { minutesId, parseList, type Session } from './parse.ts'
 
-const DELAY = 1000 // milliseconds between requests, to go easy on the city's server
+const DELAY = 1000
 
 const message = (e: unknown): string => (e instanceof Error ? e.message : String(e))
 
@@ -40,7 +40,6 @@ async function get(url: string, tries = 3): Promise<Uint8Array> {
   }
 }
 
-/** atomic write: a reader (or a crash) never sees a half-written file */
 function write(path: string, data: string | Uint8Array): void {
   writeFileSync(`${path}.part`, data)
   renameSync(`${path}.part`, path)
@@ -53,7 +52,6 @@ function iso(x: Session): string {
   return `${y}-${m}-${d}`
 }
 
-/** file name of a session's minutes: ISO date and session id, stable no matter what is added later */
 const stem = (x: Session): string => `${iso(x)}_${x.ksinr}`
 
 const TAG = re('<[^>]+>')
@@ -75,8 +73,6 @@ export function members(page: string): [string, string, string][] {
   return out
 }
 
-/** files from older versions of this script were named <ISO date>.* (or <ISO date>_<id> on days with
- * two sessions): rename them to the stable scheme instead of downloading them again */
 function migrate(d: string, sess: Session[]): void {
   const days = new Map<string, number>()
   for (const x of sess) days.set(iso(x), (days.get(iso(x)) ?? 0) + 1)
@@ -101,7 +97,6 @@ const readJson = <T>(path: string, fallback: T): T =>
 
 const PDF = new TextEncoder().encode('%PDF')
 
-/** returns [[date, 'new'|'updated']] of the minutes downloaded in this run */
 async function fetchGremium(root: string, g: number): Promise<[string, string][]> {
   const d = `${root}/${g}`
   mkdirSync(`${d}/pdfs`, { recursive: true })
@@ -134,7 +129,7 @@ async function fetchGremium(root: string, g: number): Promise<[string, string][]
     if (!doc) continue
     const have = existsSync(txt)
     if (have && (fetched[file] === undefined || fetched[file] === doc)) {
-      fetched[file] = doc // files from before fetched.json existed: assume they are current
+      fetched[file] = doc
       continue
     }
     await Bun.sleep(DELAY)
@@ -155,7 +150,7 @@ async function fetchGremium(root: string, g: number): Promise<[string, string][]
     renameSync(`${txt}.part`, txt)
     fetched[file] = doc
     done.push([x.date, have ? 'updated' : 'new'])
-    write(`${d}/fetched.json`, JSON.stringify(fetched, null, 1)) // after every file: an interrupted run resumes
+    write(`${d}/fetched.json`, JSON.stringify(fetched, null, 1))
   }
   write(`${d}/fetched.json`, JSON.stringify(fetched, null, 1))
   const n = sess.filter(x => existsSync(`${d}/txt/${x.file}.txt`)).length

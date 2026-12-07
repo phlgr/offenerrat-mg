@@ -1,7 +1,3 @@
-/** Reads the fetched minutes of every Gremium and extracts sessions, Wortmeldungen, motions, votes and
- * disruptions into <work>/records.json (and the per-person party map <work>/namemap.json).
- *
- *   bun scripts/build.ts work */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 
 import { GREMIEN, RAT } from './gremien.ts'
@@ -35,8 +31,6 @@ const read = (f: string): string => readFileSync(f, 'utf8').replace(/\r\n?/g, '\
 
 type Sess = Session & { iso: string; g: number; sid: string; txt: string }
 
-// every Gremium fetched into S/<kgrnr>/ (scripts/fetch.ts). A session is keyed by "<ISO date>#<kgrnr>_<id>":
-// it sorts by date and its first 10 characters are the date, which is all wp() and the name resolver read.
 const sess: Sess[] = []
 for (const g of GREMIEN.keys()) {
   if (!existsSync(`${S}/${g}/sessions.json`)) continue
@@ -46,7 +40,6 @@ for (const g of GREMIEN.keys()) {
     sess.push({ ...x, iso, g, sid: `${iso}#${g}_${x.ksinr}`, txt: `${S}/${g}/txt/${iso}_${x.ksinr}.txt` })
   }
 }
-// newest first, as listed in the RIS: the name resolver's spelling merges depend on this order
 sess.sort((a, b) => (a.sid < b.sid ? 1 : a.sid > b.sid ? -1 : 0))
 
 const N1 = re(String.raw`-\n\s*(?=[a-zäöüß])`)
@@ -252,14 +245,11 @@ function itemTopic(g: number, title: string, body: string): string {
 
 const RAW = new Map(sess.filter(x => existsSync(x.txt)).map(x => [x.sid, read(x.txt)]))
 const GOF = new Map(sess.map(x => [x.sid, x.g]))
-// Two pools of people. R: Ratsmitglieder (Rat attendance lists, and in committees those listed with a council
-// title). RS: sachkundige Bürger, the "Herr/Frau X" in a committee's member block – they sit in committees but
-// not in the Rat. Both share what they learn about a person's party and gender (same key = same person).
 const R = new Resolver(
   new Map([...RAW].map(([sid, r]) => [sid, roster(r, GOF.get(sid) === RAT ? undefined : 'council')])),
   wp,
 )
-const SAL = new Map<string, Gender>() // spelling -> 'm'/'f' from the salutation in a committee list
+const SAL = new Map<string, Gender>()
 const RS = new Resolver(
   new Map([...RAW].filter(([sid]) => GOF.get(sid) !== RAT).map(([sid, r]) => [sid, roster(r, 'sb', SAL)])),
   wp,
@@ -277,7 +267,7 @@ const NAME = (k: string): string => R.display.get(k) ?? RS.display.get(k) ?? k
 
 // current members of each Gremium with their Fraktion (S/<g>/members.json, from fetch.ts). The RIS keeps
 // these only for the current Wahlperiode, so they are a fallback for people never written with a party.
-const CURRENT = new Map<string, string>() // spelling([first given name], folded surname) -> Fraktion
+const CURRENT = new Map<string, string>()
 const AFD = re(String.raw`\bafd\b`, 'i')
 for (const g of GREMIEN.keys()) {
   if (!existsSync(`${S}/${g}/members.json`)) continue
@@ -292,36 +282,28 @@ function currentParty(k: string): string | null {
   return ws.length >= 2 ? (CURRENT.get(spelling([ws[0]], fold(ws[ws.length - 1]))) ?? null) : null
 }
 
-// party right after the name: "(CDU)" or ", CDU," – but not the next person in a list ("…, RH Baues (CDU)")
 const PTXT = re(
   String.raw`\s*[\(,]\s*(?!(?:sB|SB|RH|RF|Rh\.|Rf\.|Ratsherr|Ratsfrau|Herr|Frau|Bürgermeister|Oberbürgermeister|Stadt|Beigeordnete)\b)([^(),;:]{2,45})[),]`,
 )
-// heading of a Fraktion's group in a list of committee seats ("Mitglieder (FDP):", "Mitglied Die Grünen")
 const SEATHEAD = re(
   String.raw`(?:Mitglied\w*|Stellvertret\w*|Stellv\.|Fraktion|\d+\.)\s*\(?\s*([A-ZÄÖÜ][\w/ .\-]{1,40}?)\s*\)?\s*:?\s+(?=(?:RH|RF|sB|SB|Ratsherr|Ratsfrau|Herr|Frau|[A-ZÄÖÜ]))`,
 )
-// Gender per person from the form of address (RF/Ratsfrau/Bürgermeisterin vs. RH/Ratsherr/Bürgermeister).
-// OBS[key][iso] counts the titles a resolved reference used in that session; "Bgm." says nothing about gender.
 const OBS = new Map<string, Map<string, Counter<Gender>>>()
 const GTITLE = new Map([...GENDER].filter(([t]) => !t.startsWith('Bgm')))
 
-/** The MOST RECENT session with a clear majority decides, not the all-time majority, so people whose
- * gender changed appear with their current gender throughout. */
 function genderOf(k: string): Gender | null {
   const obs = OBS.get(k) ?? new Map<string, Counter<Gender>>()
   for (const iso of [...obs.keys()].sort().reverse()) {
     const c = obs.get(iso) as Counter<Gender>
     if (c.count('f') !== c.count('m')) return c.count('f') > c.count('m') ? 'f' : 'm'
   }
-  const c = SB_GENDER.get(k) // sachkundige Bürger are rarely addressed with a gendered title: use "Herr"/"Frau"
+  const c = SB_GENDER.get(k)
   if (c && c.count('f') !== c.count('m')) return c.count('f') > c.count('m') ? 'f' : 'm'
   return null
 }
 
-/** a title+name reference: position, member key or null, stated party or null, end position */
 type Ref = [pos: number, k: string | null, stated: string | null, end: number]
 
-/** each title+name reference in seg */
 function refs(seg: string, iso: string, learn = false): Ref[] {
   const out: Ref[] = []
   const rat = GOF.get(iso) === RAT
@@ -329,8 +311,6 @@ function refs(seg: string, iso: string, learn = false): Ref[] {
     const title = mt[1]
     const end0 = mt.index + mt[0].length
     const sb = isSb(title)
-    // sachkundige Bürger don't sit in the Rat: mentions there are appointments ("sB X (CDU)"), which are
-    // only read to learn the person's Fraktion – never counted as speech
     if (sb && rat && !learn) continue
     const text = seg.slice(end0, end0 + 120)
     const [toks, , rest] = R.parse(text)
@@ -348,19 +328,14 @@ function refs(seg: string, iso: string, learn = false): Ref[] {
       }
     }
     if (sb && rat && stated === null) {
-      // committee seats in the Rat minutes, grouped under the Fraktion: "Mitglieder (FDP): RH Baus, sB Hölters"
-      // up to the title: the heading's lookahead needs it
       const hs = finditer(SEATHEAD, seg.slice(Math.max(0, mt.index - 160), end0))
       const ps = hs.length ? parties(hs[hs.length - 1][1]) : []
       if (ps.length === 1) stated = ps[0]
     }
-    // an sB may also have been (or become) a Ratsmitglied: try the council pool after the sB pool
     let k: string | null = null
     for (const P of sb && rat ? [RS] : sb ? [RS, R] : [R]) {
       ;[k] = P.resolve(iso, title, text, stated, learn)
       if (k === null && P.status === 'unknown' && stated && toks.filter(t => t !== ',').length === 1) {
-        // not found where expected: the one person with that surname, else a misspelling of someone
-        // seated in that session ("Paul" for Pauls). Never invent a surname-only person.
         k = P.uniqueSurname(toks[0]) ?? P.nearSurname(iso, toks[0], stated)
       }
       if (k) break
@@ -378,11 +353,6 @@ function refs(seg: string, iso: string, learn = false): Ref[] {
   return out
 }
 
-// --- Wortmeldung or not? -------------------------------------------------------------------------
-// Names also appear in attendance lists, committee appointments, election results and conflict-of-
-// interest notes. A reference counts as a Wortmeldung if it stands alone (usually with a verb:
-// "RH X erklärt …") or belongs to a speaker list ("Diskussionsteilnehmer: RH A (CDU), RH B (SPD)").
-// Runs of three or more names without such a header are treated as lists, not speeches.
 const LISTGAP = re(
   String.raw`[\s,;/.\-–]*(?:und|sowie)?[\s,;]*(?:\d+\.)?[\s,;]*(?:(?:Bisherige[sr]?|Neue[sr]?|persönlich(?:e[sr]?)?|stellv(?:ertretende[sr]?)?\.?|Stellvertr(?:eter(?:in)?)?\.?|Vertreter(?:in)?|Mitglied(?:er)?|bisher|neu)\s*:?\s*)*[\s,;]*`,
 )
@@ -393,7 +363,6 @@ const SENTENCE = re(
   String.raw`\b(beschlie\w*|beschlossen|Beschluss\w*|Abstimmung\w*|erklärt|fragt|bittet|teilt|stellt|führt|weist|verweist|regt)\b`,
 )
 
-/** a speaker-list header shortly before pos, with only names/officials in between */
 function speakerHead(seg: string, pos: number): boolean {
   const win = seg.slice(Math.max(0, pos - 400), pos)
   const ms = finditer(SPEAKERHEAD, win)
@@ -416,7 +385,6 @@ function speaking(seg: string, refList: Ref[]): Ref[] {
     let j = i
     while (j + 1 < rs.length && rs[j + 1][0] - rs[j][3] < 60 && fullmatch(LISTGAP, seg.slice(rs[j][3], rs[j + 1][0])))
       j++
-    // a speaker list may be split into several runs (e.g. by a line with an official's name)
     const head: boolean = speakerHead(seg, rs[i][0]) || (i > 0 && prevhead && rs[i][0] - rs[i - 1][3] < 80)
     if (j - i + 1 >= 3 && !head) {
       for (let x = i; x <= j; x++) flags[x] = false
@@ -436,7 +404,6 @@ function speaking(seg: string, refList: Ref[]): Ref[] {
 }
 
 const WP_ORDER = ['VI', 'VII', 'VIII', 'IX', 'X', 'XI']
-// first Wahlperiode in which a party sat in the Rat Mönchengladbach (AfD and Piraten from 2014)
 const PARTY_FROM = new Map([
   ['AfD', 'IX'],
   ['Piraten', 'IX'],
@@ -444,8 +411,6 @@ const PARTY_FROM = new Map([
 ])
 const partyOk = (p: string, w: string): boolean => WP_ORDER.indexOf(w) >= WP_ORDER.indexOf(PARTY_FROM.get(p) ?? 'VI')
 
-/** Fraktion of member k in Wahlperiode w: as stated in that WP, else the nearest WP
- * (earlier wins on ties) where it was stated – never a party that wasn't in the council yet. */
 function partyOf(k: string, w: string): string | null {
   const i = WP_ORDER.indexOf(w)
   for (let dist = 0; dist < WP_ORDER.length; dist++) {
@@ -462,10 +427,6 @@ function partyOf(k: string, w: string): string | null {
 }
 
 const TL = new Map<string, [string, string][]>()
-/** [(iso, party)] per session in which k's Fraktion is stated. Within a Wahlperiode, an isolated
- * label that differs from both the previous and the next labelled session (which agree) is treated
- * as a mislabel; anything else stands – so real switches (Gutowski: Piraten -> FDP in Dec 2016) and
- * sparse but correct labels (Schoutz: AfD in 2014) are kept. */
 function timeline(k: string): [string, string][] {
   let out = TL.get(k)
   if (out) return out
@@ -478,7 +439,6 @@ function timeline(k: string): [string, string][] {
     if (!ok.length) continue
     const top = Math.max(...ok.map(([, n]) => n))
     const tied = ok.filter(([, n]) => n === top).map(([q]) => q)
-    // tie within a session: stay with the previous session's Fraktion, else the overall dominant one
     const last = raw[raw.length - 1]
     const p = last && tied.includes(last[1]) ? last[1] : maxBy(tied, q => overall.count(q))
     raw.push([d, p])
@@ -492,8 +452,6 @@ function timeline(k: string): [string, string][] {
   return out
 }
 
-/** Fraktion of k at a session: the smoothed stated Fraktion at or before that date within the same
- * Wahlperiode (else the next one after it), falling back to partyOf for WPs without any label. */
 function partyAt(k: string, iso: string): string | null {
   const w = wp(iso)
   const tl = timeline(k).filter(([d]) => wp(d) === w)
@@ -520,7 +478,6 @@ type Motion = [sid: string, parties: string[], topic: string, outcome: string, d
 type Vote = [sid: string, outcome: string, topic: string]
 type Disrupt = [sid: string, type: string, name: string | null, party: string | null, topic: string, page: number]
 
-// display name and Wahlperiode -> stated parties
 const members = new Map<string, [string, string, Counter<string>]>()
 const recs = {
   sessions: [] as SessionRecord[],
@@ -529,8 +486,8 @@ const recs = {
   votes: [] as Vote[],
   disrupt: [] as Disrupt[],
 }
-const KEYS = new Map<string, string>() // display name -> member key
-const NOPARTY = new Counter<string>() // speakers dropped because their Fraktion is unknown
+const KEYS = new Map<string, string>()
+const NOPARTY = new Counter<string>()
 const DIS: [string, RegExp][] = (
   [
     ['Geschäftsordnungsantrag', 'geschäftsordnungsantrag|zur geschäftsordnung'],
@@ -581,8 +538,6 @@ for (const x of sess) {
     pstart.push(norm(raw.slice(0, cut)).length)
   }
   const page = (pos: number): number => bisectRight(pstart, pos)
-  // agenda items end at their vote result; the first segment holds the attendance list and the agenda,
-  // of which only the last 3000 characters (the first item) are read
   const segs = t.split(VOTE)
   const segoff: number[] = []
   let o = 0
@@ -622,8 +577,6 @@ for (const x of sess) {
     for (const [pos, k, st] of speaking(seg, refs(seg, iso))) {
       if (k === null) continue
       const stated = st && !partyOk(st, srec.wp) ? null : st
-      // the timeline already contains every stated label; using it (rather than this mention's own
-      // label) drops the occasional neighbour's label and handles switches within a Wahlperiode
       const p = partyAt(k, iso) ?? stated ?? (srec.wp === WP_ORDER[WP_ORDER.length - 1] ? currentParty(k) : null)
       if (!p) {
         NOPARTY.add(NAME(k))
@@ -639,7 +592,6 @@ for (const x of sess) {
         recs.speech.push([iso, NAME(k), p, tp, page(segoff[i] + pos)])
       }
     }
-    // disruptions
     const low = seg.toLowerCase()
     for (const [typ, rx] of DIS) {
       for (const md of finditer(rx, low)) {
@@ -665,14 +617,12 @@ for (const x of sess) {
   }
 }
 
-/** the first of each group of records with the same key, in their order */
 function dedupe<T>(xs: T[], key: (x: T) => unknown): T[] {
   const u = new Map<unknown, T>()
   for (const x of xs) if (!u.has(key(x))) u.set(key(x), x)
   return [...u.values()]
 }
 recs.motions = dedupe(recs.motions, m => JSON.stringify([m[0], m[4], m[1]]))
-// dedupe disruptions per session/type/name
 recs.disrupt = dedupe(recs.disrupt, r => (r[2] ? JSON.stringify([r[0], r[1], r[2]]) : r))
 
 const records = new Map<string, unknown>([
@@ -684,7 +634,6 @@ const records = new Map<string, unknown>([
   ['topics', [...TOPK, 'Sonstiges']],
   ['gremien', new Map([...GREMIEN].map(([g, n]) => [String(g), n]))],
   ['gender', new Map([...KEYS].map(([n, k]) => [n, genderOf(k)]))],
-  // Ratsmitglied if ever listed or addressed as one, else sachkundige/r Bürger/in
   ['role', new Map([...KEYS].map(([n, k]) => [n, R.all.has(k) ? 'rat' : 'sb']))],
 ])
 const nm = new Map<string, Map<string, string | Counter<string>>>()
@@ -696,7 +645,6 @@ for (const [n, w, c] of members.values()) {
 writeFileSync(`${S}/namemap.json`, dumps(nm))
 writeFileSync(`${S}/records.json`, dumps(records))
 
-/** a Counter's entries, most common first, as text */
 function tally<T>(xs: Iterable<T>, n?: number): string {
   const c = new Counter<string>()
   for (const x of xs) c.add(Array.isArray(x) ? x.join(' ') : String(x))

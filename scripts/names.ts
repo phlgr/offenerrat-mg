@@ -1,8 +1,3 @@
-/** Resolves speaker references ("RH Schmitz, Willi (CDU)", "RF U. Schmitz", ...) to individual
- * council members, using the attendance list at the top of each Niederschrift.
- *
- * Members are identified by "<first given name> <surname>", so namesakes such as
- * Michael / Simon / Willi Schmitz stay separate. */
 import { closeMatch, Counter, getOr, isUpper, match, ratio, re, search, split, strip, sub } from './lib/py.ts'
 
 export const TITLE = re(
@@ -27,7 +22,6 @@ export const GENDER: ReadonlyMap<string, Gender> = new Map([
   ['sachk. Bürgerin', 'f'],
 ])
 
-/** title of a sachkundige Bürgerin / sachkundiger Bürger (committee member who is not in the Rat) */
 export function isSb(title: string): boolean {
   const t = title.toLowerCase()
   return t.startsWith('sachk') || t.startsWith('sb') || t.startsWith('s.')
@@ -44,7 +38,6 @@ const END_SB = re(
 const LABEL = re(
   String.raw`^(?:(?:Vorsitz\w*|Mitglied\w*|Ratsherr|Ratsfrau|Ratsmitglied|(?:Ober)?[Bb]ürgermeister(?:in)?|Bürgerm\.|stellv\.|MdL|MdB|MdEP)\s+)+`,
 )
-// "– Stellvertretung für …" in committee lists
 const TAIL = re(String.raw`\s+(?:MdL|MdB|MdEP|(?:ab|bis)\b.*|[-–]\s*Stellv.*)$`)
 const W = String.raw`[A-ZÄÖÜ][\wäöüßéè'\-]+`
 const NAME = re(String.raw`^(Dr\.\s+)?((?:${W}\s+){1,3})((?:(?:von|van|de|der|den|zu|ter)\s+)*${W})$`)
@@ -68,28 +61,20 @@ const NOT_FIRST = new Set([
   'Beratendes',
 ])
 
-/** a person in an attendance list: given names, surname, has a doctorate */
 export type Person = [first: string[], last: string, dr: boolean]
 
-/** key of a spelling (given names, surname) */
 export const spelling = (first: readonly string[], last: string): string => `${first.join(' ')}\u0000${last}`
 
-/** [(first_names, surname, has_dr)] from the attendance block of a raw (layout) text.
- * only='council': people listed with a council title (Ratsherr, Ratsfrau, Bürgermeister…);
- * only='sb': the others, i.e. "Herr/Frau X" – in a committee's member block the sachkundige Bürger.
- * sal: optional map, filled with spelling(first_names, surname) -> 'm'/'f' from a "Herr"/"Frau" salutation. */
 export function roster(raw: string, only?: 'council' | 'sb', sal?: Map<string, Gender>): Person[] {
   const found = [raw.indexOf('Anwesend'), raw.indexOf('Vorsitz')].filter(j => j >= 0)
   if (!found.length) return []
   const i = Math.min(...found)
-  // in a committee's list the sachkundige Bürger may follow under their own heading: read on for them
   let t = raw.slice(i, i + 9000)
   const m = search(only === 'sb' ? END_SB : END, t)
   if (m) t = t.slice(0, m.index)
   const out: Person[] = []
   for (const line of t.split('\n')) {
     for (const chunk of strip(line).split(COLUMNS)) {
-      // "Frau Lisa Schmerl" (Ersatz-/Nachrücker in some lists): drop the salutation, keep the person
       const council = !!match(COUNCIL, strip(chunk))
       if ((only === 'council' && !council) || (only === 'sb' && council)) continue
       const c = sub(TAIL, '', sub(LABEL, '', sub(SALUTATION, '', strip(chunk))))
@@ -99,7 +84,7 @@ export function roster(raw: string, only?: 'council' | 'sb', sal?: Map<string, G
       const last = mm[3]
       if (!first.length) continue
       if (NOT_FIRST.has(first[0]) || last.startsWith('Bürger')) continue
-      if ([...first, last].some(w => isUpper(w) && w.length > 1)) continue // party headers like "DIE LINKE"
+      if ([...first, last].some(w => isUpper(w) && w.length > 1)) continue
       const dr = !!mm[1]
       if (!out.some(([f, l, d]) => l === last && d === dr && spelling(f, l) === spelling(first, last)))
         out.push([first, last, dr])
@@ -110,19 +95,16 @@ export function roster(raw: string, only?: 'council' | 'sb', sal?: Map<string, G
   return out
 }
 
-// nickname / contracted forms seen in the minutes -> given names in the attendance lists
 const NICK: ReadonlyMap<string, readonly string[]> = new Map([
   ['Ulla', ['Ursula']],
   ['Friedhelm', ['Friedrich', 'Wilhelm']],
   ['Hennig', ['Henning']],
 ])
 
-/** spelling-insensitive surname: Mevißen = Mevissen, Bäumer = Baeumer */
 export function fold(s: string): string {
   return s.toLowerCase().replaceAll('ß', 'ss').replaceAll('ä', 'ae').replaceAll('ö', 'oe').replaceAll('ü', 'ue')
 }
 
-/** equal, or a double name containing the other (Laws -> Kunkel-Laws after marriage) */
 function sameSurname(a: string, b: string): boolean {
   a = fold(a)
   b = fold(b)
@@ -159,7 +141,6 @@ const STOP = new Set([
 ])
 const WP_ORDER = ['VI', 'VII', 'VIII', 'IX', 'X', 'XI']
 
-/** a seated member: given names (incl. nicknames), surname as spelled in that list, has a doctorate */
 type Seat = [given: Set<string>, last: string, dr: boolean]
 type Pool = Map<string, Seat>
 
@@ -167,26 +148,20 @@ export type Status = 'none' | 'unknown' | 'ambiguous' | 'resolved'
 
 export class Resolver {
   wpOf: (iso: string) => string
-  /** spelling -> canonical [given names, surname] */
   canon = new Map<string, [string[], string]>()
   display = new Map<string, string>()
   given = new Map<string, Set<string>>()
   sess = new Map<string, Pool>()
   wp = new Map<string, Pool>()
   all: Pool = new Map()
-  /** key -> m/f counts */
   gender = new Map<string, Counter<Gender>>()
-  /** `${key}\0${wp}` -> party counts */
   party = new Map<string, Counter<string>>()
-  /** key -> iso -> party counts */
   dated = new Map<string, Map<string, Counter<string>>>()
   stats = new Counter<string>()
   status: Status = 'none'
 
-  /** rosters: {iso: roster(raw)}; wpOf: iso -> Wahlperiode */
   constructor(rosters: Map<string, Person[]>, wpOf: (iso: string) => string) {
     this.wpOf = wpOf
-    // 1) every distinct spelling, and which spellings ever sit in the same attendance list
     const seen = new Counter<string>()
     const names = new Map<string, [string[], string]>()
     const together = new Map<string, Set<string>>()
@@ -199,8 +174,6 @@ export class Resolver {
         for (const x of ks) s.add(x)
       }
     }
-    // 2) merge spellings of the same person: same surname, one given-name set contains the other,
-    //    never listed together (so real namesakes like Michael/Willi Schmitz stay apart)
     const canonical: string[] = []
     for (const k of [...seen.keys()].sort((a, b) => seen.count(b) - seen.count(a))) {
       const [kf, kl] = names.get(k) as [string[], string]
@@ -250,7 +223,6 @@ export class Resolver {
     return this.display.get(k) ?? k
   }
 
-  /** the party counts of member k in a Wahlperiode (created empty, like Python's defaultdict) */
   partyIn(k: string, wp: string): Counter<string> {
     return getOr(this.party, `${k}\u0000${wp}`, () => new Counter())
   }
@@ -264,8 +236,6 @@ export class Resolver {
     return ks.length === 1 ? ks[0] : null
   }
 
-  /** A misspelt surname of someone seated in that session ("Paul" for Pauls): one letter added,
-   * dropped or changed. Returns the member key if exactly one fits (the stated party breaks ties). */
   nearSurname(iso: string, word: string, party?: string | null): string | null {
     const w = fold(word)
     const close = (surname: string): boolean => {
@@ -285,8 +255,6 @@ export class Resolver {
     return ks.length === 1 ? ks[0] : null
   }
 
-  // people seated in that session, then that Wahlperiode, then the neighbouring ones
-  // (attendance lists miss absentees, and mandates change mid-term) – never someone from another era
   private pools(iso: string): Pool[] {
     const w = this.wpOf(iso)
     const i = WP_ORDER.indexOf(w)
@@ -300,7 +268,6 @@ export class Resolver {
 
   private static firstOk(tok: string, first: Set<string>): boolean {
     if (tok.endsWith('.')) {
-      // initials: "W.", "K.-H."
       const ini = new Set([...first].map(p => p[0]))
       return tok
         .replaceAll('-', '')
@@ -311,7 +278,6 @@ export class Resolver {
     return tok.split('-').every(p => first.has(p) || first.has((NICK.get(p) ?? [p])[0]))
   }
 
-  /** Tokens right after a title -> [tokens, has_dr, rest]. */
   parse(text: string): [toks: string[], dr: boolean, rest: string] {
     const toks: string[] = []
     let pos = 0
@@ -325,10 +291,8 @@ export class Resolver {
       else toks.push(tok)
       pos = m.index + m[0].length
       if (tok === ',' && toks.length > 1) {
-        // "Schmitz, Michael" – allow exactly one given name after the comma
         const m2 = match(TOK, text, pos)
         const g = m2?.[1]
-        // only a given name, not a party ("Schoutz, CDU") – leave that for the party parser
         if (
           m2 &&
           g &&
@@ -350,7 +314,6 @@ export class Resolver {
     return [toks, dr, text.slice(pos)]
   }
 
-  /** Returns [member key or null, rest_of_text]. party: party name stated in the text, if any. */
   resolve(
     iso: string,
     title: string,
@@ -362,9 +325,6 @@ export class Resolver {
     const words = toks.filter(t => t !== ',')
     this.status = 'none'
     if (!words.length) return [null, rest]
-    // A token can be a given name and a surname ("Horst Jakobs" vs. "Ralf Horst"): prefer a surname
-    // whose preceding tokens fit as given names – searching all pools for that – before settling
-    // for the first bare surname hit (or a close spelling variant).
     let found: [cands: string[], given: string[], pool: Pool] | undefined
     let fallback: [string[], string[], Pool] | undefined
     for (const pl of this.pools(iso)) {
@@ -372,7 +332,6 @@ export class Resolver {
       for (const [k, [, l]] of pl) getOr(bylast, fold(l), () => []).push(k)
       const hits: [string[], string[]][] = []
       words.slice(0, 4).forEach((w, i) => {
-        // double names split by a line break or typo: "Jansen Winkeln", "Jansen – Winkeln"
         const double = i + 1 < words.length ? bylast.get(fold(`${w}-${words[i + 1]}`)) : undefined
         if (double) {
           hits.push([double, words.slice(0, i)])
@@ -381,7 +340,6 @@ export class Resolver {
         const ks = bylast.get(fold(w))
         if (ks) {
           let g = words.slice(0, i)
-          // "Surname, Given" form
           if (toks.includes(',') && toks.indexOf(',') === i + 1 && toks.length > i + 2) g = [...g, toks[i + 2]]
           hits.push([ks, g])
         }
@@ -397,7 +355,6 @@ export class Resolver {
       if (fallback === undefined) {
         if (hits.length) fallback = [hits[0][0], hits[0][1], pl]
         else {
-          // spelling variants, only among people seated at the time (e.g. "Meisterling-Reicks")
           for (const [i, w] of words.slice(0, 3).entries()) {
             const close = closeMatch(fold(w), bylast.keys(), 0.86)
             if (close !== undefined && w.length >= 5) {
@@ -441,7 +398,6 @@ export class Resolver {
       return [null, rest]
     }
     const k = c[0]
-    // only learn gender/party from references that are unambiguous by name alone
     if (learn && cands.filter(filters[0]).length === 1) {
       if (g) this.genderOf(k).add(g)
       if (party) {

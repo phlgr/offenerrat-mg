@@ -39,7 +39,6 @@ const rank = (g: string): number => (order.includes(g) ? order.indexOf(g) : orde
 let GR = Object.keys(r.gremien).sort((a, b) => rank(a) - rank(b))
 if (want.length) GR = GR.filter(g => want.includes(g))
 
-/** list.index(x): throws like Python if x is missing */
 function index<T>(xs: readonly T[], x: T): number {
   const i = xs.indexOf(x)
   if (i < 0) throw new Error(`${String(x)} is not in the list`)
@@ -69,7 +68,6 @@ const T = r.topics
 const si = new Map(S.map((s, i) => [s.id, i]))
 const sessionIndex = (id: string): number => si.get(id) as number
 
-// members: [name, party] in order of first appearance
 const mem = new Map<string, number>()
 const M: [string, number][] = []
 function mi(n: string, p: string): number {
