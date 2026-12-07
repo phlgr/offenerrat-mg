@@ -1,19 +1,29 @@
 # Ratsmonitor Mönchengladbach
 
-Interaktives Dashboard (React + TypeScript + Vite + Recharts) zu den öffentlichen
+Interaktives Dashboard (React + TypeScript + TanStack Start + Recharts + shadcn/ui) zu den öffentlichen
 Niederschriften des Rats der Stadt Mönchengladbach (2003–2026).
 
 ```bash
 npm install
-npm run dev      # Entwicklungsserver
-npm run build    # erzeugt eine einzelne, eigenständige dist/index.html
-npm run preview  # liefert dist/ lokal aus
+npm run dev      # Entwicklungsserver mit Server-Rendering, http://localhost:5180
+npm run build    # rendert alle Seiten statisch nach dist/client
+npm run preview  # liefert den Build lokal aus
 ```
 
-Die App nutzt echte Pfade (TanStack Router): `/`, `/mitglieder`, `/mitglied/<name>`, `/fraktion/<name>`.
-Der Webserver muss deshalb jeden unbekannten Pfad mit `index.html` beantworten (SPA-Fallback),
-z. B. bei nginx `try_files $uri /index.html;`. Direkt per `file://` geöffnet funktioniert nur die Startseite.
-Alte Links der Form `/#/mitglied/<name>` werden beim Laden auf den neuen Pfad umgeschrieben.
+### Statischer Build
+
+`npm run build` rendert jede Seite vorab als HTML (TanStack Start, `prerender` in `vite.config.ts`):
+Übersicht, `/mitglieder`, jede Profilseite `/mitglied/<name>` und jede Fraktion `/fraktion/<name>`,
+derzeit 198 Seiten. Der Crawler folgt dazu den Links ab `/`; neue Personen oder Fraktionen in den Daten
+werden also automatisch mitgebaut. Jede Seite hat eigenen Titel und eine eigene Beschreibung für
+Suchmaschinen und Link-Vorschauen und ist auch ohne JavaScript lesbar; im Browser übernimmt danach React.
+
+Hochladen muss man nur den Ordner **`dist/client`**, ein Server-Prozess ist nicht nötig. Jede Seite liegt
+als `<pfad>/index.html` vor, das können alle gängigen Webserver ohne Zusatzkonfiguration ausliefern.
+Alte Links der Form `/#/mitglied/<name>` werden im Browser auf den neuen Pfad umgeschrieben.
+
+Routen liegen dateibasiert in `src/routes/`; `src/routeTree.gen.ts` wird beim Start von `dev`/`build`
+automatisch erzeugt.
 
 ## Daten neu erzeugen
 
