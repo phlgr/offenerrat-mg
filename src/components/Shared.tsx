@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { PARTIES, TOPICS, partyColor, members } from '@/data'
-import { memberHref, partyHref } from '@/ui'
+import { Link } from '@tanstack/react-router'
+import { memberLink, partyLink } from '@/ui'
 import { fmtLift, fmtPct, substantive } from '@/stats'
 import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
@@ -15,16 +16,16 @@ export function Dot({ color, className }: { color: string; className?: string })
 export function PartyChip({ p, link = true, children }: { p: number; link?: boolean; children?: ReactNode }) {
   const inner = <><Dot color={partyColor(p)} className="size-2" />{children ?? PARTIES[p]}</>
   return link
-    ? <Badge variant="outline" asChild className="font-normal"><a href={partyHref(p)}>{inner}</a></Badge>
+    ? <Badge variant="outline" asChild className="font-normal"><Link {...partyLink(p)}>{inner}</Link></Badge>
     : <Badge variant="outline" className="font-normal">{inner}</Badge>
 }
 
 export function MemberLink({ m, party = true }: { m: number; party?: boolean }) {
   return (
-    <a className="inline-flex items-center gap-1.5 font-medium underline-offset-4 hover:underline" href={memberHref(m)}>
+    <Link className="inline-flex items-center gap-1.5 font-medium underline-offset-4 hover:underline" {...memberLink(m)}>
       <Dot color={partyColor(members[m].party)} className="size-2" />{members[m].name}
       {party && <span className="text-xs font-normal text-muted-foreground">{PARTIES[members[m].party]}</span>}
-    </a>
+    </Link>
   )
 }
 
@@ -167,7 +168,7 @@ export function PageHero({ eyebrow, title, children, aside }: { eyebrow: string;
   return (
     <div className="flex flex-wrap items-end justify-between gap-4">
       <div className="flex min-w-0 flex-col gap-2">
-        <a href="#/mitglieder" className="text-xs font-medium tracking-wide text-muted-foreground uppercase hover:text-foreground">← {eyebrow}</a>
+        <Link to="/mitglieder" className="text-xs font-medium tracking-wide text-muted-foreground uppercase hover:text-foreground">← {eyebrow}</Link>
         <h1 className="flex items-center gap-2.5 text-2xl font-semibold tracking-tight sm:text-3xl">{title}</h1>
         {children}
       </div>
