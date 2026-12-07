@@ -6,6 +6,9 @@ import { SITE, meta } from '@/meta'
 
 import appCss from '@/index.css?url'
 
+/** self-hosted Rybbit analytics (data.gartz.dev), only loaded in production builds */
+const RYBBIT_SCRIPT = 'https://data.gartz.dev/api/script.js?siteId=facb82694726'
+
 export const Route = createRootRoute({
   head: () => ({
     meta: [
@@ -17,6 +20,8 @@ export const Route = createRootRoute({
       ),
     ],
     links: [{ rel: 'stylesheet', href: appCss }],
+    // Rybbit tracks client-side navigations itself, so one tag in the shell covers every route
+    scripts: import.meta.env.PROD ? [{ src: RYBBIT_SCRIPT, defer: true }] : [],
   }),
   shellComponent: RootDocument,
   component: Layout,
