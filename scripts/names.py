@@ -22,7 +22,8 @@ def roster(raw):
   out=[]
   for line in t.split('\n'):
     for chunk in re.split(r'\s{3,}',line.strip()):
-      c=_TAIL.sub('',_LABEL.sub('',chunk.strip()))
+      # "Frau Lisa Schmerl" (Ersatz-/Nachrücker in some lists): drop the salutation, keep the person
+      c=_TAIL.sub('',_LABEL.sub('',re.sub(r'^(?:Herr|Frau)\s+(?=[A-ZÄÖÜ])','',chunk.strip())))
       mm=_NAME.match(c)
       if not mm: continue
       first=tuple(w for w in mm.group(2).split() if w!='Dr'); last=mm.group(3)
@@ -95,6 +96,19 @@ class Resolver:
 
   def unique_surname(self,w):
     ks=[k for k,(f,l,d) in self.all.items() if same_surname(l,w)]
+    return ks[0] if len(ks)==1 else None
+
+  def near_surname(self,iso,w,party=None):
+    """A misspelt surname of someone seated in that session ("Paul" for Pauls): one letter added,
+    dropped or changed. Returns the member key if exactly one fits (the stated party breaks ties)."""
+    w=fold(w)
+    def close(l):
+      l=fold(l)
+      if abs(len(l)-len(w))>1 or min(len(l),len(w))<4: return False
+      return difflib.SequenceMatcher(None,l,w).ratio()>=0.85
+    ks=[k for k,(f,l,d) in self.sess.get(iso,{}).items() if close(l)]
+    if len(ks)>1 and party:
+      ks=[k for k in ks if self.party[(k,self.wp_of(iso))] and self.party[(k,self.wp_of(iso))].most_common(1)[0][0]==party] or ks
     return ks[0] if len(ks)==1 else None
 
   def _pools(self,iso):
