@@ -22,6 +22,7 @@ import {
   sessions,
   speech,
 } from '@/data'
+import { useHydrated } from '@/hooks/hydrated'
 import { focusTopic, nf, spanLabel, topicCounts, yearSpan } from '@/stats'
 import { memberLink, partyLink } from '@/ui'
 
@@ -51,11 +52,13 @@ const ROLES = ['rat', 'sb']
 type MembersSearch = { suche?: string; partei?: string; rolle?: string; wp?: string }
 
 export function MembersIndex() {
-  const search = useSearch({ from: '/mitglieder' })
+  const raw = useSearch({ from: '/mitglieder' })
+  const search: MembersSearch = useHydrated() ? raw : {}
   const navigate = useNavigate({ from: '/mitglieder' })
   const update = (next: MembersSearch) =>
     void navigate({ search: prev => ({ ...prev, ...next }), replace: true, resetScroll: false })
-  const [q, setQ] = useState(search.suche ?? '')
+  const [typed, setQ] = useState<string | null>(null)
+  const q = typed ?? search.suche ?? ''
   const party = PARTY_SLUGS.includes(search.partei ?? '') ? PARTY_SLUGS.indexOf(search.partei!) : null
   const role = ROLES.includes(search.rolle ?? '') ? ROLES.indexOf(search.rolle!) : null
   const wpParam = search.wp ?? ''
