@@ -2,8 +2,8 @@ import { useMemo, useState } from 'react'
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis, ZAxis } from 'recharts'
 import { DISRUPT_TYPES, MAIN_PARTIES, OUTCOMES, PARTIES, TOPICS, members, partyColor, sessions } from '../data'
 import type { Filtered, Filters } from '../filters'
+import { memberHref, tooltipStyle } from '../ui'
 
-const tooltipStyle = { contentStyle: { background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 8, fontSize: 12 }, labelStyle: { color: 'var(--fg)', fontWeight: 600 }, itemStyle: { padding: 0 } }
 const fmtPct = (x: number) => `${Math.round(x * 100)} %`
 
 export function Legend({ items }: { items: [string, string][] }) {
@@ -236,13 +236,14 @@ export function MemberTable({ d, f, set }: { d: Filtered; f: Filters; set: (f: F
             <tr key={r.mm} className="click" onClick={() => set({ ...f, member: f.member === r.mm ? null : r.mm })}
               style={{ fontWeight: f.member === r.mm ? 600 : 400 }}>
               <td className="note">{i + 1}</td>
-              <td><span className="pchip"><i style={{ background: partyColor(members[r.mm].party) }} />{members[r.mm].name} <span className="note">{PARTIES[members[r.mm].party]}</span></span></td>
+              <td><span className="pchip"><i style={{ background: partyColor(members[r.mm].party) }} />{members[r.mm].name} <span className="note">{PARTIES[members[r.mm].party]}</span></span>
+                <a className="rowlink" href={memberHref(r.mm)} onClick={e => e.stopPropagation()} title="Profilseite">Profil →</a></td>
               <td className="num">{r.n}</td><td className="note">{r.top}</td><td className="num">{r.dis || ''}</td><td className="note">{r.span}</td>
             </tr>))}
           </tbody>
         </table>
       </div>
-      <p className="note">Mitglieder werden über den Nachnamen erkannt; Namensgleichheiten (z.&nbsp;B. mehrere „Schmitz“) können zusammenfallen.</p>
+      <p className="note">Mitglieder werden über die Anwesenheitslisten der Protokolle erkannt, Gleichnamige bleiben getrennt. <a href="#/mitglieder">Alle Mitglieder &amp; Fraktionen →</a></p>
     </div>
   )
 }
