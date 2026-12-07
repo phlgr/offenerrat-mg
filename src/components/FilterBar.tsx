@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { MAIN_PARTIES, PARTIES, TOPICS, WPS, WP_LABEL, YEARS, members, partyColor, sessions, speech } from '../data'
+import { MAIN_PARTIES, PARTIES, TOPICS, WPS, WP_LABEL, YEARS, memberWps, members, partyColor, partyWps, sessions, speech } from '../data'
 import type { Filters } from '../filters'
 
 type Props = { f: Filters; set: (f: Filters) => void; reset: () => void }
@@ -19,13 +19,18 @@ export function FilterBar({ f, set, reset }: Props) {
     return [...cnt.entries()].sort((a, b) => b[1] - a[1])
   }, [f.wps, f.from, f.to, f.parties])
 
+  const seated = (w: string) => (f.member !== null ? memberWps[f.member].has(w)
+    : f.parties.length === 0 || f.parties.some(p => partyWps[p].has(w)))
+  const who = f.member !== null ? members[f.member].name : f.parties.map(p => PARTIES[p]).join(' / ')
+
   return (
     <div className="filters" role="search">
       <div className="fgroup">
         <label>Wahlperiode</label>
         <div className="chips">
           {WPS.map(w => (
-            <button key={w} className="chip" aria-pressed={f.wps.includes(w)} title={WP_LABEL[w]}
+            <button key={w} className="chip" aria-pressed={f.wps.includes(w)} disabled={!seated(w)}
+              title={seated(w) ? WP_LABEL[w] : `${WP_LABEL[w]}: ${who} war in dieser Wahlperiode nicht im Rat`}
               onClick={() => set({ ...f, wps: toggle(f.wps, w) })}>{w}</button>
           ))}
         </div>

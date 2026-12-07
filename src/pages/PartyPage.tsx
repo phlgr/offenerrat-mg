@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { DISRUPT_TYPES, OUTCOMES, PARTIES, TOPICS, WPS, WP_LABEL, disrupt, members, motions, partyColor, sessions, speech } from '../data'
+import { DISRUPT_TYPES, OUTCOMES, PARTIES, TOPICS, WPS, WP_LABEL, disrupt, members, motions, partyColor, partyWps, sessions, speech } from '../data'
 import { fmtDate, fmtPct, focusTopic, nf, spanLabel, topicCounts, yearSpan } from '../stats'
 import { Kpis, MemberLink, PartyChip, TopicBars } from '../components/Shared'
 import { tooltipStyle } from '../ui'
@@ -14,7 +14,7 @@ export function PartyPage({ p }: { p: number }) {
   const color = partyColor(p)
 
   const d = useMemo(() => {
-    const sOk = sessions.map(s => wps.length === 0 || wps.includes(s.wp))
+    const sOk = sessions.map(s => (wps.length === 0 || wps.includes(s.wp)) && partyWps[p].has(s.wp))
     const allSp = speech.filter(r => sOk[r[0]])
     const sp = allSp.filter(r => members[r[1]].party === p)
     const allMo = motions.filter(r => sOk[r[0]])
@@ -65,7 +65,8 @@ export function PartyPage({ p }: { p: number }) {
         <div className="fgroup">
           <label>Wahlperiode</label>
           <div className="chips">
-            {WPS.map(w => <button key={w} className="chip" title={WP_LABEL[w]} aria-pressed={wps.includes(w)}
+            {WPS.map(w => <button key={w} className="chip" aria-pressed={wps.includes(w)} disabled={!partyWps[p].has(w)}
+              title={partyWps[p].has(w) ? WP_LABEL[w] : `${WP_LABEL[w]}: ${PARTIES[p]} war in dieser Wahlperiode nicht im Rat`}
               onClick={() => setWps(wps.includes(w) ? wps.filter(x => x !== w) : [...wps, w])}>{w}</button>)}
           </div>
         </div>

@@ -52,3 +52,9 @@ export const personOf: number[] = (() => {
   const a: number[] = []; people.forEach((p, i) => p.ids.forEach(id => { a[id] = i })); return a
 })()
 
+/** Wahlperioden in which a Fraktion / member shows up at all (speech, motions, procedural events). */
+export const partyWps: Set<string>[] = PARTIES.map(() => new Set<string>())
+export const memberWps: Set<string>[] = members.map(() => new Set<string>())
+for (const [s, m] of speech) { partyWps[members[m].party].add(sessions[s].wp); memberWps[m].add(sessions[s].wp) }
+for (const [s, ps] of motions) for (const p of ps) partyWps[p].add(sessions[s].wp)
+for (const [s, , m, p] of disrupt) { if (p >= 0) partyWps[p].add(sessions[s].wp); if (m >= 0) memberWps[m].add(sessions[s].wp) }
