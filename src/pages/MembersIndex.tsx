@@ -1,4 +1,4 @@
-import { Link } from '@tanstack/react-router'
+import { Link, useNavigate, useSearch } from '@tanstack/react-router'
 import { Search } from 'lucide-react'
 import { useMemo, useState } from 'react'
 
@@ -9,6 +9,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import {
   MAIN_PARTIES,
   PARTIES,
+  PARTY_SLUGS,
   TOPICS,
   WPS,
   WP_LABEL,
@@ -46,11 +47,23 @@ function compute(wps: string[]) {
 }
 const ALL = compute([])
 
+const ROLES = ['rat', 'sb'] // 0 = Ratsmitglieder, 1 = sachkundige Bürger
+type MembersSearch = { suche?: string; partei?: string; rolle?: string; wp?: string }
+
 export function MembersIndex() {
-  const [q, setQ] = useState('')
-  const [party, setParty] = useState<number | null>(null)
-  const [role, setRole] = useState<number | null>(null) // 0 = Ratsmitglieder, 1 = sachkundige Bürger
-  const [wps, setWps] = useState<string[]>([])
+  const search = useSearch({ from: '/mitglieder' })
+  const navigate = useNavigate({ from: '/mitglieder' })
+  const update = (next: MembersSearch) =>
+    void navigate({ search: prev => ({ ...prev, ...next }), replace: true, resetScroll: false })
+  // the text field keeps its own state so typing never waits for the router; the URL follows it
+  const [q, setQ] = useState(search.suche ?? '')
+  const party = PARTY_SLUGS.includes(search.partei ?? '') ? PARTY_SLUGS.indexOf(search.partei!) : null
+  const role = ROLES.includes(search.rolle ?? '') ? ROLES.indexOf(search.rolle!) : null
+  const wpParam = search.wp ?? ''
+  const wps = useMemo(() => WPS.filter(w => wpParam.split(',').includes(w)), [wpParam])
+  const setParty = (p: number | null) => update({ partei: p === null ? undefined : PARTY_SLUGS[p] })
+  const setRole = (r: number | null) => update({ rolle: r === null ? undefined : ROLES[r] })
+  const setWps = (v: string[]) => update({ wp: v.length ? WPS.filter(w => v.includes(w)).join(',') : undefined })
   const { rows, partyTotals } = useMemo(() => (wps.length ? compute(wps) : ALL), [wps])
   const list = useMemo(() => {
     const needle = q.trim().toLowerCase()
@@ -117,7 +130,10 @@ export function MembersIndex() {
               type="search"
               placeholder="Name suchen …"
               value={q}
-              onChange={e => setQ(e.target.value)}
+              onChange={e => {
+                setQ(e.target.value)
+                update({ suche: e.target.value.trim() || undefined })
+              }}
               aria-label="Name suchen"
               className="pl-8"
             />

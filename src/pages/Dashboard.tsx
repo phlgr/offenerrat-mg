@@ -13,8 +13,8 @@ import { FilterBar } from '@/components/FilterBar'
 import { Grid, Kpis, Section } from '@/components/Shared'
 import { Badge } from '@/components/ui/badge'
 import { GENDER_LABEL, GREMIEN, GREMIUM_NAMES, PARTIES, TOPICS, members, sessions } from '@/data'
-import { FULL_RANGE, rangeLabel, useFiltered, type Filters } from '@/filters'
-import { initialFilters, useDashboardFilters } from '@/hooks/dashboard'
+import { FULL_RANGE, initialFilters, rangeLabel, useFiltered, type Filters } from '@/filters'
+import { useDashboardFilters } from '@/hooks/dashboard'
 import { nf } from '@/stats'
 
 const withMinutes = sessions.filter(s => s.hasMinutes).length

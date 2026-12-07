@@ -2,7 +2,10 @@ import { useMemo } from 'react'
 
 import {
   FIRST_DATE,
+  GREMIEN,
   LAST_DATE,
+  PARTY_SLUGS,
+  TOPICS,
   WPS,
   WP_SPAN,
   disrupt,
@@ -10,6 +13,7 @@ import {
   motions,
   partyWps,
   sessions,
+  slug,
   speech,
   votes,
 } from './data'
@@ -21,6 +25,78 @@ export type Filters = {
   topics: number[] // empty = all
   gender: number | null // 1 = Frauen, 0 = Männer
   gremien: number[] // indices into GREMIEN; empty = all (Rat and Ausschüsse)
+}
+
+export const initialFilters: Filters = {
+  from: FIRST_DATE,
+  to: LAST_DATE,
+  parties: [],
+  topics: [],
+  gender: null,
+  gremien: [],
+}
+
+/**
+ * Filters as URL search params, readable and shareable:
+ * ?von=2014&bis=2020-10-31&fraktion=spd,gruene&thema=verkehr-mobilitaet&geschlecht=frauen&gremium=83
+ * Years stand for 1 January / 31 December, Gremien are their ids in the Ratsinformationssystem.
+ * Absent params mean "no restriction", so the unfiltered dashboard has a clean URL.
+ */
+export type FilterSearch = {
+  von?: string
+  bis?: string
+  fraktion?: string
+  thema?: string
+  geschlecht?: string
+  gremium?: string
+}
+export const FILTER_KEYS = ['von', 'bis', 'fraktion', 'thema', 'geschlecht', 'gremium'] as const
+
+const TOPIC_SLUGS = TOPICS.map(slug)
+const GREMIUM_IDS = GREMIEN.map(g => String(g[0]))
+const GENDER_SLUGS: Record<string, number> = { frauen: 1, maenner: 0 }
+const DATE = /^\d{4}(-\d{2}-\d{2})?$/
+
+/** keeps only the filter params, as strings (for the root route's validateSearch) */
+export function validateFilterSearch(search: Record<string, unknown>): FilterSearch {
+  const out: FilterSearch = {}
+  for (const k of FILTER_KEYS) {
+    const v = search[k]
+    if (typeof v === 'string' || typeof v === 'number') out[k] = String(v)
+  }
+  return out
+}
+
+/** comma separated slugs -> indices into `slugs`; unknown slugs are dropped */
+const decodeList = (v: string | undefined, slugs: string[]) =>
+  [...new Set((v ?? '').split(',').map(s => slugs.indexOf(s.trim().toLowerCase())))].filter(i => i >= 0)
+const encodeList = (v: number[], slugs: string[]) => (v.length ? v.map(i => slugs[i]).join(',') : undefined)
+
+export function decodeFilters(s: FilterSearch): Filters {
+  let from = s.von && DATE.test(s.von) ? (s.von.length === 4 ? `${s.von}-01-01` : s.von) : FIRST_DATE
+  let to = s.bis && DATE.test(s.bis) ? (s.bis.length === 4 ? `${s.bis}-12-31` : s.bis) : LAST_DATE
+  if (from > to) [from, to] = [FIRST_DATE, LAST_DATE]
+  const gender = s.geschlecht ? GENDER_SLUGS[s.geschlecht.toLowerCase()] : undefined
+  return {
+    from,
+    to,
+    parties: decodeList(s.fraktion, PARTY_SLUGS),
+    topics: decodeList(s.thema, TOPIC_SLUGS),
+    gender: gender ?? null,
+    gremien: decodeList(s.gremium, GREMIUM_IDS),
+  }
+}
+
+/** every key is present (undefined = remove it from the URL) */
+export function encodeFilters(f: Filters): Record<keyof FilterSearch, string | undefined> {
+  return {
+    von: f.from <= FIRST_DATE ? undefined : f.from.endsWith('-01-01') ? f.from.slice(0, 4) : f.from,
+    bis: f.to >= LAST_DATE ? undefined : f.to.endsWith('-12-31') ? f.to.slice(0, 4) : f.to,
+    fraktion: encodeList(f.parties, PARTY_SLUGS),
+    thema: encodeList(f.topics, TOPIC_SLUGS),
+    geschlecht: f.gender === null ? undefined : f.gender === 1 ? 'frauen' : 'maenner',
+    gremium: encodeList(f.gremien, GREMIUM_IDS),
+  }
 }
 
 export type TimeRange = Pick<Filters, 'from' | 'to'>
