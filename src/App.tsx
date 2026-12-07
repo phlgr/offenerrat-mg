@@ -1,15 +1,22 @@
-import { useEffect, useState } from 'react'
-import { PARTIES, PARTY_SLUGS, TOPICS, WP_LABEL, YEARS, members, partyColor, people, sessions } from './data'
-import { MemberPage } from './pages/MemberPage'
-import { PartyPage } from './pages/PartyPage'
-import { MembersIndex } from './pages/MembersIndex'
-import { memberHref } from './ui'
-import { useFiltered, type Filters } from './filters'
-import { FilterBar } from './components/FilterBar'
-import { Disruptions, Durations, MemberTable, MotionSuccess, SpeechTimeline, TopicProfile, VoteOutcomes } from './components/Charts'
+import { useEffect, useState, type ReactNode } from 'react'
+import { ArrowRight, Landmark, Monitor, Moon, Sun, X } from 'lucide-react'
+import { PARTIES, PARTY_SLUGS, TOPICS, WP_LABEL, YEARS, members, people, sessions } from '@/data'
+import { MemberPage } from '@/pages/MemberPage'
+import { PartyPage } from '@/pages/PartyPage'
+import { MembersIndex } from '@/pages/MembersIndex'
+import { memberHref } from '@/ui'
+import { useFiltered, type Filters } from '@/filters'
+import { useTheme, type Theme } from '@/hooks/theme'
+import { nf } from '@/stats'
+import { cn } from '@/lib/utils'
+import { Button } from '@/components/ui/button'
+import { Badge } from '@/components/ui/badge'
+import { Card, CardContent } from '@/components/ui/card'
+import { FilterBar } from '@/components/FilterBar'
+import { Grid, Kpis, MemberLink, Note, Section } from '@/components/Shared'
+import { Disruptions, Durations, MemberTable, MotionSuccess, SpeechTimeline, TopicProfile, VoteOutcomes } from '@/components/Charts'
 
 const initial: Filters = { wps: [], from: YEARS[0], to: YEARS[YEARS.length - 1], parties: [], member: null, topic: null }
-const nf = new Intl.NumberFormat('de-DE')
 
 function useRoute() {
   const [hash, setHash] = useState(location.hash)
@@ -18,6 +25,27 @@ function useRoute() {
     addEventListener('hashchange', on); return () => removeEventListener('hashchange', on)
   }, [])
   return hash.replace(/^#\/?/, '').split('/').map(decodeURIComponent)
+}
+
+const THEME_NEXT: Record<Theme, Theme> = { system: 'light', light: 'dark', dark: 'system' }
+const THEME_LABEL: Record<Theme, string> = { system: 'Design: System', light: 'Design: Hell', dark: 'Design: Dunkel' }
+
+function ThemeToggle() {
+  const [theme, setTheme] = useTheme()
+  const Icon = theme === 'light' ? Sun : theme === 'dark' ? Moon : Monitor
+  return (
+    <Button variant="ghost" size="icon-sm" onClick={() => setTheme(THEME_NEXT[theme])} title={THEME_LABEL[theme]} aria-label={THEME_LABEL[theme]}>
+      <Icon />
+    </Button>
+  )
+}
+
+function NavLink({ href, active, children }: { href: string; active: boolean; children: ReactNode }) {
+  return (
+    <Button asChild variant="ghost" size="sm" className={cn('text-muted-foreground', active && 'bg-muted text-foreground')}>
+      <a href={href} aria-current={active ? 'page' : undefined}>{children}</a>
+    </Button>
+  )
 }
 
 export default function App() {
@@ -32,17 +60,32 @@ export default function App() {
   }, [person, party])
 
   return (
-    <div className="app">
-      <nav className="topnav">
-        <a href="#/" className="brand">Ratsmonitor Mönchengladbach</a>
-        <a href="#/" aria-current={page === 'home' ? 'page' : undefined}>Übersicht</a>
-        <a href="#/mitglieder" aria-current={page === 'index' || page === 'person' || page === 'party' ? 'page' : undefined}>Mitglieder &amp; Fraktionen</a>
-      </nav>
-      {page === 'home' && <Dashboard f={f} setF={setF} />}
-      {page === 'index' && <MembersIndex />}
-      {page === 'person' && <MemberPage key={person!.slug} person={person!} />}
-      {page === 'party' && <PartyPage key={party} p={party} />}
-      {page === 'missing' && <div className="card"><h2>Seite nicht gefunden</h2><p className="note">Diese Person oder Fraktion gibt es in den Daten nicht. <a href="#/mitglieder">Zur Übersicht aller Mitglieder</a></p></div>}
+    <div className="min-h-svh">
+      <header className="sticky top-0 z-20 border-b bg-background/85 backdrop-blur supports-[backdrop-filter]:bg-background/70">
+        <nav className="mx-auto flex h-14 max-w-6xl items-center gap-1 px-4">
+          <a href="#/" className="mr-auto flex items-center gap-2 font-semibold tracking-tight">
+            <span className="flex size-7 items-center justify-center rounded-md bg-primary text-primary-foreground"><Landmark className="size-4" /></span>
+            <span className="hidden sm:inline">Ratsmonitor Mönchengladbach</span>
+            <span className="sm:hidden">Ratsmonitor MG</span>
+          </a>
+          <NavLink href="#/" active={page === 'home'}>Übersicht</NavLink>
+          <NavLink href="#/mitglieder" active={page === 'index' || page === 'person' || page === 'party'}>
+            <span className="hidden sm:inline">Mitglieder &amp; Fraktionen</span><span className="sm:hidden">Mitglieder</span>
+          </NavLink>
+          <ThemeToggle />
+        </nav>
+      </header>
+      <main className="mx-auto flex max-w-6xl flex-col gap-4 px-4 pt-6 pb-16">
+        {page === 'home' && <Dashboard f={f} setF={setF} />}
+        {page === 'index' && <MembersIndex />}
+        {page === 'person' && <MemberPage key={person!.slug} person={person!} />}
+        {page === 'party' && <PartyPage key={party} p={party} />}
+        {page === 'missing' && (
+          <Section title="Seite nicht gefunden">
+            <Note>Diese Person oder Fraktion gibt es in den Daten nicht. <a className="font-medium text-foreground underline underline-offset-4" href="#/mitglieder">Zur Übersicht aller Mitglieder</a></Note>
+          </Section>
+        )}
+      </main>
     </div>
   )
 }
@@ -56,68 +99,76 @@ function Dashboard({ f, setF }: { f: Filters; setF: (f: Filters) => void }) {
   const decided = d.vo.filter(v => v[1] <= 2)
   const unanimous = decided.length ? decided.filter(v => v[1] === 0).length / decided.length : 0
 
-  const active = [
-    f.wps.length ? 'WP ' + f.wps.map(w => WP_LABEL[w]).join(', ') : null,
-    f.from !== initial.from || f.to !== initial.to ? `${f.from}–${f.to}` : null,
-    f.parties.length ? f.parties.map(p => PARTIES[p]).join(', ') : null,
-    f.member !== null ? members[f.member].name : null,
-    f.topic !== null ? TOPICS[f.topic] : null,
-  ].filter(Boolean)
+  // active filters as removable badges
+  const active: [string, Filters][] = [
+    ...f.wps.map(w => [`WP ${WP_LABEL[w]}`, { ...f, wps: f.wps.filter(x => x !== w) }] as [string, Filters]),
+    ...(f.from !== initial.from || f.to !== initial.to ? [[`${f.from}–${f.to}`, { ...f, from: initial.from, to: initial.to }] as [string, Filters]] : []),
+    ...f.parties.map(p => [PARTIES[p], { ...f, parties: f.parties.filter(x => x !== p) }] as [string, Filters]),
+    ...(f.member !== null ? [[members[f.member].name, { ...f, member: null }] as [string, Filters]] : []),
+    ...(f.topic !== null ? [[TOPICS[f.topic], { ...f, topic: null }] as [string, Filters]] : []),
+  ]
 
   return (
     <>
-      <header>
-        <h1>Ratsmonitor Mönchengladbach</h1>
-        <p>{sessions.length} Ratssitzungen von 2003 bis 2026, ausgewertet aus den öffentlichen Niederschriften. {active.length ? <>Auswahl: <b>{active.join(' · ')}</b></> : 'Alle Daten.'}</p>
-      </header>
-      <FilterBar f={f} set={set} reset={() => setF(initial)} />
-
-      {f.member !== null && (
-        <div className="card profile">
-          <span className="pchip"><i style={{ background: partyColor(members[f.member].party), width: 12, height: 12 }} /></span>
-          <h3>{members[f.member].name}</h3>
-          <span className="note">{PARTIES[members[f.member].party]} · {nf.format(d.sp.length)} Wortmeldungen · {d.di.length} Störfeuer-Ereignisse · Anträge unten = Anträge der eigenen Fraktion</span>
-          <a href={memberHref(f.member)}>Profilseite öffnen →</a>
+      <div className="flex flex-col gap-1">
+        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Übersicht</h1>
+        <p className="text-sm text-muted-foreground">{sessions.length} Ratssitzungen von 2003 bis 2026, ausgewertet aus den öffentlichen Niederschriften.</p>
+      </div>
+      <FilterBar f={f} set={set} reset={() => setF(initial)} dirty={active.length > 0} />
+      {active.length > 0 && (
+        <div className="-mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+          Auswahl:
+          {active.map(([l, next]) => (
+            <Badge key={l} variant="secondary" asChild className="pr-1">
+              <button onClick={() => set(next)} aria-label={`${l} entfernen`}>{l}<X /></button>
+            </Badge>
+          ))}
         </div>
       )}
 
-      <div className="kpis">
-        <div className="kpi"><b>{nf.format(d.ses.length)}</b><span>Sitzungen</span></div>
-        <div className="kpi"><b>{nf.format(d.sp.length)}</b><span>Wortmeldungen</span></div>
-        <div className="kpi"><b>{nf.format(d.mo.length)}</b><span>Fraktionsanträge</span></div>
-        <div className="kpi"><b>{nf.format(d.vo.length)}</b><span>Abstimmungsergebnisse</span></div>
-        <div className="kpi"><b>{Math.round(unanimous * 100)} %</b><span>einstimmig (von entschiedenen)</span></div>
-        <div className="kpi"><b>{Math.floor(avgDur / 60)} h {Math.round(avgDur % 60)} min</b><span>⌀ Sitzungsdauer</span></div>
-      </div>
+      {f.member !== null && (
+        <Card size="sm">
+          <CardContent className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <span className="text-base"><MemberLink m={f.member} /></span>
+            <span className="text-xs text-muted-foreground">{nf.format(d.sp.length)} Wortmeldungen · {d.di.length} Störfeuer-Ereignisse · Anträge unten = Anträge der eigenen Fraktion</span>
+            <Button asChild size="sm" variant="outline" className="ml-auto"><a href={memberHref(f.member)}>Profilseite öffnen<ArrowRight /></a></Button>
+          </CardContent>
+        </Card>
+      )}
 
-      <div className="grid">
+      <Kpis items={[
+        [nf.format(d.ses.length), 'Sitzungen'],
+        [nf.format(d.sp.length), 'Wortmeldungen'],
+        [nf.format(d.mo.length), 'Fraktionsanträge'],
+        [nf.format(d.vo.length), 'Abstimmungsergebnisse'],
+        [`${Math.round(unanimous * 100)} %`, 'einstimmig (von entschiedenen)'],
+        [`${Math.floor(avgDur / 60)} h ${Math.round(avgDur % 60)} min`, '⌀ Sitzungsdauer'],
+      ]} />
+
+      <Grid>
         <TopicProfile d={d} f={f} set={set} />
         <Disruptions d={d} f={f} set={set} />
-      </div>
-      <div className="grid">
+      </Grid>
+      <Grid>
         <SpeechTimeline d={d} />
         <MemberTable d={d} f={f} set={set} />
-      </div>
-      <div className="grid">
+      </Grid>
+      <Grid>
         <MotionSuccess d={d} />
         <VoteOutcomes d={d} />
-      </div>
-      <div className="grid">
+      </Grid>
+      <Grid>
         <Durations d={d} />
-        <div className="card">
-          <h2>Methodik</h2>
-          <p className="note">
-            Quelle: öffentliche Niederschriften des Rats im Ratsinformationssystem Mönchengladbach (136 von 152 Sitzungen haben ein öffentliches Protokoll).
-            Alle Werte wurden automatisch per Textmuster extrahiert und sind Näherungen.
-            <b> Wortmeldung</b> = ein Mitglied wird bei einem Beratungspunkt als Redner genannt (einzeln, z.&nbsp;B. „RH X erklärt …“, oder in der Liste der Diskussionsteilnehmer). Anwesenheits-, Besetzungs- und Wahllisten zählen nicht.
-            <b> Themen</b> werden über Stichwörter im Titel und Text des Beratungspunkts zugeordnet.
-            <b> Erfolgsquote</b> = Anteil angenommener Anträge, soweit ein Abstimmungsergebnis zugeordnet werden konnte.
-            <b> Fraktion</b> = die im Protokoll neben dem Namen genannte Fraktion, sonst die der Person in derselben (oder nächstgelegenen) Wahlperiode; „Andere“ fasst Fraktionslose und Kleingruppen wie ALFA oder Bündnis Deutschland zusammen.
-            Ältere Protokolle (vor etwa 2009) nennen Redner seltener, daher sind frühe Jahre unterrepräsentiert.
-            Die Filter für Fraktion und Mitglied wirken auf Wortmeldungen, Anträge und Störfeuer; Sitzungen, Abstimmungsergebnisse und Sitzungsdauer werden nur auf die Wahlperioden eingeschränkt, in denen Fraktion bzw. Mitglied im Rat saßen. Konstituierende Sitzungen (2004, 2009, 2014, 2025) haben viele Wahl-Tagesordnungspunkte mit jeweils eigener Rednerliste und fallen daher bei den Wortmeldungen auf.
-          </p>
-        </div>
-      </div>
+        <Section title="Methodik">
+          <div className="flex flex-col gap-2 text-xs leading-relaxed text-muted-foreground">
+            <p>Quelle: öffentliche Niederschriften des Rats im Ratsinformationssystem Mönchengladbach (136 von 152 Sitzungen haben ein öffentliches Protokoll). Alle Werte wurden automatisch per Textmuster extrahiert und sind Näherungen.</p>
+            <p><b className="text-foreground">Wortmeldung</b> = ein Mitglied wird bei einem Beratungspunkt als Redner genannt (einzeln, z.&nbsp;B. „RH X erklärt …“, oder in der Liste der Diskussionsteilnehmer). Anwesenheits-, Besetzungs- und Wahllisten zählen nicht.</p>
+            <p><b className="text-foreground">Themen</b> werden über Stichwörter im Titel und Text des Beratungspunkts zugeordnet. <b className="text-foreground">Erfolgsquote</b> = Anteil angenommener Anträge, soweit ein Abstimmungsergebnis zugeordnet werden konnte.</p>
+            <p><b className="text-foreground">Fraktion</b> = die im Protokoll neben dem Namen genannte Fraktion, sonst die der Person in derselben (oder nächstgelegenen) Wahlperiode; „Andere“ fasst Fraktionslose und Kleingruppen wie ALFA oder Bündnis Deutschland zusammen.</p>
+            <p>Ältere Protokolle (vor etwa 2009) nennen Redner seltener, daher sind frühe Jahre unterrepräsentiert. Die Filter für Fraktion und Mitglied wirken auf Wortmeldungen, Anträge und Störfeuer; Sitzungen, Abstimmungsergebnisse und Sitzungsdauer werden nur auf die Wahlperioden eingeschränkt, in denen Fraktion bzw. Mitglied im Rat saßen. Konstituierende Sitzungen (2004, 2009, 2014, 2025) haben viele Wahl-Tagesordnungspunkte mit jeweils eigener Rednerliste und fallen daher bei den Wortmeldungen auf.</p>
+          </div>
+        </Section>
+      </Grid>
     </>
   )
 }

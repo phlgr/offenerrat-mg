@@ -1,8 +1,12 @@
 import { useMemo, useState } from 'react'
-import { MAIN_PARTIES, PARTIES, TOPICS, members, partyColor, people, personOf, speech } from '../data'
-import { focusTopic, nf, spanLabel, topicCounts, yearSpan } from '../stats'
-import { PartyChip } from '../components/Shared'
-import { memberHref, partyHref } from '../ui'
+import { Search } from 'lucide-react'
+import { MAIN_PARTIES, PARTIES, TOPICS, members, partyColor, people, personOf, speech } from '@/data'
+import { focusTopic, nf, spanLabel, topicCounts, yearSpan } from '@/stats'
+import { ChipFilter, Dot, Note, PartyChip, Section } from '@/components/Shared'
+import { Card, CardContent } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { memberHref, partyHref } from '@/ui'
 
 const rows = (() => {
   const all = topicCounts(speech)
@@ -31,49 +35,48 @@ export function MembersIndex() {
 
   return (
     <>
-      <div className="card">
-        <h2>Fraktionen</h2>
-        <p className="sub">Profilseite mit Themen, Mitgliedern, Anträgen und Kooperationen</p>
-        <div className="partygrid">
-          {PARTIES.map((name, p) => partyTotals[p].n > 0 && (
-            <a key={p} className="partycard" href={partyHref(p)} style={{ borderLeftColor: partyColor(p) }}>
-              <b>{name}</b>
-              <span className="note">{nf.format(partyTotals[p].people)} Mitglieder · {nf.format(partyTotals[p].n)} Wortmeldungen</span>
-            </a>
-          ))}
-        </div>
+      <div className="flex flex-col gap-1">
+        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Mitglieder &amp; Fraktionen</h1>
+        <p className="text-sm text-muted-foreground">Profilseiten mit Themen, Aktivität, Anträgen und Kooperationen</p>
       </div>
 
-      <div className="card">
-        <h2>Ratsmitglieder</h2>
-        <p className="sub">{rows.length} Personen mit mindestens einer Wortmeldung, 2003–2026. Schwerpunkt = im Vergleich zum Rat überdurchschnittlich häufiges Thema</p>
-        <div className="filters inline">
-          <input type="search" placeholder="Name suchen …" value={q} onChange={e => setQ(e.target.value)} aria-label="Name suchen" />
-          <div className="chips">
-            <button className="chip" aria-pressed={party === null} onClick={() => setParty(null)}>Alle</button>
-            {MAIN_PARTIES.map(p => (
-              <button key={p} className="chip" aria-pressed={party === p} onClick={() => setParty(party === p ? null : p)}>
-                <i style={{ background: partyColor(p) }} />{PARTIES[p]}
-              </button>
-            ))}
-          </div>
-        </div>
-        <div style={{ overflowX: 'auto' }}>
-          <table>
-            <thead><tr><th>Name</th><th>Fraktion</th><th className="num">Wortmeldungen</th><th>Schwerpunkt</th><th>aktiv</th></tr></thead>
-            <tbody>{list.map(r => (
-              <tr key={r.p.slug}>
-                <td><a href={memberHref(r.ids[0])}>{r.p.name}</a></td>
-                <td><div className="tags">{r.ids.map(id => <PartyChip key={id} p={members[id].party} />)}</div></td>
-                <td className="num">{nf.format(r.n)}</td>
-                <td className="note">{r.focus === null ? '–' : TOPICS[r.focus]}</td>
-                <td className="note">{spanLabel(r.span)}</td>
-              </tr>
-            ))}</tbody>
-          </table>
-          {list.length === 0 && <p className="note">Keine Treffer.</p>}
-        </div>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+        {PARTIES.map((name, p) => partyTotals[p].n > 0 && (
+          <a key={p} href={partyHref(p)} className="group rounded-xl focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none">
+            <Card size="sm" className="relative h-full transition-colors group-hover:bg-muted/50">
+              <span aria-hidden className="absolute inset-y-0 left-0 w-1" style={{ background: partyColor(p) }} />
+              <CardContent className="flex flex-col gap-0.5 pl-4">
+                <span className="font-medium">{name}</span>
+                <span className="text-xs text-muted-foreground">{nf.format(partyTotals[p].people)} Mitglieder · {nf.format(partyTotals[p].n)} Wortm.</span>
+              </CardContent>
+            </Card>
+          </a>
+        ))}
       </div>
+
+      <Section title="Ratsmitglieder" description={`${rows.length} Personen mit mindestens einer Wortmeldung, 2003–2026. Schwerpunkt = im Vergleich zum Rat überdurchschnittlich häufiges Thema`}>
+        <div className="mb-3 flex flex-wrap items-center gap-3">
+          <div className="relative w-full sm:w-64">
+            <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input type="search" placeholder="Name suchen …" value={q} onChange={e => setQ(e.target.value)} aria-label="Name suchen" className="pl-8" />
+          </div>
+          <ChipFilter label="Fraktion" value={party === null ? [] : [party]} onChange={v => setParty(v.length ? v[v.length - 1] : null)}
+            options={MAIN_PARTIES.map(p => ({ v: p, label: <><Dot color={partyColor(p)} className="size-2" />{PARTIES[p]}</> }))} />
+        </div>
+        <Table>
+          <TableHeader><TableRow><TableHead>Name</TableHead><TableHead>Fraktion</TableHead><TableHead className="text-right">Wortmeldungen</TableHead><TableHead>Schwerpunkt</TableHead><TableHead>aktiv</TableHead></TableRow></TableHeader>
+          <TableBody>{list.map(r => (
+            <TableRow key={r.p.slug}>
+              <TableCell><a className="font-medium underline-offset-4 hover:underline" href={memberHref(r.ids[0])}>{r.p.name}</a></TableCell>
+              <TableCell><div className="flex flex-wrap gap-1">{r.ids.map(id => <PartyChip key={id} p={members[id].party} />)}</div></TableCell>
+              <TableCell className="text-right tabular-nums">{nf.format(r.n)}</TableCell>
+              <TableCell className="text-muted-foreground">{r.focus === null ? '–' : TOPICS[r.focus]}</TableCell>
+              <TableCell className="text-muted-foreground tabular-nums">{spanLabel(r.span)}</TableCell>
+            </TableRow>
+          ))}</TableBody>
+        </Table>
+        {list.length === 0 && <Note className="py-6 text-center">Keine Treffer.</Note>}
+      </Section>
     </>
   )
 }
