@@ -65,8 +65,38 @@ def refs(seg,iso,learn=False):
     if k is None and R.status=='unknown' and stated and len([t for t in toks if t!=','])==1:
       # not seated around that time per the attendance lists: use the one person with that surname, if unique
       k=R.unique_surname(toks[0]) or toks[0]
-    out.append((mt.start(),k,stated))
+    end=mt.end()+len(consumed)+(pm.end() if pm else 0)
+    out.append((mt.start(),k,stated,end))
   return out
+
+# --- Wortmeldung or not? -------------------------------------------------------------------------
+# Names also appear in attendance lists, committee appointments, election results and conflict-of-
+# interest notes. A reference counts as a Wortmeldung if it stands alone (usually with a verb:
+# "RH X erklärt …") or belongs to a speaker list ("Diskussionsteilnehmer: RH A (CDU), RH B (SPD)").
+# Runs of three or more names without such a header are treated as lists, not speeches.
+LISTGAP=re.compile(r'[\s,;/.\-–]*(?:und|sowie)?[\s,;]*(?:\d+\.)?[\s,;]*(?:(?:Bisherige[sr]?|Neue[sr]?|persönlich(?:e[sr]?)?|stellv(?:ertretende[sr]?)?\.?|Stellvertr(?:eter(?:in)?)?\.?|Vertreter(?:in)?|Mitglied(?:er)?|bisher|neu)\s*:?\s*)*[\s,;]*')
+SPEAKERHEAD=re.compile(r'(Diskussionsteilnehm\w*(?:\*innen)?|Wortmeldung\w*|Redner(?:liste|innen)?|Es sprechen|beteiligen sich|Zu (?:Tagesordnungs)?[Pp]unkt [\d.]+\s*:)\s*:?')
+SENTENCE=re.compile(r'\b(beschlie\w*|beschlossen|Beschluss\w*|Abstimmung\w*|erklärt|fragt|bittet|teilt|stellt|führt|weist|verweist|regt)\b')
+def speaker_head(seg,pos):
+  """a speaker-list header shortly before pos, with only names/officials in between"""
+  win=seg[max(0,pos-400):pos]; ms=list(SPEAKERHEAD.finditer(win))
+  return bool(ms) and not SENTENCE.search(win[ms[-1].end():])
+NOSPEECH_BEFORE=re.compile(r'(Mitglied(?:er)?|Stellvertret\w*|Stellvertr\.|stellv\.|Vertreter\w*|bisher\w*|anstelle|anstatt|Nachfolge\w*|[Ff]ür|neu\w*|gewählt\w*|benannt\w*|vorgeschlagen\w*|Kandidat\w*|Anwesend\w*|Entschuldigt\w*|Abwesend\w*)\s*:?\s*(?:\d+\.\s*)?$')
+NOSPEECH_AFTER=re.compile(r'^[^.]{0,70}?(nicht teil|befangen|=\s*\d+\s*Stimmen|\d+\s*Stimmen|gewählt|benannt|bestellt|entsandt)')
+def speaking(seg,rs):
+  rs=sorted(rs,key=lambda r:r[0]); flags=[True]*len(rs); i=0; prevhead=False
+  while i<len(rs):
+    j=i
+    while j+1<len(rs) and rs[j+1][0]-rs[j][3]<60 and LISTGAP.fullmatch(seg[rs[j][3]:rs[j+1][0]]): j+=1
+    # a speaker list may be split into several runs (e.g. by a line with an official's name)
+    head=speaker_head(seg,rs[i][0]) or (i>0 and prevhead and rs[i][0]-rs[i-1][3]<80)
+    if j-i+1>=3 and not head:
+      for x in range(i,j+1): flags[x]=False
+    elif not head:
+      for x in range(i,j+1):
+        if NOSPEECH_BEFORE.search(seg[max(0,rs[x][0]-40):rs[x][0]]) or NOSPEECH_AFTER.search(seg[rs[x][3]:rs[x][3]+90]): flags[x]=False
+    prevhead=head; i=j+1
+  return [r for r,f in zip(rs,flags) if f]
 WP_ORDER=['VI','VII','VIII','IX','X','XI']
 # first Wahlperiode in which a party sat in the Rat Mönchengladbach (AfD and Piraten from 2014)
 PARTY_FROM={'AfD':'IX','Piraten':'IX','Volt':'X'}
@@ -128,7 +158,7 @@ for x in sess:
     nxt=segs[i+1][:0]
     tp=topic(title,seg)
     seen=set()
-    for _,k,stated in refs(seg,iso):
+    for _,k,stated,_ in speaking(seg,refs(seg,iso)):
       if k is None: continue
       if stated and not party_ok(stated,srec['wp']): stated=None
       p=stated or party_of(k,srec['wp'])
@@ -145,7 +175,7 @@ for x in sess:
       for md in re.finditer(rx,low):
         ctx=seg[max(0,md.start()-220):md.end()+60]
         off=md.start()-max(0,md.start()-220); who=None
-        sp=[(q,k,st or party_of(k,srec['wp'])) for q,k,st in refs(ctx,iso) if k]
+        sp=[(q,k,st or party_of(k,srec['wp'])) for q,k,st,_ in refs(ctx,iso) if k]
         sp=[x for x in sp if x[2]]
         if sp:
           q,k,p=min(sp,key=lambda x:abs(x[0]-off))
