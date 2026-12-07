@@ -25,4 +25,6 @@ export default tseslint.config(
       ],
     },
   },
+  // generated shadcn/ui components export their variant helpers next to the component
+  { files: ['src/components/ui/**'], rules: { 'react-refresh/only-export-components': 'off' } },
 )
