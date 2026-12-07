@@ -506,28 +506,40 @@ const VERTAGT = re('vertagt|zurückgestellt|zurückgezogen|verwiesen|abgesetzt|g
 const ANTRAG = re(String.raw`Antrag (?:der|des|von) ([^;:]{3,90}?) vom (\d\d\.\d\d\.\d{4})`)
 const VOTE = 'Abstimmungsergebnis'
 
+// the session list (si0041.asp) has typos such as 02:00-18:20 for a meeting from 17:00 to 18:20, and gives the
+// planned start; the minutes record when the meeting actually began and ended, so they win when both are there
+const BEGINN = re(String.raw`\bBeginn(?: der Sitzung)?:?\s*(\d{1,2})[:.](\d\d)\s*Uhr`)
+const ENDE = re(String.raw`\bEnde(?: der Sitzung)?:?\s*(\d{1,2})[:.](\d\d)\s*Uhr`)
+const clock = (h: string, m: string) => Number(h) * 60 + Number(m)
+function duration(start: number, end: number): number | null {
+  // an evening meeting that ends after midnight
+  const minutes = end < start && start >= 12 * 60 ? end + 24 * 60 - start : end - start
+  return minutes > 0 ? minutes : null
+}
+function minutesDuration(raw: string): number | null {
+  const b = search(BEGINN, raw)
+  const e = b && search(ENDE, raw.slice(b.index))
+  return b && e ? duration(clock(b[1], b[2]), clock(e[1], e[2])) : null
+}
+const hhmm = (t: string) => clock(t.slice(0, 2), t.slice(3, 5))
+const listDuration = (x: Session) => (x.start && x.end ? duration(hhmm(x.start), hhmm(x.end)) : null)
+
 for (const x of sess) {
   const iso = x.sid
-  let dur: number | null = null
-  if (x.start && x.end) {
-    const [ah, am] = x.start.split(':').map(Number)
-    const [bh, bm] = x.end.split(':').map(Number)
-    const minutes = bh * 60 + bm - (ah * 60 + am)
-    dur = minutes > 0 ? minutes : null
-  }
   const f = x.txt
+  const prot = existsSync(f)
+  const raw = RAW.get(iso) ?? ''
   const srec: SessionRecord = {
     id: iso,
     d: x.iso,
     g: x.g,
     wp: wp(iso),
-    dur,
-    prot: existsSync(f),
+    dur: (prot ? minutesDuration(raw) : null) ?? listDuration(x),
+    prot,
     pdf: minutesId(x.docs),
   }
   recs.sessions.push(srec)
-  if (!srec.prot) continue
-  const raw = read(f)
+  if (!prot) continue
   const t = norm(raw)
   srec.words = split(t).length
   // pdftotext separates pages by \f: offsets of each page start in the normalized text
