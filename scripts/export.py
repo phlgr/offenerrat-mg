@@ -13,11 +13,11 @@ def mi(n,p):
   if k not in mem: mem[k]=len(M); M.append([n,PARTIES.index(p)])
   return mem[k]
 out=dict(parties=PARTIES,outcomes=OUT,disruptTypes=DIS,topics=T,
- sessions=[[s['d'],s['wp'],s['dur'],s.get('words'),1 if s['prot'] else 0] for s in S],
- speech=[[si[d],mi(n,p),T.index(t)] for d,n,p,t in r['speech'] if p in PARTIES],
+ sessions=[[s['d'],s['wp'],s['dur'],s.get('words'),1 if s['prot'] else 0,s.get('pdf')] for s in S],
+ speech=[[si[d],mi(n,p),T.index(t),pg] for d,n,p,t,pg in r['speech'] if p in PARTIES],
  motions=[[si[d],[PARTIES.index(p) for p in ps if p in PARTIES],T.index(t),OUT.index(c)] for d,ps,t,c,_ in r['motions']],
  votes=[[si[d],OUT.index(c),T.index(t)] for d,c,t in r['votes']],
- disrupt=[[si[d],DIS.index(ty),mi(n,p) if n and p in PARTIES else -1,PARTIES.index(p) if p in PARTIES else -1,T.index(t)] for d,ty,n,p,t in r['disrupt']],
+ disrupt=[[si[d],DIS.index(ty),mi(n,p) if n and p in PARTIES else -1,PARTIES.index(p) if p in PARTIES else -1,T.index(t),pg] for d,ty,n,p,t,pg in r['disrupt']],
 )
 G=r.get('gender',{})
 out['members']=[[n,p,{'m':0,'f':1}.get(G.get(n),-1)] for n,p in M]
