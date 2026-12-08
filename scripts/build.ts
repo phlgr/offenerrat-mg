@@ -254,7 +254,7 @@ for (const [s, g] of SAL) {
 const NAME = (k: string): string => R.display.get(k) ?? RS.display.get(k) ?? k
 
 // current members of each Gremium with their Fraktion (S/<g>/members.json, from fetch.ts). The RIS keeps
-// these only for the current Wahlperiode, so they are a fallback for people never written with a party.
+// these only for the current Wahlperiode, so they only fill in people whose party the minutes never name.
 const CURRENT = new Map<string, string>()
 const AFD = re(String.raw`\bafd\b`, 'i')
 for (const g of GREMIEN.keys()) {
@@ -530,7 +530,7 @@ function attendance(t: string): [number, number] {
 }
 
 // the session list (si0041.asp) has typos such as 02:00-18:20 for a meeting from 17:00 to 18:20, and gives the
-// planned start; the minutes record when the meeting actually began and ended, so they win when both are there
+// planned start. The minutes record when the meeting began and ended, so their times take precedence when both exist
 const BEGINN = re(String.raw`\bBeginn(?: der Sitzung)?:?\s*(\d{1,2})[:.](\d\d)\s*Uhr`)
 const ENDE = re(String.raw`\bEnde(?: der Sitzung)?:?\s*(\d{1,2})[:.](\d\d)\s*Uhr`)
 const clock = (h: string, m: string) => Number(h) * 60 + Number(m)
@@ -565,7 +565,7 @@ for (const x of sess) {
   if (!prot) continue
   const t = norm(raw)
   srec.words = split(t).length
-  // pdftotext separates pages by \f: offsets of each page start in the normalized text
+  // pdftotext separates pages with \f. pstart holds the offset of each page start in the normalized text
   const pstart = [0]
   let cut = 0
   for (const pg of raw.split('\f').slice(0, -1)) {
@@ -661,8 +661,8 @@ function dedupe<T>(xs: T[], key: (x: T) => unknown): T[] {
 recs.motions = dedupe(recs.motions, m => JSON.stringify([m[0], m[4], m[1]]))
 recs.disrupt = dedupe(recs.disrupt, r => (r[2] ? JSON.stringify([r[0], r[1], r[2]]) : r))
 
-// Rat members on the attendance lists who never spoke still get a profile: one row per Wahlperiode, with the
-// Fraktion at their last Rat session in it. Without a known Fraktion (mostly early minutes) they are left out.
+// Rat members on the attendance lists who never spoke still get a profile, with one row per Wahlperiode and the
+// Fraktion from their last Rat session in it. Members without a known Fraktion (mostly in early minutes) get no row.
 const silent: [name: string, party: string, wp: string][] = []
 {
   const counted = new Set(KEYS.values())

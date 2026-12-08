@@ -50,7 +50,7 @@ const ROLE = re('class="smc-t-cn991 amname">(.*?)</td>', 's')
 const cell = (c: string): string => strip(decodeHTML(sub(TAG, '', c)))
 
 /** [[name, Fraktion, Art der Mitarbeit]] from a Gremium's member list (kp0040.asp). The RIS keeps these
- * only for the current Wahlperiode; staff (Verwaltung, Schriftführung) have no Fraktion and are left out. */
+ * only for the current Wahlperiode. Staff (Verwaltung, Schriftführung) have no Fraktion, so the list skips them. */
 export function members(page: string): [string, string, string][] {
   const out: [string, string, string][] = []
   for (const [, name, row] of finditer(MEMBER, page)) {

@@ -16,8 +16,8 @@ bun run preview  # liefert den Build lokal aus
 ### Statischer Build
 
 `bun run build` rendert jede Seite vorab als HTML (TanStack Start, `prerender` in `vite.config.ts`):
-Übersicht, `/mitglieder`, `/methodik`, jede Profilseite `/mitglied/<name>` und jede Fraktion `/fraktion/<name>`,
-derzeit 198 Seiten. Der Crawler folgt dazu den Links ab `/`; neue Personen oder Fraktionen in den Daten
+Übersicht, `/mitglieder`, `/methodik`, jede Profilseite `/mitglied/<name>` und jede Fraktion `/fraktion/<name>`.
+Der Crawler folgt dazu den Links ab `/`; neue Personen oder Fraktionen in den Daten
 werden also automatisch mitgebaut. Jede Seite hat eigenen Titel und eine eigene Beschreibung für
 Suchmaschinen und Link-Vorschauen und ist auch ohne JavaScript lesbar; im Browser übernimmt danach React.
 

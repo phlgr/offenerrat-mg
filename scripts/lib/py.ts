@@ -80,7 +80,7 @@ export function sub(r: RegExp, repl: string, s: string): string {
 export function fullmatch(r: RegExp, s: string): boolean {
   const m = match(r, s)
   if (m && m[0].length === s.length) return true
-  // the first match isn't necessarily the longest: anchor the pattern to be sure
+  // a shorter match can come first, so retry with the pattern anchored at both ends
   return new RegExp(`^(?:${r.source})$`, r.flags.replace(/[gy]/g, '')).test(s)
 }
 

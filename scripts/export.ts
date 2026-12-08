@@ -43,7 +43,7 @@ function index<T>(xs: readonly T[], x: T): number {
   return i
 }
 
-// the session lists also announce upcoming sessions: only those that have taken place count
+// the session lists also announce upcoming sessions, so keep only those up to today
 const now = new Date()
 const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
 const S = r.sessions.filter(s => GR.includes(String(s.g)) && s.d <= today)

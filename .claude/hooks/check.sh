@@ -2,7 +2,7 @@
 set -uo pipefail
 cd "$CLAUDE_PROJECT_DIR" || exit 0
 
-# don't loop: if this stop was already caused by this hook, let Claude stop
+# if this hook already caused this stop, let Claude stop instead of looping
 if grep -q '"stop_hook_active": *true' 2>/dev/null; then exit 0; fi
 
 git status --porcelain --untracked-files=all | grep -qE '\.(ts|tsx|js|jsx|mjs|cjs|json|jsonc|css|md)$' || exit 0
