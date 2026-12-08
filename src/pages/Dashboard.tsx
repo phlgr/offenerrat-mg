@@ -1,5 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import { X } from 'lucide-react'
+import { memo, useDeferredValue } from 'react'
 
 import {
   Disruptions,
@@ -18,16 +19,16 @@ import { Badge } from '@/components/ui/badge'
 import { GENDER_LABEL, GREMIEN, GREMIUM_NAMES, PARTIES, TOPICS, members, sessions } from '@/data'
 import { FULL_RANGE, initialFilters, rangeLabel, useFiltered, type Filters } from '@/filters'
 import { useDashboardFilters } from '@/hooks/dashboard'
+import { cn } from '@/lib/utils'
 import { nf } from '@/stats'
 
 const withMinutes = sessions.filter(s => s.hasMinutes).length
 
 export function Dashboard() {
   const [f, set] = useDashboardFilters()
-  const d = useFiltered(f)
-
-  const spKnown = d.spAnyGender.filter(([, m]) => members[m].gender >= 0)
-  const womenShare = spKnown.length ? spKnown.filter(([, m]) => members[m].gender === 1).length / spKnown.length : 0
+  // the filter bar answers the click at once; the charts follow in an interruptible background render
+  const deferred = useDeferredValue(f)
+  const stale = deferred !== f
 
   const time = rangeLabel(f)
   const active: [string, Filters][] = [
@@ -62,6 +63,22 @@ export function Dashboard() {
         </div>
       )}
 
+      <div
+        aria-busy={stale}
+        className={cn('flex flex-col gap-4 transition-opacity duration-200', stale && 'opacity-60')}
+      >
+        <Panels f={deferred} set={set} />
+      </div>
+    </>
+  )
+}
+
+const Panels = memo(function Panels({ f, set }: { f: Filters; set: (f: Filters) => void }) {
+  const d = useFiltered(f)
+  const spKnown = d.spAnyGender.filter(([, m]) => members[m].gender >= 0)
+  const womenShare = spKnown.length ? spKnown.filter(([, m]) => members[m].gender === 1).length / spKnown.length : 0
+  return (
+    <>
       <Kpis
         items={[
           [nf.format(d.ses.length), 'Sitzungen'],
@@ -113,4 +130,4 @@ export function Dashboard() {
       </Grid>
     </>
   )
-}
+})

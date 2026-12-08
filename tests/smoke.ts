@@ -76,7 +76,13 @@ try {
   const before = await kpi.innerText()
   await desktop.locator('[aria-label=Fraktion] button', { hasText: /^SPD$/ }).click()
   await desktop.waitForURL(/fraktion=spd/)
-  if ((await kpi.innerText()) === before) fail(current, 'KPIs did not change after picking SPD')
+  // the charts render in a deferred pass after the filter bar, so give them a moment
+  const changed = await kpi
+    .filter({ hasNotText: before })
+    .waitFor({ timeout: 5000 })
+    .then(() => true)
+    .catch(() => false)
+  if (!changed) fail(current, 'KPIs did not change after picking SPD')
 } finally {
   await browser.close()
   await server.stop()
