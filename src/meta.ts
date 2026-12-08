@@ -7,6 +7,18 @@ const years = (rows: typeof speech) => {
   return ys.length ? (Math.min(...ys) === Math.max(...ys) ? `${ys[0]}` : `${Math.min(...ys)}–${Math.max(...ys)}`) : ''
 }
 
+// absolute URL of the deployed site, set by the Pages workflow; previews need an absolute image URL
+const SITE_URL: string | undefined = import.meta.env.VITE_SITE_URL
+const image = SITE_URL
+  ? [
+      { property: 'og:image', content: new URL('og.png', SITE_URL).href },
+      { property: 'og:image:width', content: '1200' },
+      { property: 'og:image:height', content: '630' },
+      { property: 'og:image:alt', content: 'Wortmeldungen je Jahr und Fraktion im Rat Mönchengladbach seit 2003' },
+      { name: 'twitter:card', content: 'summary_large_image' },
+    ]
+  : []
+
 export function meta(title: string, description: string) {
   return [
     { title },
@@ -15,6 +27,7 @@ export function meta(title: string, description: string) {
     { property: 'og:description', content: description },
     { property: 'og:type', content: 'website' },
     { property: 'og:site_name', content: SITE },
+    ...image,
   ]
 }
 
