@@ -5,6 +5,9 @@ import { partyMeta } from '@/meta'
 import { PartyPage } from '@/pages/PartyPage'
 
 export const Route = createFileRoute('/fraktion/$slug')({
+  validateSearch: (s: Record<string, unknown>): { sortierung?: string } => ({
+    sortierung: typeof s.sortierung === 'string' && s.sortierung ? s.sortierung : undefined,
+  }),
   loader: ({ params }) => {
     const p = PARTY_SLUGS.indexOf(params.slug)
     if (p < 0) throw notFound()

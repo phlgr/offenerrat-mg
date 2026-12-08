@@ -12,6 +12,7 @@ const SHARED: [url: string, applied: string][] = [
   ['/fraktion/spd/?von=2010&bis=2014', '[data-slot=select-trigger]:has-text("2014")'],
   ['/mitglieder/?suche=karl&wp=X', 'input[value="karl"]'],
   ['/mitglieder/?geschlecht=frauen&sortierung=wenigste', 'th[aria-sort=ascending]'],
+  ['/fraktion/spd/?von=2025-11-05&sortierung=wenigste', 'th[aria-sort=ascending]'],
   ['/mitglied/karl-sasserath/?fraktion=gruene', 'h1'],
 ]
 
