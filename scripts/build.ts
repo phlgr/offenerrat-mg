@@ -426,6 +426,7 @@ function partyOf(k: string, w: string): string | null {
   return null
 }
 
+const BLIP = 2
 const TL = new Map<string, [string, string][]>()
 function timeline(k: string): [string, string][] {
   let out = TL.get(k)
@@ -443,11 +444,19 @@ function timeline(k: string): [string, string][] {
     const p = last && tied.includes(last[1]) ? last[1] : maxBy(tied, q => overall.count(q))
     raw.push([d, p])
   }
-  out = raw.map(([d, p], i) => {
-    const prev = i > 0 && wp(raw[i - 1][0]) === wp(d) ? raw[i - 1] : null
-    const nxt = i + 1 < raw.length && wp(raw[i + 1][0]) === wp(d) ? raw[i + 1] : null
-    return [d, prev && nxt && prev[1] === nxt[1] && nxt[1] !== p ? prev[1] : p]
-  })
+  // A Fraktion written for at most BLIP sessions in a row, between sessions that agree on another one, is a slip in the
+  // minutes rather than a switch: Baues is "(CDU)" from 2004 to 2024 but "(FDP)" on 2019-12-11 and 2020-03-11. The
+  // neighbours may lie in another Wahlperiode, since a slip at the end of one has no later session in it. A real
+  // switch doesn't flip back within two sessions, so it is kept (tests/stats.test.ts).
+  out = raw.map(([d, p]) => [d, p])
+  for (let i = 0; i < raw.length;) {
+    let j = i
+    while (j < raw.length && raw[j][1] === raw[i][1]) j++
+    const around = i > 0 && j < raw.length && raw[i - 1][1] === raw[j][1] ? raw[j][1] : null
+    if (around && j - i <= BLIP && raw.slice(i, j).every(([d]) => partyOk(around, wp(d))))
+      for (let x = i; x < j; x++) out[x][1] = around
+    i = j
+  }
   TL.set(k, out)
   return out
 }
