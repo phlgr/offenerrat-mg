@@ -26,7 +26,6 @@ if (!S) {
   process.exit(2)
 }
 
-// like Python's text mode: universal newlines
 const read = (f: string): string => readFileSync(f, 'utf8').replace(/\r\n?/g, '\n')
 
 type Sess = Session & { iso: string; g: number; sid: string; txt: string }
@@ -74,7 +73,6 @@ function parties(s: string): string[] {
   return ps
 }
 
-/** Wahlperiode ab der konstituierenden Sitzung (z. B. 15.10.2004) */
 function wp(iso: string): string {
   const d = Number(iso.slice(0, 4)) * 100 + Number(iso.slice(5, 7))
   for (const [k, v] of [
@@ -141,14 +139,16 @@ const BOIL = re(
   'i',
 )
 
-/** keyword subject of an item: the title decides, else the body (3+ hits), else 'Sonstiges'.
- * Several subjects with the same top score: one in prefer wins (the committee's), else the first listed. */
+const BODY_CHARS = 2500
+const TITLE_HITS = 1
+const BODY_HITS = 3
+
 function topic(title: string, body: string, prefer: readonly string[] = []): string {
   const tl = sub(BOIL, ' ', title.toLowerCase())
-  const bl = sub(BOIL, ' ', body.toLowerCase()).slice(0, 2500)
+  const bl = sub(BOIL, ' ', body.toLowerCase()).slice(0, BODY_CHARS)
   for (const [text, need] of [
-    [tl, 1],
-    [bl, 3],
+    [tl, TITLE_HITS],
+    [bl, BODY_HITS],
   ] as const) {
     const sc = new Map(TOPK.map(k => [k, count(TOP.get(k) as RegExp, text)]))
     const v = Math.max(...sc.values())
@@ -160,15 +160,6 @@ function topic(title: string, body: string, prefer: readonly string[] = []): str
   return 'Sonstiges'
 }
 
-// --- the committee's subject where the keywords are silent ---------------------------------------
-// Topics come from keywords. A Fachausschuss's subject only fills the gaps: in its own sessions an item without
-// a keyword match (else 'Sonstiges') takes the committee's subject, and it decides ties between subjects.
-// When an item moves on to the Rat (or Hauptausschuss, Finanzausschuss), the minutes name the committees that
-// recommended it ("Der Ausschuss für Soziales, …, der Ausschuss für Finanzen … und der Hauptausschuss empfehlen,
-// der Rat beschließt"). That is stated in the minutes, so there the first Fachausschuss in the chain gives the
-// subject even over a keyword match. Committees covering two subjects pick the one the text matches best.
-// Formal items (elections, appointments, minutes) stay 'Rat, Gremien & Personal'. Old names cover the
-// committees' earlier Wahlperioden; Finanz-, Haupt-, Rechnungsprüfungs- and Beschwerdeausschuss have no subject.
 // The Planungsausschuss also dealt with traffic until the Ausschuss für Umwelt und Mobilität (2020), the
 // Sozialausschuss with refugees until the Ausschuss für Chancengerechtigkeit und Integration (2025).
 const U = 'Umwelt, Klima & Energie'
@@ -178,8 +169,7 @@ const K = 'Kultur & Sport'
 const B = 'Stadtentwicklung & Bauen'
 const SO = 'Soziales & Gesundheit'
 const MI = 'Migration & Integration'
-// kgrnr -> subjects
-const FACH = new Map<number, string[]>([
+const SUBJECTS_BY_KGRNR = new Map<number, string[]>([
   [82, [B, V]],
   [229, [U, V]],
   [88, [U, SI]],
@@ -191,8 +181,7 @@ const FACH = new Map<number, string[]>([
   [80, [K]],
   [75, [K]],
 ])
-// (pattern on lower-case text, subjects); a committee's name as written in the minutes
-const FACHNAME: [string, string[]][] = [
+const FACHNAME: [pattern: string, subjects: string[]][] = [
   ['ausschuss für umwelt und mobilität', [U, V]],
   ['umwelt- und feuerwehrausschuss', [U, SI]],
   ['umweltausschuss|ausschuss für umwelt', [U]],
@@ -213,31 +202,30 @@ const FACHNAME: [string, string[]][] = [
   ],
 ]
 const FACHRX = re(FACHNAME.map(([p]) => `(${p})`).join('|'))
-// the recommending bodies: the clause right before "empfiehlt/empfehlen", from its sentence start
 const RECOMMEND = re(String.raw`([^.:;!?]{0,400}?)\s?(?:empfiehlt|empfehlen|empfeh- len)`, 'i')
 
-/** subjects of the first Fachausschuss that recommended this item, or null */
-function origin(body: string): string[] | null {
+const matchedAlternative = (m: RegExpExecArray): number => m.findIndex((x, i) => i > 0 && x !== undefined) - 1
+
+function recommendingSubjects(body: string): string[] | null {
   for (const m of finditer(RECOMMEND, body)) {
     const f = search(FACHRX, m[1].toLowerCase())
-    if (f) return FACHNAME[f.findLastIndex((x, i) => i > 0 && x !== undefined) - 1][1]
+    if (f) return FACHNAME[matchedAlternative(f)][1]
   }
   return null
 }
 
-/** the one of subj the text mentions most (the first listed on a tie) */
 function best(subj: readonly string[], title: string, body: string): string {
-  const t = sub(BOIL, ' ', `${title} ${body.slice(0, 2500)}`.toLowerCase())
+  const t = sub(BOIL, ' ', `${title} ${body.slice(0, BODY_CHARS)}`.toLowerCase())
   return maxBy(subj, k => count(TOP.get(k) as RegExp, t))
 }
 
 function itemTopic(g: number, title: string, body: string): string {
-  const fach = FACH.get(g)
+  const fach = SUBJECTS_BY_KGRNR.get(g)
   if (fach) {
     const tp = topic(title, body, fach)
     return tp === 'Sonstiges' ? best(fach, title, body) : tp
   }
-  const subj = origin(body)
+  const subj = recommendingSubjects(body)
   const tp = topic(title, body, subj ?? [])
   if (!subj || tp === 'Rat, Gremien & Personal' || subj.includes(tp)) return tp
   return best(subj, title, body)
@@ -354,10 +342,10 @@ function refs(seg: string, iso: string, learn = false): Ref[] {
 }
 
 const LISTGAP = re(
-  String.raw`[\s,;/.\-–]*(?:und|sowie)?[\s,;]*(?:\d+\.)?[\s,;]*(?:(?:Bisherige[sr]?|Neue[sr]?|persönlich(?:e[sr]?)?|stellv(?:ertretende[sr]?)?\.?|Stellvertr(?:eter(?:in)?)?\.?|Vertreter(?:in)?|Mitglied(?:er)?|bisher|neu)\s*:?\s*)*[\s,;]*`,
+  String.raw`[\s,;/.\-–]*(?:und|sowie)?[\s,;]*(?:\d+\.?)?[\s,;]*(?:(?:Bisherige[sr]?|Neue[sr]?|persönlich(?:e[sr]?)?|[Ss]tellv(?:ertretende[sr]?)?\.?|Stellvertr(?:eter(?:in)?)?\.?|Vertreter(?:in)?|Mitglied(?:er)?|bisher|neu)\s*:?\s*)*[\s,;]*`,
 )
 const SPEAKERHEAD = re(
-  String.raw`(Diskussionsteilnehm\w*(?:\*innen)?|Wortmeldung\w*|Redner(?:liste|innen)?|Es sprechen|beteiligen sich|Zu (?:Tagesordnungs)?[Pp]unkt [\d.]+\s*:)\s*:?`,
+  String.raw`(Diskussionsteilnehm\w*(?:\*innen)?|Wortmeldung\w*|(?:Wort|Rede|Diskussions)beitr[äa]g\w*|Redner(?:liste|innen)?|Es sprechen|beteiligen sich|Zu (?:Tagesordnungs)?[Pp]unkt [\d.]+\s*:)\s*:?`,
 )
 const SENTENCE = re(
   String.raw`\b(beschlie\w*|beschlossen|Beschluss\w*|Abstimmung\w*|erklärt|fragt|bittet|teilt|stellt|führt|weist|verweist|regt)\b`,
@@ -376,6 +364,13 @@ const NOSPEECH_BEFORE = re(
 const NOSPEECH_AFTER = re(
   String.raw`^[^.]{0,70}?(nicht teil|befangen|=\s*\d+\s*Stimmen|\d+\s*Stimmen|gewählt|benannt|bestellt|entsandt)`,
 )
+// "RH A schlägt RH B und RF C vor.": the people proposed stand right before "vor" ("schlägt RH A vor, dass …"
+// has RH A make the proposal)
+const PROPOSES = re(String.raw`\bschl[äa]g\w*\b`)
+const PROPOSED = re(String.raw`^\s*vor\b(?!\s*,)`)
+// an entry of a numbered list, such as delegates: "3. Oberbürgermeister X 4. RF Y 5. sB Z"
+const ENUM_BEFORE = re(String.raw`(?:^|\s)\d{1,2}\.\s*$`)
+const ENUM_AFTER = re(String.raw`^\s*\d{1,2}\.\s+\S`)
 function speaking(seg: string, refList: Ref[]): Ref[] {
   const rs = [...refList].sort((a, b) => a[0] - b[0])
   const flags = rs.map(() => true)
@@ -389,10 +384,17 @@ function speaking(seg: string, refList: Ref[]): Ref[] {
     if (j - i + 1 >= 3 && !head) {
       for (let x = i; x <= j; x++) flags[x] = false
     } else if (!head) {
+      const proposed =
+        search(PROPOSED, seg.slice(rs[j][3], rs[j][3] + 10)) &&
+        search(PROPOSES, seg.slice(Math.max(0, rs[i][0] - 120), rs[i][0]))
       for (let x = i; x <= j; x++) {
+        const before = seg.slice(Math.max(0, rs[x][0] - 40), rs[x][0])
+        const after = seg.slice(rs[x][3], rs[x][3] + 90)
         if (
-          search(NOSPEECH_BEFORE, seg.slice(Math.max(0, rs[x][0] - 40), rs[x][0])) ||
-          search(NOSPEECH_AFTER, seg.slice(rs[x][3], rs[x][3] + 90))
+          proposed ||
+          search(NOSPEECH_BEFORE, before) ||
+          search(NOSPEECH_AFTER, after) ||
+          (search(ENUM_BEFORE, before) && search(ENUM_AFTER, after))
         )
           flags[x] = false
       }
@@ -426,6 +428,20 @@ function partyOf(k: string, w: string): string | null {
   return null
 }
 
+const BLIP = 2
+function smoothSlips(raw: readonly [string, string][]): [string, string][] {
+  const out = raw.map(([d, p]): [string, string] => [d, p])
+  for (let i = 0; i < raw.length;) {
+    let j = i
+    while (j < raw.length && raw[j][1] === raw[i][1]) j++
+    const around = i > 0 && j < raw.length && raw[i - 1][1] === raw[j][1] ? raw[j][1] : null
+    if (around && j - i <= BLIP && raw.slice(i, j).every(([d]) => partyOk(around, wp(d))))
+      for (let x = i; x < j; x++) out[x][1] = around
+    i = j
+  }
+  return out
+}
+
 const TL = new Map<string, [string, string][]>()
 function timeline(k: string): [string, string][] {
   let out = TL.get(k)
@@ -443,11 +459,7 @@ function timeline(k: string): [string, string][] {
     const p = last && tied.includes(last[1]) ? last[1] : maxBy(tied, q => overall.count(q))
     raw.push([d, p])
   }
-  out = raw.map(([d, p], i) => {
-    const prev = i > 0 && wp(raw[i - 1][0]) === wp(d) ? raw[i - 1] : null
-    const nxt = i + 1 < raw.length && wp(raw[i + 1][0]) === wp(d) ? raw[i + 1] : null
-    return [d, prev && nxt && prev[1] === nxt[1] && nxt[1] !== p ? prev[1] : p]
-  })
+  out = smoothSlips(raw)
   TL.set(k, out)
   return out
 }
@@ -505,29 +517,52 @@ const MEHRHEIT = re('mehrheit|ja-stimmen|beschlossen|zugestimmt')
 const VERTAGT = re('vertagt|zurückgestellt|zurückgezogen|verwiesen|abgesetzt|geschoben')
 const ANTRAG = re(String.raw`Antrag (?:der|des|von) ([^;:]{3,90}?) vom (\d\d\.\d\d\.\d{4})`)
 const VOTE = 'Abstimmungsergebnis'
+// the attendance list at the top of the minutes runs from "Anwesende:" to the agenda or to the chair opening the
+// meeting ("Die Vorsitzende, Ratsfrau X, eröffnet …"), which still counts
+const ATTENDANCE = re(String.raw`\bAnwesend\w*\s*:`)
+const AGENDA = re(
+  String.raw`\b(?:Tagesordnung|Protokollierung|Öffentliche[rn]? (?:Teil|Sitzung)|(?:Die|Der) Vorsitzende|(?:\S+\s+){0,3}(?:eröffnet|begrüßt))\b`,
+)
+function attendance(t: string): [number, number] {
+  const a = search(ATTENDANCE, t.slice(0, 1000))
+  const b = a && search(AGENDA, t.slice(a.index))
+  return a && b ? [a.index, a.index + b.index] : [0, 0]
+}
+
+// the session list (si0041.asp) has typos such as 02:00-18:20 for a meeting from 17:00 to 18:20, and gives the
+// planned start; the minutes record when the meeting actually began and ended, so they win when both are there
+const BEGINN = re(String.raw`\bBeginn(?: der Sitzung)?:?\s*(\d{1,2})[:.](\d\d)\s*Uhr`)
+const ENDE = re(String.raw`\bEnde(?: der Sitzung)?:?\s*(\d{1,2})[:.](\d\d)\s*Uhr`)
+const clock = (h: string, m: string) => Number(h) * 60 + Number(m)
+function duration(start: number, end: number): number | null {
+  const endsAfterMidnight = end < start && start >= 12 * 60
+  const minutes = endsAfterMidnight ? end + 24 * 60 - start : end - start
+  return minutes > 0 ? minutes : null
+}
+function minutesDuration(raw: string): number | null {
+  const b = search(BEGINN, raw)
+  const e = b && search(ENDE, raw.slice(b.index))
+  return b && e ? duration(clock(b[1], b[2]), clock(e[1], e[2])) : null
+}
+const hhmm = (t: string) => clock(t.slice(0, 2), t.slice(3, 5))
+const listDuration = (x: Session) => (x.start && x.end ? duration(hhmm(x.start), hhmm(x.end)) : null)
 
 for (const x of sess) {
   const iso = x.sid
-  let dur: number | null = null
-  if (x.start && x.end) {
-    const [ah, am] = x.start.split(':').map(Number)
-    const [bh, bm] = x.end.split(':').map(Number)
-    const minutes = bh * 60 + bm - (ah * 60 + am)
-    dur = minutes > 0 ? minutes : null
-  }
   const f = x.txt
+  const prot = existsSync(f)
+  const raw = RAW.get(iso) ?? ''
   const srec: SessionRecord = {
     id: iso,
     d: x.iso,
     g: x.g,
     wp: wp(iso),
-    dur,
-    prot: existsSync(f),
+    dur: (prot ? minutesDuration(raw) : null) ?? listDuration(x),
+    prot,
     pdf: minutesId(x.docs),
   }
   recs.sessions.push(srec)
-  if (!srec.prot) continue
-  const raw = read(f)
+  if (!prot) continue
   const t = norm(raw)
   srec.words = split(t).length
   // pdftotext separates pages by \f: offsets of each page start in the normalized text
@@ -538,6 +573,7 @@ for (const x of sess) {
     pstart.push(norm(raw.slice(0, cut)).length)
   }
   const page = (pos: number): number => bisectRight(pstart, pos)
+  const [attFrom, attTo] = attendance(t)
   const segs = t.split(VOTE)
   const segoff: number[] = []
   let o = 0
@@ -575,7 +611,7 @@ for (const x of sess) {
     const tp = itemTopic(x.g, title, seg)
     const seen = new Set<string>()
     for (const [pos, k, st] of speaking(seg, refs(seg, iso))) {
-      if (k === null) continue
+      if (k === null || (segoff[i] + pos >= attFrom && segoff[i] + pos < attTo)) continue
       const stated = st && !partyOk(st, srec.wp) ? null : st
       const p = partyAt(k, iso) ?? stated ?? (srec.wp === WP_ORDER[WP_ORDER.length - 1] ? currentParty(k) : null)
       if (!p) {
@@ -625,6 +661,30 @@ function dedupe<T>(xs: T[], key: (x: T) => unknown): T[] {
 recs.motions = dedupe(recs.motions, m => JSON.stringify([m[0], m[4], m[1]]))
 recs.disrupt = dedupe(recs.disrupt, r => (r[2] ? JSON.stringify([r[0], r[1], r[2]]) : r))
 
+// Rat members on the attendance lists who never spoke still get a profile: one row per Wahlperiode, with the
+// Fraktion at their last Rat session in it. Without a known Fraktion (mostly early minutes) they are left out.
+const silent: [name: string, party: string, wp: string][] = []
+{
+  const counted = new Set(KEYS.values())
+  const lastSession = new Map<string, Map<string, string>>()
+  for (const [sid, pool] of R.sess) {
+    if (GOF.get(sid) !== RAT) continue
+    for (const k of pool.keys()) {
+      if (counted.has(k)) continue
+      const byWp = getOr(lastSession, k, () => new Map<string, string>())
+      if ((byWp.get(wp(sid)) ?? '') < sid) byWp.set(wp(sid), sid)
+    }
+  }
+  for (const [k, byWp] of lastSession) {
+    for (const [w, sid] of [...byWp].sort((a, b) => WP_ORDER.indexOf(a[0]) - WP_ORDER.indexOf(b[0]))) {
+      const p = partyAt(k, sid) ?? (w === WP_ORDER[WP_ORDER.length - 1] ? currentParty(k) : null)
+      if (!p) continue
+      silent.push([NAME(k), p, w])
+      KEYS.set(NAME(k), k)
+    }
+  }
+}
+
 const records = new Map<string, unknown>([
   ['sessions', recs.sessions],
   ['speech', recs.speech],
@@ -635,7 +695,28 @@ const records = new Map<string, unknown>([
   ['gremien', new Map([...GREMIEN].map(([g, n]) => [String(g), n]))],
   ['gender', new Map([...KEYS].map(([n, k]) => [n, genderOf(k)]))],
   ['role', new Map([...KEYS].map(([n, k]) => [n, R.all.has(k) ? 'rat' : 'sb']))],
+  ['silent', silent],
 ])
+const byKey = new Map<string, string>()
+for (const n of KEYS.keys()) {
+  const ws = split(n).filter(w => w !== 'Dr.')
+  if (ws.length >= 2) byKey.set(spelling([ws[0]], fold(ws[ws.length - 1])), n)
+}
+const council: [name: string, party: string | null, role: string][] = []
+if (existsSync(`${S}/${RAT}/members.json`)) {
+  for (const [n, fr, role] of JSON.parse(read(`${S}/${RAT}/members.json`)) as [string, string, string][]) {
+    const ws = split(n).filter(w => w !== 'Dr.')
+    if (ws.length < 2 || !(role === 'Ratsmitglied' || role.endsWith('rgermeister') || role.endsWith('rgermeisterin')))
+      continue
+    const ps = search(AFD, fr) ? ['AfD'] : parties(fr)
+    const c = R.canon.get(spelling(ws.slice(0, -1), ws[ws.length - 1]))
+    const known = c && NAME(Resolver.key(c))
+    const name =
+      (known && KEYS.has(known) ? known : byKey.get(spelling([ws[0]], fold(ws[ws.length - 1])))) ?? ws.join(' ')
+    council.push([name, ps.length === 1 ? ps[0] : null, role])
+  }
+}
+records.set('council', council)
 const nm = new Map<string, Map<string, string | Counter<string>>>()
 for (const [n, w, c] of members.values()) {
   const e = getOr(nm, n, () => new Map())
@@ -680,6 +761,12 @@ console.log(
     recs.speech.map(r => [r[1], r[2]]),
     25,
   ),
+)
+console.log(
+  'without speech',
+  new Set(silent.map(r => r[0])).size,
+  'members:',
+  tally(silent.map(r => [r[0], r[1], r[2]])),
 )
 console.log('names', Object.fromEntries(R.stats))
 console.log('gender', tally([...KEYS.values()].map(genderOf)))

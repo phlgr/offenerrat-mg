@@ -56,11 +56,15 @@ Quelle: <https://ris-moenchengladbach.itk-rheinland.de/sessionnetmglbi/si0041.as
    In Ausschüssen zählen auch sachkundige Bürgerinnen und Bürger (sB). Ihre Fraktion stammt aus der Angabe im
    Protokoll, aus der Ausschussbesetzung in den Ratsprotokollen („Mitglieder (FDP): … sB Hölters“) oder, für die
    laufende Wahlperiode, aus der Mitgliederliste des Gremiums (`members.json`).
+   Ratsmitglieder ohne Wortmeldung kommen aus den Anwesenheitslisten der Ratssitzungen dazu (`silent`), sofern
+   ihre Fraktion bekannt ist, damit auch sie eine Profilseite bekommen.
    Das Geschlecht ergibt sich aus der jüngsten Anrede (Ratsfrau/RF bzw. Ratsherr/RH) der Person.
    Zu jeder Wortmeldung und jedem Störfeuer-Ereignis wird die PDF-Seite gespeichert (Seitenumbrüche
    aus `pdftotext`), die App verlinkt damit die Niederschrift im Ratsinformationssystem.
 3. `bun scripts/export.ts work/records.json src/data/rat.json` (`bun run data:export`) schreibt alle Gremien in den Datensatz der App;
    mit angehängten Nummern (`… 83 76`) nur diese.
+4. `bun run og` rendert das Vorschaubild für geteilte Links (`public/og.png`, 1200×630) mit dem aktuellen Datenstand neu
+   (einmalig `bunx playwright install chromium-headless-shell`).
 
 Alle Werte sind per Textmuster extrahierte Näherungen; die ausführliche Methodik steht in der App unter `/methodik` (`src/pages/Methodik.tsx`).
 Ändert sich eine Regel in `scripts/`, bitte dort mitpflegen.

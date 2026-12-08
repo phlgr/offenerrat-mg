@@ -1,0 +1,89 @@
+import { expect, test } from 'bun:test'
+
+import {
+  DISRUPT_TYPES,
+  council,
+  GREMIEN,
+  OUTCOMES,
+  PARTIES,
+  PARTY_SLUGS,
+  TOPICS,
+  WPS,
+  disrupt,
+  members,
+  motions,
+  people,
+  sessions,
+  silentWps,
+  speech,
+  votes,
+} from '@/data'
+
+const inRange = (i: number, n: number) => Number.isInteger(i) && i >= 0 && i < n
+const badRows = <T>(rows: T[], ok: (r: T) => boolean) => rows.filter(r => !ok(r)).slice(0, 3)
+
+test('sessions have valid dates, Wahlperioden and gremien', () => {
+  expect(badRows(sessions, s => /^\d{4}-\d{2}-\d{2}$/.test(s.date) && !Number.isNaN(Date.parse(s.date)))).toEqual([])
+  expect(badRows(sessions, s => (WPS as readonly string[]).includes(s.wp))).toEqual([])
+  expect(badRows(sessions, s => inRange(s.gremium, GREMIEN.length))).toEqual([])
+  expect(badRows(sessions, s => !s.pdf || /^\d+$/.test(s.pdf))).toEqual([])
+})
+
+test('every row points at an existing session, member, topic and category', () => {
+  const S = sessions.length
+  const M = members.length
+  const T = TOPICS.length
+  expect(badRows(speech, ([s, m, t, p]) => inRange(s, S) && inRange(m, M) && inRange(t, T) && p > 0)).toEqual([])
+  expect(
+    badRows(
+      motions,
+      ([s, ps, t, o]) =>
+        inRange(s, S) &&
+        ps.length > 0 &&
+        ps.every(p => inRange(p, PARTIES.length)) &&
+        inRange(t, T) &&
+        inRange(o, OUTCOMES.length),
+    ),
+  ).toEqual([])
+  expect(badRows(votes, ([s, o, t]) => inRange(s, S) && inRange(o, OUTCOMES.length) && inRange(t, T))).toEqual([])
+  expect(
+    badRows(
+      disrupt,
+      ([s, ty, m, p, t]) =>
+        inRange(s, S) &&
+        inRange(ty, DISRUPT_TYPES.length) &&
+        (m === -1 || inRange(m, M)) &&
+        (p === -1 || inRange(p, PARTIES.length)) &&
+        inRange(t, T),
+    ),
+  ).toEqual([])
+  expect(badRows(members, m => inRange(m.party, PARTIES.length) && [-1, 0, 1].includes(m.gender))).toEqual([])
+})
+
+test('profile URLs are unique, so no prerendered page overwrites another', () => {
+  const slugs = people.map(p => p.slug)
+  expect(slugs.filter((s, i) => slugs.indexOf(s) !== i)).toEqual([])
+  expect(slugs.filter(s => !s)).toEqual([])
+  expect(new Set(PARTY_SLUGS).size).toBe(PARTY_SLUGS.length)
+})
+
+test('session durations are plausible (a typo in the session list once made one 16 hours long)', () => {
+  expect(badRows(sessions, s => s.dur === null || (s.dur > 0 && s.dur <= 12 * 60))).toEqual([])
+})
+
+test('the current council has one seat per member and one Oberbürgermeister', () => {
+  expect(council.length).toBeGreaterThan(50)
+  expect(new Set(council.map(s => s.name)).size).toBe(council.length)
+  expect(council.filter(s => s.role === 'Oberbürgermeister')).toHaveLength(1)
+  expect(council.filter(s => s.person !== null).length / council.length).toBeGreaterThan(0.9)
+})
+
+test('Ratsmitglieder without a Wortmeldung have a profile, a Wahlperiode and no speech rows', () => {
+  const spoke = new Set(speech.map(r => r[1]))
+  const silent = [...members.keys()].filter(m => silentWps[m].length)
+  expect(silent.length).toBeGreaterThan(0)
+  expect(badRows(silent, m => !spoke.has(m) && !members[m].sb)).toEqual([])
+  expect(badRows(silent, m => silentWps[m].every(w => (WPS as readonly string[]).includes(w)))).toEqual([])
+  const listed = (m: number) => spoke.has(m) || silentWps[m].length > 0 || disrupt.some(r => r[2] === m)
+  expect(badRows([...members.keys()], listed)).toEqual([])
+})

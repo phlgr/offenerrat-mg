@@ -1,5 +1,14 @@
 import raw from './data/rat.json'
 
+const undoDelta = (d: number[]): number[] => {
+  if (!d.length) return []
+  const out = [d[0]]
+  for (let i = 1; i < d.length; i++) out.push(out[i - 1] + d[i])
+  return out
+}
+const unzip = (cols: unknown[][]): unknown[][] =>
+  Array.from({ length: cols[0]?.length ?? 0 }, (_, i) => cols.map(c => c[i]))
+
 export type Session = {
   date: string
   year: number
@@ -13,6 +22,8 @@ export type Session = {
 export type Member = { name: string; party: number; gender: -1 | 0 | 1; sb: boolean }
 
 export const GREMIEN = raw.gremien as [number, string][]
+export const RAT_KGRNR = 83
+export const RAT_INDEX = GREMIEN.findIndex(([kgrnr]) => kgrnr === RAT_KGRNR)
 export const GREMIUM_NAMES = GREMIEN.map(g => g[1])
 export const PARTIES: string[] = raw.parties
 export const OUTCOMES: string[] = raw.outcomes
@@ -28,7 +39,15 @@ export const WP_LABEL: Record<string, string> = {
   XI: 'XI · seit 2025',
 }
 
-export const sessions: Session[] = raw.sessions.map(([d, wp, dur, words, prot, pdf, g]) => ({
+export const sessions: Session[] = unzip([
+  raw.sessions.d,
+  raw.sessions.wp,
+  raw.sessions.dur,
+  raw.sessions.w,
+  raw.sessions.prot,
+  raw.sessions.pdf,
+  raw.sessions.g,
+]).map(([d, wp, dur, words, prot, pdf, g]) => ({
   date: d as string,
   year: Number((d as string).slice(0, 4)),
   wp: wp as string,
@@ -53,17 +72,35 @@ export const members: Member[] = raw.members.map(([n, p, g, sb]) => ({
   sb: sb === 1,
 }))
 
-export const speech = raw.speech as [session: number, member: number, topic: number, page: number][]
-export const motions = raw.motions as [session: number, parties: number[], topic: number, outcome: number][]
-export const votes = raw.votes as [session: number, outcome: number, topic: number][]
-export const disrupt = raw.disrupt as [
+export const speech = unzip([undoDelta(raw.speech.s), raw.speech.m, raw.speech.t, raw.speech.p]) as [
   session: number,
-  type: number,
   member: number,
-  party: number,
   topic: number,
   page: number,
 ][]
+export const motions = unzip([undoDelta(raw.motions.s), raw.motions.p, raw.motions.t, raw.motions.o]) as [
+  session: number,
+  parties: number[],
+  topic: number,
+  outcome: number,
+][]
+export const votes = unzip([undoDelta(raw.votes.s), raw.votes.o, raw.votes.t]) as [
+  session: number,
+  outcome: number,
+  topic: number,
+][]
+export const disrupt = unzip([
+  undoDelta(raw.disrupt.s),
+  raw.disrupt.ty,
+  raw.disrupt.m,
+  raw.disrupt.p,
+  raw.disrupt.t,
+  raw.disrupt.pg,
+]) as [session: number, type: number, member: number, party: number, topic: number, page: number][]
+
+// Wahlperioden in which a Ratsmitglied without any Wortmeldung sat in the Rat (from the attendance lists)
+export const silentWps: string[][] = members.map(() => [])
+raw.silent.m.forEach((m, i) => silentWps[m].push(raw.silent.wp[i]))
 
 export const YEARS = [...new Set(sessions.map(s => s.year))].sort((a, b) => a - b)
 export const FIRST_DATE = sessions.reduce((a, s) => (s.date < a ? s.date : a), sessions[0].date)
@@ -119,3 +156,12 @@ export const partyWps: Set<string>[] = PARTIES.map(() => new Set<string>())
 for (const [s, m] of speech) partyWps[members[m].party].add(sessions[s].wp)
 for (const [s, ps] of motions) for (const p of ps) partyWps[p].add(sessions[s].wp)
 for (const [s, , , p] of disrupt) if (p >= 0) partyWps[p].add(sessions[s].wp)
+
+export type Seat = { name: string; party: number; role: string; person: number | null }
+const personByName = new Map(people.map((p, i) => [p.name, i]))
+export const council: Seat[] = (raw.council as [string, number, string][]).map(([name, party, role]) => ({
+  name,
+  party,
+  role,
+  person: personByName.get(name) ?? null,
+}))

@@ -7,6 +7,18 @@ const years = (rows: typeof speech) => {
   return ys.length ? (Math.min(...ys) === Math.max(...ys) ? `${ys[0]}` : `${Math.min(...ys)}–${Math.max(...ys)}`) : ''
 }
 
+// absolute URL of the deployed site, set by the Pages workflow; previews need an absolute image URL
+const SITE_URL: string | undefined = import.meta.env.VITE_SITE_URL
+const image = SITE_URL
+  ? [
+      { property: 'og:image', content: new URL('og.png', SITE_URL).href },
+      { property: 'og:image:width', content: '1200' },
+      { property: 'og:image:height', content: '630' },
+      { property: 'og:image:alt', content: 'Wortmeldungen je Jahr und Fraktion im Rat Mönchengladbach seit 2003' },
+      { name: 'twitter:card', content: 'summary_large_image' },
+    ]
+  : []
+
 export function meta(title: string, description: string) {
   return [
     { title },
@@ -15,6 +27,7 @@ export function meta(title: string, description: string) {
     { property: 'og:description', content: description },
     { property: 'og:type', content: 'website' },
     { property: 'og:site_name', content: SITE },
+    ...image,
   ]
 }
 
@@ -29,6 +42,11 @@ export function memberMeta(person: Person) {
     ),
   ]
   const parties = (order.length ? order : person.ids.map(id => members[id].party)).map(p => PARTIES[p]).join(' → ')
+  if (!rows.length)
+    return meta(
+      `${person.name} · ${SITE}`,
+      `${person.name} (${parties}), Ratsmitglied der Stadt Mönchengladbach ohne Wortmeldung in den öffentlichen Niederschriften von Rat und Ausschüssen.`,
+    )
   return meta(
     `${person.name} · ${SITE}`,
     `${person.name} (${parties}${members[person.ids[0]].sb ? ', sachkundige Bürger*in' : ''}) in Rat und Ausschüssen der Stadt Mönchengladbach: ${nf.format(rows.length)} Wortmeldungen ${years(rows)}, Gremien, Themen, Störfeuer und ähnliche Profile – ausgewertet aus den öffentlichen Niederschriften.`,

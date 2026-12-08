@@ -19,12 +19,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      # installs the toolchain pinned in mise.toml (bun)
       - uses: jdx/mise-action@v2
       - run: bun install --frozen-lockfile
       - run: bunx oxfmt --check
       - run: bunx oxlint -f github
       - run: bun run build
+        env:
+          VITE_SITE_URL: https://offenerrat.de/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist/client

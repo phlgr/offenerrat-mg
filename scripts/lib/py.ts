@@ -1,7 +1,3 @@
-/** The few Python semantics the pipeline relies on, so its results don't depend on which language runs it:
- * Unicode-aware regular expressions, whitespace handling, Counter ordering, difflib similarity and the
- * layout of Python's json.dump (the committed work/*.json files keep their formatting). */
-
 // Python's \w, \s and \d are Unicode-aware; JavaScript's are ASCII-only (\w) or slightly different (\s).
 const WORD = String.raw`\p{L}\p{N}_`
 const SPACE = String.raw`\t-\r\x1c-\x20\x85\xa0  -     　`
@@ -160,8 +156,6 @@ export function getOr<K, V>(m: Map<K, V>, k: K, make: () => V): V {
   return v
 }
 
-// --- difflib -------------------------------------------------------------------------------------
-
 /** difflib.SequenceMatcher(None, a, b).ratio() for strings */
 export function ratio(a: string, b: string): number {
   const total = a.length + b.length
@@ -244,8 +238,6 @@ export function closeMatch(word: string, possibilities: Iterable<string>, cutoff
   }
   return best?.[1]
 }
-
-// --- json ----------------------------------------------------------------------------------------
 
 /** json.dumps(v, ensure_ascii=False) with Python's default separators; Maps keep their key order */
 export function dumps(v: unknown): string {

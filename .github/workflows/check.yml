@@ -5,14 +5,30 @@ on:
     branches: [main]
   pull_request:
 
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   check:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      # installs the toolchain pinned in mise.toml (bun)
       - uses: jdx/mise-action@v2
       - run: bun install --frozen-lockfile
       - run: bunx oxfmt --check
       - run: bunx oxlint -f github
+      - run: bun test
       - run: bun run build
+      - name: Bundle budget
+        run: |
+          bun run budget
+          echo "Prerendered pages: $(find dist/client -name index.html | wc -l), total $(du -sh dist/client | cut -f1)" >> "$GITHUB_STEP_SUMMARY"
+      - name: Cache Playwright browser
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+      - run: bunx playwright install --with-deps chromium-headless-shell
+      - name: Smoke test every prerendered page
+        run: bun run smoke

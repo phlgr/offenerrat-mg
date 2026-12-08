@@ -1,7 +1,9 @@
+import { useNavigate, useSearch } from '@tanstack/react-router'
 import { useMemo, useState } from 'react'
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts'
 
 import { TimeFilter } from '@/components/FilterBar'
+import { PartyTopicTrends } from '@/components/Insights'
 import {
   BarRow,
   Dot,
@@ -15,6 +17,7 @@ import {
   Segmented,
   SourceLink,
   TopicBars,
+  WortmeldungenHead,
 } from '@/components/Shared'
 import { Badge } from '@/components/ui/badge'
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart'
@@ -30,11 +33,15 @@ import {
   partyColor,
   partyWps,
   sessions,
+  silentWps,
   speech,
+  WP_SPAN,
 } from '@/data'
 import { inRange } from '@/filters'
 import { useDashboardFilters } from '@/hooks/dashboard'
-import { fmtDate, fmtPct, focusTopic, nf, spanLabel, topicCounts, yearSpan } from '@/stats'
+import { useHydrated } from '@/hooks/hydrated'
+import { cn } from '@/lib/utils'
+import { fmtDate, fmtPct, focusTopic, nf, pf, spanLabel, topicCounts, yearSpan } from '@/stats'
 import { axis } from '@/ui'
 
 const OUTCOME_GROUP = (o: number) => (o <= 1 ? 'angenommen' : o === 2 ? 'abgelehnt' : 'ohne Entscheidung')
@@ -48,6 +55,15 @@ export function PartyPage({ p }: { p: number }) {
   const [f, setF] = useDashboardFilters()
   const [metric, setMetric] = useState<'speech' | 'motions'>('speech')
   const color = partyColor(p)
+  const search = useSearch({ from: '/fraktion/$slug' })
+  const fewest = useHydrated() && search.sortierung === 'wenigste'
+  const navigate = useNavigate({ from: '/fraktion/$slug' })
+  const toggleSort = () =>
+    void navigate({
+      search: prev => ({ ...prev, sortierung: fewest ? undefined : 'wenigste' }),
+      replace: true,
+      resetScroll: false,
+    })
 
   const d = useMemo(() => {
     const sOk = sessions.map(s => inRange(f, s.date) && partyWps[p].has(s.wp))
@@ -77,8 +93,21 @@ export function PartyPage({ p }: { p: number }) {
         span: yearSpan(rows.map(r => r[0])),
         focus: focusTopic(topicCounts(rows), partyCounts),
         dis: dis.get(m) ?? 0,
+        quiet: [] as string[],
       }))
       .sort((a, b) => b.n - a.n)
+    // Ratsmitglieder of this Fraktion without any Wortmeldung, seated in a Wahlperiode that overlaps the filter
+    const silent = members
+      .map((mem, m) => ({
+        m,
+        n: 0,
+        span: null,
+        focus: null,
+        dis: 0,
+        quiet: mem.party === p ? silentWps[m].filter(w => WP_SPAN[w][0] <= f.to && WP_SPAN[w][1] >= f.from) : [],
+      }))
+      .filter(r => r.quiet.length > 0)
+      .sort((a, b) => members[a.m].name.localeCompare(members[b.m].name, 'de'))
     const decided = mo.filter(r => r[3] <= 2)
     const outcome = new Map<string, number>()
     for (const r of mo) {
@@ -90,11 +119,13 @@ export function PartyPage({ p }: { p: number }) {
     const disByType = DISRUPT_TYPES.map((_, i) => di.filter(r => r[1] === i).length)
     return {
       sp,
+      allSp,
       mo,
       di,
       span,
       perYear: [...perYear.values()],
       people,
+      list: [...people, ...silent],
       partyCounts,
       allCounts: topicCounts(allSp),
       moCounts: topicCounts(mo),
@@ -109,6 +140,7 @@ export function PartyPage({ p }: { p: number }) {
     }
   }, [p, f])
 
+  const list = fewest ? [...d.list].reverse() : d.list
   const maxPartner = Math.max(1, ...d.partners.map(x => x[1]))
   const maxDis = Math.max(1, ...d.disByType)
   const outcomeTotal = [...d.outcome.values()].reduce((a, b) => a + b, 0)
@@ -180,34 +212,44 @@ export function PartyPage({ p }: { p: number }) {
         </Section>
       </Grid>
 
+      <PartyTopicTrends own={d.sp} all={d.allSp} color={color} name={PARTIES[p]} />
+
       <Section
         title="Mitglieder"
-        description={`Alle Mitglieder mit Wortmeldung für die Fraktion ${PARTIES[p]} in Rat oder Ausschüssen (sB = sachkundige Bürgerin / sachkundiger Bürger). Schwerpunkt = Thema, das bei der Person deutlich häufiger vorkommt als in der Fraktion. Klick öffnet das Profil`}
+        description={`Alle Mitglieder mit Wortmeldung für die Fraktion ${PARTIES[p]} in Rat oder Ausschüssen, danach Ratsmitglieder ohne Wortmeldung (sB = sachkundige Bürgerin / sachkundiger Bürger). Schwerpunkt = Thema, das bei der Person deutlich häufiger vorkommt als in der Fraktion. Klick öffnet das Profil`}
       >
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>#</TableHead>
               <TableHead>Name</TableHead>
-              <TableHead className="text-right">Wortmeldungen</TableHead>
-              <TableHead>Schwerpunkt</TableHead>
-              <TableHead className="text-right">Störfeuer</TableHead>
-              <TableHead>aktiv</TableHead>
+              <WortmeldungenHead fewest={fewest} onToggle={toggleSort} />
+              <TableHead className="hidden text-right sm:table-cell" title={`Anteil an den Wortmeldungen der Fraktion`}>
+                Anteil
+              </TableHead>
+              <TableHead className="hidden sm:table-cell">Schwerpunkt</TableHead>
+              <TableHead className="hidden text-right sm:table-cell">Störfeuer</TableHead>
+              <TableHead className="hidden sm:table-cell">aktiv</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
-            {d.people.map((r, i) => (
+            {list.map(r => (
               <TableRow key={r.m}>
-                <TableCell className="text-muted-foreground tabular-nums">{i + 1}</TableCell>
-                <TableCell>
-                  <MemberLink m={r.m} party={false} />
+                <TableCell className="whitespace-normal">
+                  <MemberLink m={r.m} party={false} dot={false} />
                 </TableCell>
-                <TableCell className="text-right tabular-nums">{r.n}</TableCell>
-                <TableCell className="whitespace-normal text-muted-foreground">
+                <TableCell className={cn('text-right tabular-nums', r.n === 0 && 'text-muted-foreground')}>
+                  {nf.format(r.n)}
+                </TableCell>
+                <TableCell className="hidden text-right text-muted-foreground tabular-nums sm:table-cell">
+                  {d.sp.length ? pf.format(r.n / d.sp.length) : '–'}
+                </TableCell>
+                <TableCell className="hidden whitespace-normal text-muted-foreground sm:table-cell">
                   {r.focus === null ? '–' : TOPICS[r.focus]}
                 </TableCell>
-                <TableCell className="text-right tabular-nums">{r.dis || ''}</TableCell>
-                <TableCell className="text-muted-foreground tabular-nums">{spanLabel(r.span)}</TableCell>
+                <TableCell className="hidden text-right tabular-nums sm:table-cell">{r.dis || ''}</TableCell>
+                <TableCell className="hidden text-muted-foreground tabular-nums sm:table-cell">
+                  {r.quiet.length ? `WP ${r.quiet.join(', ')}` : spanLabel(r.span)}
+                </TableCell>
               </TableRow>
             ))}
           </TableBody>
@@ -275,7 +317,7 @@ export function PartyPage({ p }: { p: number }) {
                 <TableHead>Datum</TableHead>
                 <TableHead>Thema</TableHead>
                 <TableHead>Ergebnis</TableHead>
-                <TableHead>mit</TableHead>
+                <TableHead className="hidden sm:table-cell">mit</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -284,14 +326,14 @@ export function PartyPage({ p }: { p: number }) {
                   <TableCell className="tabular-nums">
                     <SourceLink s={r[0]}>{fmtDate(sessions[r[0]].date)}</SourceLink>
                   </TableCell>
-                  <TableCell className="whitespace-normal text-muted-foreground">{TOPICS[r[2]]}</TableCell>
+                  <TableCell className="hyphens-auto whitespace-normal text-muted-foreground">{TOPICS[r[2]]}</TableCell>
                   <TableCell>
-                    <Badge variant="outline" className="font-normal">
+                    <Badge variant="outline" className="h-auto font-normal whitespace-normal">
                       <Dot color={GROUP_COLOR[OUTCOME_GROUP(r[3])]} className="size-2" />
                       {OUTCOMES[r[3]]}
                     </Badge>
                   </TableCell>
-                  <TableCell>
+                  <TableCell className="hidden sm:table-cell">
                     <div className="flex flex-wrap gap-1">
                       {r[1]
                         .filter(q => q !== p)

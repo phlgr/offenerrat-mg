@@ -24,7 +24,7 @@ import {
 import type { Filtered, Filters } from '@/filters'
 import { cn } from '@/lib/utils'
 import { fmtDate, fmtPct, focusTopic, substantive, topicCounts } from '@/stats'
-import { axis, memberLink } from '@/ui'
+import { axis, memberLink, seqCell, seqInk } from '@/ui'
 
 import { BarRow, Dot, Legend, Note, SbMark, Section, Segmented, SourceLink } from './Shared'
 
@@ -164,12 +164,10 @@ export function TopicProfile({ d, f, set }: { d: Filtered; f: Filters; set: SetF
                     title={`${PARTIES[p]} · ${TOPICS[i]}: ${mat[p][i]} (${fmtPct(share)}; alle Fraktionen ${fmtPct(avg[j])})`}
                     className={cn(
                       'flex h-7 items-center justify-center rounded tabular-nums transition-[filter] hover:brightness-95',
+                      seqInk,
                       focus && 'font-bold ring-2 ring-foreground ring-inset',
                     )}
-                    style={{
-                      background: `color-mix(in oklab, var(--seq1) ${Math.round(k * 100)}%, var(--seq0))`,
-                      color: k > 0.55 ? '#fff' : 'var(--foreground)',
-                    }}
+                    style={seqCell(k)}
                   >
                     {Math.round(share * 100)}
                   </button>
@@ -352,7 +350,7 @@ export function Gender({ d, f, set }: { d: Filtered; f: Filters; set: SetF }) {
           <BarChart data={years} stackOffset="expand" margin={{ left: 0, right: 4, top: 4 }}>
             <CartesianGrid {...axis.grid} />
             <XAxis dataKey="year" {...axis.x} interval="preserveStartEnd" />
-            <YAxis {...axis.y} tickFormatter={v => `${Math.round(v * 100)}%`} />
+            <YAxis {...axis.y} width={44} tickFormatter={v => `${Math.round(v * 100)}%`} />
             <ChartTooltip
               cursor={{ fill: 'var(--muted)' }}
               content={<ChartTooltipContent labelFormatter={yearLabel} />}
@@ -445,7 +443,7 @@ export function VoteOutcomes({ d }: { d: Filtered }) {
         <BarChart data={data} stackOffset="expand" margin={{ left: 0, right: 4, top: 4 }}>
           <CartesianGrid {...axis.grid} />
           <XAxis dataKey="year" {...axis.x} interval="preserveStartEnd" />
-          <YAxis {...axis.y} tickFormatter={v => `${Math.round(v * 100)}%`} />
+          <YAxis {...axis.y} width={44} tickFormatter={v => `${Math.round(v * 100)}%`} />
           <ChartTooltip
             cursor={{ fill: 'var(--muted)' }}
             content={<ChartTooltipContent labelFormatter={yearLabel} />}
@@ -508,7 +506,7 @@ export function MotionSuccess({ d }: { d: Filtered }) {
                   {PARTIES[s.p]}
                 </span>
               </TableCell>
-              <TableCell className="w-2/5">
+              <TableCell className="w-1/3 sm:w-2/5">
                 <div className="flex items-center gap-1.5">
                   <div
                     className="h-2.5 min-w-1 rounded-sm"
@@ -518,7 +516,7 @@ export function MotionSuccess({ d }: { d: Filtered }) {
                 </div>
               </TableCell>
               <TableCell className="text-right font-semibold tabular-nums">{s.dec ? fmtPct(s.rate) : '–'}</TableCell>
-              <TableCell className="text-right text-xs text-muted-foreground tabular-nums">
+              <TableCell className="text-right text-xs whitespace-normal text-muted-foreground tabular-nums">
                 {s.solo ? `${fmtPct(s.soloRate)} (n=${s.solo})` : '–'}
               </TableCell>
             </TableRow>
@@ -568,15 +566,17 @@ export function MemberTable({ d }: { d: Filtered }) {
             <TableHead>#</TableHead>
             <TableHead>Name</TableHead>
             <TableHead className="text-right">Wortm.</TableHead>
-            <TableHead>Schwerpunkt</TableHead>
-            <TableHead className="text-right">Störf.</TableHead>
+            <TableHead className="hidden sm:table-cell">Schwerpunkt</TableHead>
+            <TableHead className="text-right" title="Störfeuer-Ereignisse">
+              Störf.
+            </TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
           {rows.map((r, i) => (
             <TableRow key={r.mm}>
               <TableCell className="text-muted-foreground tabular-nums">{i + 1}</TableCell>
-              <TableCell>
+              <TableCell className="whitespace-normal">
                 <span className="inline-flex items-center gap-1.5" title={PARTIES[members[r.mm].party]}>
                   <Dot color={partyColor(members[r.mm].party)} className="size-2" />
                   <Link className="font-medium underline-offset-4 hover:underline" {...memberLink(r.mm)}>
@@ -592,10 +592,13 @@ export function MemberTable({ d }: { d: Filtered }) {
                     </>
                   )}{' '}
                   · {r.span}
+                  {r.top !== '–' && <span className="sm:hidden"> · {r.top}</span>}
                 </div>
               </TableCell>
               <TableCell className="text-right tabular-nums">{r.n}</TableCell>
-              <TableCell className="min-w-32 whitespace-normal text-muted-foreground">{r.top}</TableCell>
+              <TableCell className="hidden min-w-32 whitespace-normal text-muted-foreground sm:table-cell">
+                {r.top}
+              </TableCell>
               <TableCell className="text-right tabular-nums">{r.dis || ''}</TableCell>
             </TableRow>
           ))}
@@ -603,7 +606,7 @@ export function MemberTable({ d }: { d: Filtered }) {
       </Table>
       <Note className="mt-3">
         Mitglieder werden über die Anwesenheitslisten der Protokolle erkannt, Gleichnamige bleiben getrennt.{' '}
-        <Link className="font-medium text-foreground underline-offset-4 hover:underline" to="/mitglieder">
+        <Link className="font-medium text-foreground underline-offset-4 hover:underline" to="/mitglieder/">
           Alle Mitglieder &amp; Fraktionen →
         </Link>
       </Note>

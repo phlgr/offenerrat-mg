@@ -1,8 +1,10 @@
 import { Link } from '@tanstack/react-router'
+import { ArrowDown, ArrowUp } from 'lucide-react'
 import type { ReactNode } from 'react'
 
 import { Badge } from '@/components/ui/badge'
-import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { TableHead } from '@/components/ui/table'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { PARTIES, TOPICS, gremiumOf, partyColor, members, minutesUrl, sessions } from '@/data'
 import { cn } from '@/lib/utils'
@@ -37,25 +39,45 @@ export function PartyChip({ p, link = true, children }: { p: number; link?: bool
   )
 }
 
-export function MemberLink({ m, party = true }: { m: number; party?: boolean }) {
+export function MemberLink({ m, party = true, dot = true }: { m: number; party?: boolean; dot?: boolean }) {
   return (
     <Link
       className="inline-flex items-center gap-1.5 font-medium underline-offset-4 hover:underline"
       {...memberLink(m)}
     >
-      <Dot color={partyColor(members[m].party)} className="size-2" />
-      {members[m].name}
-      {party && <span className="text-xs font-normal text-muted-foreground">{PARTIES[members[m].party]}</span>}
-      {members[m].sb && <SbMark />}
+      {dot && <Dot color={partyColor(members[m].party)} className="size-2" />}
+      <span className="min-w-0">
+        {members[m].name}
+        {party && <span className="ml-1.5 text-xs font-normal text-muted-foreground">{PARTIES[members[m].party]}</span>}
+        {members[m].sb && <SbMark className="ml-1.5" />}
+      </span>
     </Link>
   )
 }
 
-export function SbMark() {
+/** Sortable "Wortmeldungen" column header shared by the people tables (most first, or fewest first) */
+export function WortmeldungenHead({ fewest, onToggle }: { fewest: boolean; onToggle: () => void }) {
+  return (
+    <TableHead className="text-right" aria-sort={fewest ? 'ascending' : 'descending'}>
+      <button
+        type="button"
+        onClick={onToggle}
+        title={fewest ? 'Meiste Wortmeldungen zuerst' : 'Wenigste Wortmeldungen zuerst'}
+        className="inline-flex items-center gap-1 rounded-sm hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+      >
+        <span className="sm:hidden">Wortm.</span>
+        <span className="hidden sm:inline">Wortmeldungen</span>
+        {fewest ? <ArrowUp className="size-3.5" /> : <ArrowDown className="size-3.5" />}
+      </button>
+    </TableHead>
+  )
+}
+
+export function SbMark({ className }: { className?: string }) {
   return (
     <abbr
       title="sachkundige Bürgerin / sachkundiger Bürger: sitzt für die Fraktion in Ausschüssen, nicht im Rat"
-      className="text-xs font-normal text-muted-foreground no-underline"
+      className={cn('text-xs font-normal text-muted-foreground no-underline', className)}
     >
       sB
     </abbr>
@@ -111,11 +133,20 @@ export function Section({
 }) {
   return (
     <Card className={cn('min-w-0', className)}>
-      <CardHeader>
-        <CardTitle>{title}</CardTitle>
-        {description && <CardDescription className="text-xs">{description}</CardDescription>}
-        {action && <CardAction>{action}</CardAction>}
-      </CardHeader>
+      {action ? (
+        <CardHeader className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
+          <div className="flex min-w-0 flex-[1_1_16rem] flex-col gap-1">
+            <CardTitle>{title}</CardTitle>
+            {description && <CardDescription className="text-xs">{description}</CardDescription>}
+          </div>
+          {action}
+        </CardHeader>
+      ) : (
+        <CardHeader>
+          <CardTitle>{title}</CardTitle>
+          {description && <CardDescription className="text-xs">{description}</CardDescription>}
+        </CardHeader>
+      )}
       <CardContent className="min-w-0">{children}</CardContent>
     </Card>
   )
@@ -335,7 +366,7 @@ export function PageHero({
     <div className="flex flex-wrap items-end justify-between gap-4">
       <div className="flex min-w-0 flex-col gap-2">
         <Link
-          to="/mitglieder"
+          to="/mitglieder/"
           className="text-xs font-medium tracking-wide text-muted-foreground uppercase hover:text-foreground"
         >
           ← {eyebrow}

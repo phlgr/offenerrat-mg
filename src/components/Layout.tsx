@@ -2,6 +2,7 @@ import { HeadContent, Link, Outlet, Scripts, useLocation } from '@tanstack/react
 import { Landmark, Monitor, Moon, Sun } from 'lucide-react'
 import type { ReactNode } from 'react'
 
+import { QuickSearch } from '@/components/QuickSearch'
 import { Note, Section } from '@/components/Shared'
 import { Button } from '@/components/ui/button'
 import { themeScript, useTheme, type Theme } from '@/hooks/theme'
@@ -31,7 +32,7 @@ function NavLink({
   active,
   children,
 }: {
-  to: '/' | '/mitglieder' | '/methodik'
+  to: '/' | '/mitglieder/' | '/methodik/'
   active: boolean
   children: ReactNode
 }) {
@@ -55,24 +56,29 @@ export function Layout() {
   return (
     <div className="min-h-svh">
       <header className="sticky top-0 z-20 border-b bg-background/85 backdrop-blur supports-[backdrop-filter]:bg-background/70">
-        <nav className="mx-auto flex h-14 max-w-6xl items-center gap-1 px-4">
-          <Link to="/" className="mr-auto flex items-center gap-2 font-semibold tracking-tight">
+        <nav className="mx-auto flex h-14 max-w-6xl items-center gap-0.5 px-3 sm:gap-1 sm:px-4">
+          <Link
+            to="/"
+            aria-label="Offener Rat Mönchengladbach, Übersicht"
+            className="mr-auto flex shrink-0 items-center gap-2 font-semibold tracking-tight"
+          >
             <span className="flex size-7 items-center justify-center rounded-md bg-primary text-primary-foreground">
               <Landmark className="size-4" />
             </span>
-            <span className="hidden sm:inline">Offener Rat Mönchengladbach</span>
-            <span className="sm:hidden">Offener Rat MG</span>
+            <span className="hidden md:inline">Offener Rat Mönchengladbach</span>
+            <span className="hidden sm:inline md:hidden">Offener Rat MG</span>
           </Link>
           <NavLink to="/" active={path === '/'}>
             Übersicht
           </NavLink>
-          <NavLink to="/mitglieder" active={membersActive}>
+          <NavLink to="/mitglieder/" active={membersActive}>
             <span className="hidden sm:inline">Mitglieder &amp; Fraktionen</span>
             <span className="sm:hidden">Mitglieder</span>
           </NavLink>
-          <NavLink to="/methodik" active={path === '/methodik'}>
+          <NavLink to="/methodik/" active={/^\/methodik\/?$/.test(path)}>
             Methodik
           </NavLink>
+          <QuickSearch />
           <ThemeToggle />
         </nav>
       </header>
@@ -88,7 +94,7 @@ export function NotFound() {
     <Section title="Seite nicht gefunden">
       <Note>
         Diese Seite, Person oder Fraktion gibt es in den Daten nicht.{' '}
-        <Link className="font-medium text-foreground underline underline-offset-4" to="/mitglieder">
+        <Link className="font-medium text-foreground underline underline-offset-4" to="/mitglieder/">
           Zur Übersicht aller Mitglieder
         </Link>
       </Note>

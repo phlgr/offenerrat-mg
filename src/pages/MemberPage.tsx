@@ -1,3 +1,4 @@
+import { Link } from '@tanstack/react-router'
 import { ArrowRight } from 'lucide-react'
 import { Fragment, useMemo } from 'react'
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts'
@@ -20,6 +21,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import {
   DISRUPT_TYPES,
   PARTIES,
+  council,
   TOPICS,
   disrupt,
   gremiumOf,
@@ -29,6 +31,7 @@ import {
   people,
   personOf,
   sessions,
+  silentWps,
   speech,
   type Person,
 } from '@/data'
@@ -64,102 +67,102 @@ const profiles = (() => {
     .map(([pi, c]) => ({ pi, vec: shares(c) }))
 })()
 
+function profile(person: Person) {
+  const ids = person.ids
+  const sp = speech.filter(r => ids.includes(r[1]))
+  const di = disrupt.filter(r => ids.includes(r[2]))
+  const counts = topicCounts(sp)
+  const byParty = ids
+    .map(id => {
+      const mine = sp.filter(r => r[1] === id)
+      const span = yearSpan(mine.map(r => r[0]))
+      const inSpan = (s: number) => span !== null && sessions[s].year >= span[0] && sessions[s].year <= span[1]
+      const p = members[id].party
+      const cnt = new Map<number, number>()
+      for (const [s, m] of speech) if (members[m].party === p && inSpan(s)) cnt.set(m, (cnt.get(m) ?? 0) + 1)
+      const ranked = [...cnt.entries()].sort((a, b) => b[1] - a[1])
+      const dates = mine.map(r => sessions[r[0]].date).sort()
+      return {
+        id,
+        p,
+        n: mine.length,
+        span,
+        first: dates[0],
+        last: dates[dates.length - 1],
+        rank: ranked.findIndex(([m]) => m === id) + 1,
+        of: ranked.length,
+      }
+    })
+    .sort((a, b) => (a.first ?? '').localeCompare(b.first ?? ''))
+  const main = [...byParty].sort((a, b) => b.n - a.n)[0]
+  const mainSpan = main.span
+  const partyBase = topicCounts(
+    speech.filter(
+      ([s, m]) =>
+        members[m].party === main.p &&
+        mainSpan !== null &&
+        sessions[s].year >= mainSpan[0] &&
+        sessions[s].year <= mainSpan[1],
+    ),
+  )
+  const span = yearSpan(sp.map(r => r[0]))
+  const spokeIn = new Set(sp.map(r => r[0]))
+  const byGremium = new Map<number, { n: number; ses: Set<number> }>()
+  for (const [s] of sp) {
+    const g = byGremium.get(sessions[s].gremium) ?? { n: 0, ses: new Set<number>() }
+    g.n++
+    g.ses.add(s)
+    byGremium.set(sessions[s].gremium, g)
+  }
+  const gremien = [...byGremium.entries()].map(([g, v]) => ({ g, n: v.n, ses: v.ses.size })).sort((a, b) => b.n - a.n)
+  const withMinutes = sessions.filter(
+    s => s.hasMinutes && byGremium.has(s.gremium) && span && s.year >= span[0] && s.year <= span[1],
+  ).length
+  const years = span ? Array.from({ length: span[1] - span[0] + 1 }, (_, i) => span[0] + i) : []
+  const rows = new Map<number, Record<string, number>>(years.map(y => [y, { year: y }]))
+  for (const [s, m] of sp) {
+    const r = rows.get(sessions[s].year)!
+    const k = PARTIES[members[m].party]
+    r[k] = (r[k] ?? 0) + 1
+  }
+  const recent = [...spokeIn]
+    .sort((a, b) => sessions[b].date.localeCompare(sessions[a].date))
+    .slice(0, 12)
+    .map(s => {
+      const pages = new Map<number, Set<number>>()
+      for (const r of sp) if (r[0] === s) pages.set(r[2], (pages.get(r[2]) ?? new Set()).add(r[3]))
+      return { s, topics: [...pages.entries()].map(([t, ps]) => ({ t, pages: [...ps].sort((a, b) => a - b) })) }
+    })
+  const me = people.indexOf(person)
+  const mine = profiles.find(p => p.pi === me)
+  const similar = mine
+    ? profiles
+        .filter(p => p.pi !== me)
+        .map(p => ({ pi: p.pi, sim: cosine(mine.vec, p.vec) }))
+        .sort((a, b) => b.sim - a.sim)
+        .slice(0, 5)
+    : []
+  return {
+    sp,
+    di,
+    counts,
+    byParty,
+    main,
+    partyBase,
+    span,
+    spokeIn,
+    withMinutes,
+    gremien,
+    perYear: [...rows.values()],
+    recent,
+    similar,
+  }
+}
+
 export function MemberPage({ person }: { person: Person }) {
   const ids = person.ids
-  const d = useMemo(() => {
-    const sp = speech.filter(r => ids.includes(r[1]))
-    const di = disrupt.filter(r => ids.includes(r[2]))
-    const counts = topicCounts(sp)
-    const byParty = ids
-      .map(id => {
-        const mine = sp.filter(r => r[1] === id)
-        const span = yearSpan(mine.map(r => r[0]))
-        const inSpan = (s: number) => span !== null && sessions[s].year >= span[0] && sessions[s].year <= span[1]
-        const p = members[id].party
-        const cnt = new Map<number, number>()
-        for (const [s, m] of speech) if (members[m].party === p && inSpan(s)) cnt.set(m, (cnt.get(m) ?? 0) + 1)
-        const ranked = [...cnt.entries()].sort((a, b) => b[1] - a[1])
-        const dates = mine.map(r => sessions[r[0]].date).sort()
-        return {
-          id,
-          p,
-          n: mine.length,
-          span,
-          first: dates[0],
-          last: dates[dates.length - 1],
-          rank: ranked.findIndex(([m]) => m === id) + 1,
-          of: ranked.length,
-        }
-      })
-      .sort((a, b) => (a.first ?? '').localeCompare(b.first ?? ''))
-    const main = [...byParty].sort((a, b) => b.n - a.n)[0]
-    const mainSpan = main.span
-    const partyBase = topicCounts(
-      speech.filter(
-        ([s, m]) =>
-          members[m].party === main.p &&
-          mainSpan !== null &&
-          sessions[s].year >= mainSpan[0] &&
-          sessions[s].year <= mainSpan[1],
-      ),
-    )
-    const span = yearSpan(sp.map(r => r[0]))
-    const spokeIn = new Set(sp.map(r => r[0]))
-    const byGremium = new Map<number, { n: number; ses: Set<number> }>()
-    for (const [s] of sp) {
-      const g = byGremium.get(sessions[s].gremium) ?? { n: 0, ses: new Set<number>() }
-      g.n++
-      g.ses.add(s)
-      byGremium.set(sessions[s].gremium, g)
-    }
-    const gremien = [...byGremium.entries()].map(([g, v]) => ({ g, n: v.n, ses: v.ses.size })).sort((a, b) => b.n - a.n)
-    const withMinutes = sessions.filter(
-      s => s.hasMinutes && byGremium.has(s.gremium) && span && s.year >= span[0] && s.year <= span[1],
-    ).length
-    const years = span ? Array.from({ length: span[1] - span[0] + 1 }, (_, i) => span[0] + i) : []
-    const rows = new Map<number, Record<string, number>>(years.map(y => [y, { year: y }]))
-    for (const [s, m] of sp) {
-      const r = rows.get(sessions[s].year)!
-      const k = PARTIES[members[m].party]
-      r[k] = (r[k] ?? 0) + 1
-    }
-    const recent = [...spokeIn]
-      .sort((a, b) => sessions[b].date.localeCompare(sessions[a].date))
-      .slice(0, 12)
-      .map(s => {
-        const pages = new Map<number, Set<number>>()
-        for (const r of sp) if (r[0] === s) pages.set(r[2], (pages.get(r[2]) ?? new Set()).add(r[3]))
-        return { s, topics: [...pages.entries()].map(([t, ps]) => ({ t, pages: [...ps].sort((a, b) => a - b) })) }
-      })
-    const me = people.indexOf(person)
-    const mine = profiles.find(p => p.pi === me)
-    const similar = mine
-      ? profiles
-          .filter(p => p.pi !== me)
-          .map(p => ({ pi: p.pi, sim: cosine(mine.vec, p.vec) }))
-          .sort((a, b) => b.sim - a.sim)
-          .slice(0, 5)
-      : []
-    return {
-      sp,
-      di,
-      counts,
-      byParty,
-      main,
-      partyBase,
-      span,
-      spokeIn,
-      withMinutes,
-      gremien,
-      perYear: [...rows.values()],
-      recent,
-      similar,
-    }
-  }, [ids, person])
-
-  const parties = [...new Set(d.byParty.map(b => b.p))]
-  const color = partyColor(d.main.p)
-  const substantiveN = d.counts.reduce((a, v, i) => a + (substantive(i) ? v : 0), 0)
+  const d = useMemo(() => profile(person), [person])
+  const seat = council.find(c => c.person !== null && people[c.person] === person)
 
   return (
     <>
@@ -171,7 +174,7 @@ export function MemberPage({ person }: { person: Person }) {
               <PartyChip p={b.p}>
                 {PARTIES[b.p]}{' '}
                 <span className="text-muted-foreground">
-                  {b.first ? `${fmtMonth(b.first)}–${fmtMonth(b.last)}` : '–'}
+                  {b.first ? `${fmtMonth(b.first)}–${fmtMonth(b.last)}` : `WP ${silentWps[b.id].join(', ')}`}
                 </span>
               </PartyChip>
             </Fragment>
@@ -180,8 +183,42 @@ export function MemberPage({ person }: { person: Person }) {
             <span className="text-xs text-muted-foreground">Fraktion laut Protokoll, Zeitraum der Wortmeldungen</span>
           )}
         </div>
+        {seat && (
+          <Link
+            to="/mitglieder/"
+            className="inline-flex w-fit items-center gap-2 rounded-md text-sm text-muted-foreground hover:text-foreground"
+          >
+            <span aria-hidden className="size-2 rounded-full bg-emerald-600 dark:bg-emerald-400" />
+            Sitzt im aktuellen Rat
+            {seat.role !== 'Ratsmitglied' && <> als {seat.role}</>}
+            {seat.party >= 0 && (
+              <> · {seat.party === PARTIES.indexOf('Andere') ? 'fraktionslos' : PARTIES[seat.party]}</>
+            )}
+          </Link>
+        )}
       </PageHero>
 
+      {d.sp.length === 0 ? (
+        <Section title="Keine Wortmeldung">
+          <Note>
+            In den ausgewerteten Niederschriften von Rat und Ausschüssen ist keine Wortmeldung von {person.name}{' '}
+            verzeichnet. Als Ratsmitglied steht {person.name} auf den Anwesenheitslisten der Ratssitzungen in
+            Wahlperiode {[...new Set(ids.flatMap(id => silentWps[id]))].join(', ')}.
+          </Note>
+        </Section>
+      ) : (
+        <Speaking person={person} d={d} />
+      )}
+    </>
+  )
+}
+
+function Speaking({ person, d }: { person: Person; d: ReturnType<typeof profile> }) {
+  const parties = [...new Set(d.byParty.map(b => b.p))]
+  const color = partyColor(d.main.p)
+  const substantiveN = d.counts.reduce((a, v, i) => a + (substantive(i) ? v : 0), 0)
+  return (
+    <>
       <Kpis
         items={[
           [nf.format(d.sp.length), 'Wortmeldungen'],
@@ -262,7 +299,7 @@ export function MemberPage({ person }: { person: Person }) {
                   <TableCell className="whitespace-normal">
                     <div className="flex flex-wrap gap-x-3 gap-y-1">
                       {r.topics.map(({ t, pages }) => (
-                        <span key={t} className="inline-flex items-center gap-1.5 text-xs">
+                        <span key={t} className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs">
                           <Badge variant="secondary" className="font-normal">
                             {TOPICS[t]}
                           </Badge>
@@ -291,7 +328,7 @@ export function MemberPage({ person }: { person: Person }) {
               <TableBody>
                 {d.gremien.map(r => (
                   <TableRow key={r.g}>
-                    <TableCell className="whitespace-normal">{GREMIUM_NAMES[r.g]}</TableCell>
+                    <TableCell className="hyphens-auto whitespace-normal">{GREMIUM_NAMES[r.g]}</TableCell>
                     <TableCell className="text-right tabular-nums">{nf.format(r.n)}</TableCell>
                     <TableCell className="text-right tabular-nums">{nf.format(r.ses)}</TableCell>
                   </TableRow>
@@ -316,7 +353,7 @@ export function MemberPage({ person }: { person: Person }) {
                 <TableBody>
                   {d.similar.map(s => (
                     <TableRow key={s.pi}>
-                      <TableCell>
+                      <TableCell className="whitespace-normal">
                         <MemberLink m={mainId(people[s.pi].ids)} />
                       </TableCell>
                       <TableCell className="text-right tabular-nums">{fmtPct(s.sim)}</TableCell>
@@ -338,7 +375,7 @@ export function MemberPage({ person }: { person: Person }) {
                   <TableRow>
                     <TableHead>Datum</TableHead>
                     <TableHead>Was</TableHead>
-                    <TableHead>Thema</TableHead>
+                    <TableHead className="hidden sm:table-cell">Thema</TableHead>
                     <TableHead className="text-right">Quelle</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -348,8 +385,10 @@ export function MemberPage({ person }: { person: Person }) {
                     .map((r, i) => (
                       <TableRow key={i}>
                         <TableCell className="tabular-nums">{fmtDate(sessions[r[0]].date)}</TableCell>
-                        <TableCell>{DISRUPT_TYPES[r[1]]}</TableCell>
-                        <TableCell className="text-muted-foreground">{TOPICS[r[4]]}</TableCell>
+                        <TableCell className="hyphens-auto whitespace-normal">{DISRUPT_TYPES[r[1]]}</TableCell>
+                        <TableCell className="hidden whitespace-normal text-muted-foreground sm:table-cell">
+                          {TOPICS[r[4]]}
+                        </TableCell>
                         <TableCell className="text-right text-xs tabular-nums">
                           <SourceLink s={r[0]} page={r[5]} />
                         </TableCell>

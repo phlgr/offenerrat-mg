@@ -2,40 +2,58 @@ import { Link, useNavigate, useSearch } from '@tanstack/react-router'
 import { Search } from 'lucide-react'
 import { useMemo, useState } from 'react'
 
-import { ChipFilter, Dot, FilterField, Note, PartyChip, SbMark, Section } from '@/components/Shared'
+import { Council } from '@/components/Council'
+import { ChipFilter, Dot, Note, PartyChip, SbMark, Section, WortmeldungenHead } from '@/components/Shared'
+import { PartySwitches } from '@/components/Switches'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import {
+  GENDERS,
+  GENDER_LABEL,
   MAIN_PARTIES,
   PARTIES,
   PARTY_SLUGS,
   TOPICS,
   WPS,
   WP_LABEL,
+  genderColor,
   members,
   partyColor,
   people,
   personOf,
   sessions,
+  silentWps,
   speech,
 } from '@/data'
-import { focusTopic, nf, spanLabel, topicCounts, yearSpan } from '@/stats'
+import { useHydrated } from '@/hooks/hydrated'
+import { cn } from '@/lib/utils'
+import { focusTopic, nf, pf, spanLabel, topicCounts, yearSpan } from '@/stats'
 import { memberLink, partyLink } from '@/ui'
 
 function compute(wps: string[]) {
   const sp = wps.length ? speech.filter(r => wps.includes(sessions[r[0]].wp)) : speech
   const all = topicCounts(sp)
+  const inWps = (w: string) => !wps.length || wps.includes(w)
   const by = people.map(() => [] as typeof speech)
   for (const r of sp) by[personOf[r[1]]].push(r)
   const rows = people
     .map((p, i) => {
       const own = by[i]
       const n = (id: number) => own.filter(r => r[1] === id).length
-      const ids = p.ids.filter(id => n(id) > 0).sort((a, b) => n(b) - n(a))
-      return { p, ids, n: own.length, span: yearSpan(own.map(r => r[0])), focus: focusTopic(topicCounts(own), all) }
+      const spoke = p.ids.filter(id => n(id) > 0).sort((a, b) => n(b) - n(a))
+      const silent = p.ids.filter(id => silentWps[id].some(inWps))
+      return {
+        p,
+        ids: spoke.length ? spoke : silent,
+        n: own.length,
+        // Wahlperioden without any Wortmeldung, shown in place of the active years
+        quiet: spoke.length ? [] : WPS.filter(w => silent.some(id => silentWps[id].includes(w)) && inWps(w)),
+        span: yearSpan(own.map(r => r[0])),
+        focus: focusTopic(topicCounts(own), all),
+      }
     })
-    .filter(r => r.n > 0)
+    .filter(r => r.ids.length > 0)
     .sort((a, b) => b.n - a.n)
   const partyTotals = PARTIES.map((_, p) => ({
     n: sp.filter(r => members[r[1]].party === p).length,
@@ -46,50 +64,58 @@ function compute(wps: string[]) {
 const ALL = compute([])
 
 const ROLES = ['rat', 'sb']
-type MembersSearch = { suche?: string; partei?: string; rolle?: string; wp?: string }
+const GENDER_SLUGS: Record<string, number> = { frauen: 1, maenner: 0 }
+const genderSlug = (g: number) => (g === 1 ? 'frauen' : 'maenner')
+export type MembersSearch = {
+  suche?: string
+  partei?: string
+  rolle?: string
+  geschlecht?: string
+  sortierung?: string
+  wp?: string
+}
 
 export function MembersIndex() {
-  const search = useSearch({ from: '/mitglieder' })
+  const raw = useSearch({ from: '/mitglieder' })
+  const search: MembersSearch = useHydrated() ? raw : {}
   const navigate = useNavigate({ from: '/mitglieder' })
   const update = (next: MembersSearch) =>
     void navigate({ search: prev => ({ ...prev, ...next }), replace: true, resetScroll: false })
-  const [q, setQ] = useState(search.suche ?? '')
+  const [typed, setQ] = useState<string | null>(null)
+  const q = typed ?? search.suche ?? ''
   const party = PARTY_SLUGS.includes(search.partei ?? '') ? PARTY_SLUGS.indexOf(search.partei!) : null
   const role = ROLES.includes(search.rolle ?? '') ? ROLES.indexOf(search.rolle!) : null
+  const gender = GENDER_SLUGS[search.geschlecht ?? ''] ?? null
+  const fewest = search.sortierung === 'wenigste'
   const wpParam = search.wp ?? ''
   const wps = useMemo(() => WPS.filter(w => wpParam.split(',').includes(w)), [wpParam])
   const setParty = (p: number | null) => update({ partei: p === null ? undefined : PARTY_SLUGS[p] })
   const setRole = (r: number | null) => update({ rolle: r === null ? undefined : ROLES[r] })
+  const setGender = (g: number | null) => update({ geschlecht: g === null ? undefined : genderSlug(g) })
+  const toggleSort = () => update({ sortierung: fewest ? undefined : 'wenigste' })
   const setWps = (v: string[]) => update({ wp: v.length ? WPS.filter(w => v.includes(w)).join(',') : undefined })
   const { rows, partyTotals } = useMemo(() => (wps.length ? compute(wps) : ALL), [wps])
   const list = useMemo(() => {
     const needle = q.trim().toLowerCase()
-    return rows.filter(
+    const hits = rows.filter(
       r =>
         (!needle || r.p.name.toLowerCase().includes(needle)) &&
         (party === null || r.ids.some(id => members[id].party === party)) &&
-        (role === null || members[r.ids[0]].sb === (role === 1)),
+        (role === null || members[r.ids[0]].sb === (role === 1)) &&
+        (gender === null || members[r.ids[0]].gender === gender),
     )
-  }, [rows, q, party, role])
+    return fewest ? [...hits].reverse() : hits
+  }, [rows, q, party, role, gender, fewest])
+  const listTotal = list.reduce((sum, r) => sum + r.n, 0)
 
   return (
     <>
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div className="flex flex-col gap-1">
-          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Mitglieder &amp; Fraktionen</h1>
-          <p className="text-sm text-muted-foreground">
-            Profilseiten mit Themen, Aktivität, Anträgen und Kooperationen
-          </p>
-        </div>
-        <FilterField label="Wahlperiode">
-          <ChipFilter
-            label="Wahlperiode"
-            value={wps}
-            onChange={setWps}
-            options={WPS.map(w => ({ v: w as string, label: w, title: WP_LABEL[w] }))}
-          />
-        </FilterField>
+      <div className="flex flex-col gap-1">
+        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Mitglieder &amp; Fraktionen</h1>
+        <p className="text-sm text-muted-foreground">Profilseiten mit Themen, Aktivität, Anträgen und Kooperationen</p>
       </div>
+
+      <Council />
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         {PARTIES.map(
@@ -118,7 +144,7 @@ export function MembersIndex() {
 
       <Section
         title="Personen"
-        description={`${rows.length} Personen mit mindestens einer Wortmeldung in Rat oder Ausschüssen, ${wps.length ? `Wahlperiode ${WPS.filter(w => wps.includes(w)).join(', ')}` : '2003–2026'}. sB = sachkundige Bürgerin / sachkundiger Bürger. Schwerpunkt = im Vergleich zu allen überdurchschnittlich häufiges Thema`}
+        description={`${rows.length} Personen in Rat oder Ausschüssen, ${wps.length ? `Wahlperiode ${WPS.filter(w => wps.includes(w)).join(', ')}` : '2003–2026'}: alle mit mindestens einer Wortmeldung und Ratsmitglieder ohne Wortmeldung. sB = sachkundige Bürgerin / sachkundiger Bürger. Schwerpunkt = im Vergleich zu allen überdurchschnittlich häufiges Thema`}
       >
         <div className="mb-3 flex flex-wrap items-center gap-3">
           <div className="relative w-full sm:w-64">
@@ -163,21 +189,47 @@ export function MembersIndex() {
               },
             ]}
           />
+          <ChipFilter
+            label="Geschlecht"
+            value={gender === null ? [] : [gender]}
+            onChange={v => setGender(v.length ? v[v.length - 1] : null)}
+            options={GENDERS.map(g => ({
+              v: g,
+              label: (
+                <>
+                  <Dot color={genderColor(g)} className="size-2" />
+                  {GENDER_LABEL[g]}
+                </>
+              ),
+            }))}
+          />
+          <ChipFilter
+            label="Wahlperiode"
+            value={wps}
+            onChange={setWps}
+            options={WPS.map(w => ({ v: w as string, label: w, title: WP_LABEL[w] }))}
+          />
         </div>
         <Table>
           <TableHeader>
             <TableRow>
               <TableHead>Name</TableHead>
               <TableHead>Fraktion</TableHead>
-              <TableHead className="text-right">Wortmeldungen</TableHead>
-              <TableHead>Schwerpunkt</TableHead>
-              <TableHead>aktiv</TableHead>
+              <WortmeldungenHead fewest={fewest} onToggle={toggleSort} />
+              <TableHead
+                className="hidden text-right sm:table-cell"
+                title="Anteil an den Wortmeldungen der angezeigten Personen"
+              >
+                Anteil
+              </TableHead>
+              <TableHead className="hidden sm:table-cell">Schwerpunkt</TableHead>
+              <TableHead className="hidden sm:table-cell">aktiv</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {list.map(r => (
               <TableRow key={r.p.slug}>
-                <TableCell>
+                <TableCell className="whitespace-normal">
                   <Link className="font-medium underline-offset-4 hover:underline" {...memberLink(r.ids[0])}>
                     {r.p.name}
                   </Link>
@@ -195,15 +247,26 @@ export function MembersIndex() {
                     ))}
                   </div>
                 </TableCell>
-                <TableCell className="text-right tabular-nums">{nf.format(r.n)}</TableCell>
-                <TableCell className="text-muted-foreground">{r.focus === null ? '–' : TOPICS[r.focus]}</TableCell>
-                <TableCell className="text-muted-foreground tabular-nums">{spanLabel(r.span)}</TableCell>
+                <TableCell className={cn('text-right tabular-nums', r.n === 0 && 'text-muted-foreground')}>
+                  {nf.format(r.n)}
+                </TableCell>
+                <TableCell className="hidden text-right text-muted-foreground tabular-nums sm:table-cell">
+                  {listTotal ? pf.format(r.n / listTotal) : '–'}
+                </TableCell>
+                <TableCell className="hidden text-muted-foreground sm:table-cell">
+                  {r.focus === null ? '–' : TOPICS[r.focus]}
+                </TableCell>
+                <TableCell className="hidden text-muted-foreground tabular-nums sm:table-cell">
+                  {r.quiet.length ? `WP ${r.quiet.join(', ')}` : spanLabel(r.span)}
+                </TableCell>
               </TableRow>
             ))}
           </TableBody>
         </Table>
         {list.length === 0 && <Note className="py-6 text-center">Keine Treffer.</Note>}
       </Section>
+
+      <PartySwitches />
     </>
   )
 }
