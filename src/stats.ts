@@ -20,8 +20,10 @@ export function topicCounts(rows: Iterable<{ 2: number }>) {
   return c
 }
 
+export const substantiveTotal = (counts: number[]) => counts.reduce((a, v, i) => a + (substantive(i) ? v : 0), 0)
+
 export function shares(counts: number[]) {
-  const sum = counts.reduce((a, v, i) => a + (substantive(i) ? v : 0), 0)
+  const sum = substantiveTotal(counts)
   return counts.map((v, i) => (substantive(i) && sum ? v / sum : 0))
 }
 

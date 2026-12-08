@@ -8,7 +8,7 @@ import { TableHead } from '@/components/ui/table'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { PARTIES, TOPICS, gremiumOf, partyColor, members, minutesUrl, sessions } from '@/data'
 import { cn } from '@/lib/utils'
-import { fmtDate, fmtLift, fmtPct, substantive } from '@/stats'
+import { fmtDate, fmtLift, fmtPct, substantive, substantiveTotal } from '@/stats'
 import { memberLink, partyLink } from '@/ui'
 
 export function Dot({ color, className }: { color: string; className?: string }) {
@@ -28,13 +28,9 @@ export function PartyChip({ p, link = true, children }: { p: number; link?: bool
       {children ?? PARTIES[p]}
     </>
   )
-  return link ? (
-    <Badge variant="outline" asChild className="font-normal">
-      <Link {...partyLink(p)}>{inner}</Link>
-    </Badge>
-  ) : (
-    <Badge variant="outline" className="font-normal">
-      {inner}
+  return (
+    <Badge variant="outline" asChild={link} className="font-normal">
+      {link ? <Link {...partyLink(p)}>{inner}</Link> : inner}
     </Badge>
   )
 }
@@ -263,8 +259,8 @@ export function TopicBars({
   color: string
   what?: string
 }) {
-  const own = counts.reduce((a, v, i) => a + (substantive(i) ? v : 0), 0)
-  const refSum = base.reduce((a, v, i) => a + (substantive(i) ? v : 0), 0)
+  const own = substantiveTotal(counts)
+  const refSum = substantiveTotal(base)
   const rows = TOPICS.map((t, i) => ({
     t,
     i,

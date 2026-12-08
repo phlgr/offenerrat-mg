@@ -1,11 +1,7 @@
 import { PARTIES, members, partyWps, sessions, speech, type Person } from './data'
-import { nf } from './stats'
+import { nf, spanLabel, yearSpan } from './stats'
 
 export const SITE = 'Offener Rat Mönchengladbach'
-const years = (rows: typeof speech) => {
-  const ys = rows.map(r => sessions[r[0]].year)
-  return ys.length ? (Math.min(...ys) === Math.max(...ys) ? `${ys[0]}` : `${Math.min(...ys)}–${Math.max(...ys)}`) : ''
-}
 
 // absolute URL of the deployed site, set by the Pages workflow; previews need an absolute image URL
 const SITE_URL: string | undefined = import.meta.env.VITE_SITE_URL
@@ -49,7 +45,7 @@ export function memberMeta(person: Person) {
     )
   return meta(
     `${person.name} · ${SITE}`,
-    `${person.name} (${parties}${members[person.ids[0]].sb ? ', sachkundige Bürger*in' : ''}) in Rat und Ausschüssen der Stadt Mönchengladbach: ${nf.format(rows.length)} Wortmeldungen ${years(rows)}, Gremien, Themen, Störfeuer und ähnliche Profile – ausgewertet aus den öffentlichen Niederschriften.`,
+    `${person.name} (${parties}${members[person.ids[0]].sb ? ', sachkundige Bürger*in' : ''}) in Rat und Ausschüssen der Stadt Mönchengladbach: ${nf.format(rows.length)} Wortmeldungen ${spanLabel(yearSpan(rows.map(r => r[0])))}, Gremien, Themen, Störfeuer und ähnliche Profile – ausgewertet aus den öffentlichen Niederschriften.`,
   )
 }
 

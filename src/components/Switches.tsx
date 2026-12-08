@@ -1,8 +1,9 @@
 import { Link } from '@tanstack/react-router'
 import { Fragment } from 'react'
 
-import { PARTIES, council, partyColor, people } from '@/data'
+import { OTHER_PARTY, PARTIES, council, partyColor, people } from '@/data'
 import { partySwitches } from '@/stats'
+import { personLink } from '@/ui'
 
 import { Dot, Note, Section } from './Shared'
 
@@ -28,8 +29,7 @@ export function PartySwitches() {
               className="flex flex-col gap-1 py-2 first:pt-0 last:pb-0 sm:flex-row sm:items-baseline sm:gap-4"
             >
               <Link
-                to="/mitglied/$slug/"
-                params={{ slug: people[person].slug }}
+                {...personLink(person)}
                 className="font-medium underline-offset-4 hover:underline sm:w-48 sm:shrink-0"
               >
                 {people[person].name}
@@ -56,7 +56,7 @@ export function PartySwitches() {
                     </span>
                     <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
                       <Dot color={partyColor(seat.party)} />
-                      {seat.party === PARTIES.indexOf('Andere') ? 'fraktionslos' : PARTIES[seat.party]}
+                      {seat.party === OTHER_PARTY ? 'fraktionslos' : PARTIES[seat.party]}
                       <span className="text-xs text-muted-foreground">heute, laut RIS</span>
                     </span>
                   </>

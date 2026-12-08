@@ -1,8 +1,8 @@
 /** Gremien (Rat and its committees) whose public minutes the pipeline reads.
  *
  * Key: the Gremium number (__kgrnr) in the Ratsinformationssystem. Committees keep their number when they
- * are renamed, so the name here is the current one (as in the RIS). Bezirksvertretungen, Beiräte and company
- * boards are left out: their members are mostly not Ratsmitglieder. The order is kept: Rat first. */
+ * are renamed, so the name here is the current one (as in the RIS). The pipeline skips Bezirksvertretungen, Beiräte
+ * and company boards, because most of their members are not Ratsmitglieder. Keep the order, with Rat first. */
 
 export const RAT = 83
 

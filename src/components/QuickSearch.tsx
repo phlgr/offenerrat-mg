@@ -3,9 +3,10 @@ import { Search } from 'lucide-react'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
-import { MAIN_PARTIES, PARTIES, PARTY_SLUGS, members, partyColor, people, slug, speech } from '@/data'
+import { MAIN_PARTIES, PARTIES, members, partyColor, people, personOf, slug, speech } from '@/data'
 import { cn } from '@/lib/utils'
 import { nf } from '@/stats'
+import { partyLink, personLink } from '@/ui'
 
 import { Dot } from './Shared'
 
@@ -22,16 +23,14 @@ function useIndex(open: boolean) {
   return useMemo(() => {
     if (!open) return []
     const count = people.map(() => 0)
-    const personOfMember: number[] = []
-    people.forEach((p, i) => p.ids.forEach(id => (personOfMember[id] = i)))
-    for (const [, m] of speech) count[personOfMember[m]]++
+    for (const [, m] of speech) count[personOf[m]]++
     const hits: Hit[] = [
       ...MAIN_PARTIES.map(p => ({
         key: `p${p}`,
         label: PARTIES[p],
         hint: 'Fraktion',
         color: partyColor(p),
-        go: () => void navigate({ to: '/fraktion/$slug/', params: { slug: PARTY_SLUGS[p] } }),
+        go: () => void navigate(partyLink(p)),
         words: slug(PARTIES[p]).split('-'),
         rank: Number.MAX_SAFE_INTEGER,
       })),
@@ -42,7 +41,7 @@ function useIndex(open: boolean) {
           label: p.name,
           hint: `${PARTIES[last.party]}${last.sb ? ' · sB' : ''} · ${nf.format(count[i])} Wortm.`,
           color: partyColor(last.party),
-          go: () => void navigate({ to: '/mitglied/$slug/', params: { slug: p.slug } }),
+          go: () => void navigate(personLink(i)),
           words: p.slug.split('-'),
           rank: count[i],
         }

@@ -1,6 +1,6 @@
 /** Writes sitemap.xml and robots.txt into dist/client after the prerender, listing every prerendered page by the URL
  * GitHub Pages serves it under (with the trailing slash, so search engines don't meet a redirect). Needs the absolute
- * site URL in VITE_SITE_URL, which the Pages workflow sets; without it there is nothing to point at, so it skips. */
+ * site URL in VITE_SITE_URL, which the Pages workflow sets. Without it the script writes nothing. */
 import { writeFileSync } from 'node:fs'
 import path from 'node:path'
 
