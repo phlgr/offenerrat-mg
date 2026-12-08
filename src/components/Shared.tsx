@@ -346,7 +346,7 @@ export function PageHero({
     <div className="flex flex-wrap items-end justify-between gap-4">
       <div className="flex min-w-0 flex-col gap-2">
         <Link
-          to="/mitglieder"
+          to="/mitglieder/"
           className="text-xs font-medium tracking-wide text-muted-foreground uppercase hover:text-foreground"
         >
           ← {eyebrow}

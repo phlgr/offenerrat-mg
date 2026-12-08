@@ -606,7 +606,7 @@ export function MemberTable({ d }: { d: Filtered }) {
       </Table>
       <Note className="mt-3">
         Mitglieder werden über die Anwesenheitslisten der Protokolle erkannt, Gleichnamige bleiben getrennt.{' '}
-        <Link className="font-medium text-foreground underline-offset-4 hover:underline" to="/mitglieder">
+        <Link className="font-medium text-foreground underline-offset-4 hover:underline" to="/mitglieder/">
           Alle Mitglieder &amp; Fraktionen →
         </Link>
       </Note>

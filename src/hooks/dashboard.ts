@@ -25,7 +25,7 @@ export function useDashboardFilters(): [Filters, (f: Filters) => void] {
   const set = useCallback(
     (next: Filters) =>
       void navigate({
-        to: '.',
+        to: './',
         search: prev => ({ ...prev, ...encodeFilters(next) }),
         replace: true,
         resetScroll: false,

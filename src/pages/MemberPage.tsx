@@ -186,7 +186,7 @@ export function MemberPage({ person }: { person: Person }) {
         </div>
         {seat && (
           <Link
-            to="/mitglieder"
+            to="/mitglieder/"
             className="inline-flex w-fit items-center gap-2 rounded-md text-sm text-muted-foreground hover:text-foreground"
           >
             <span aria-hidden className="size-2 rounded-full bg-emerald-600 dark:bg-emerald-400" />

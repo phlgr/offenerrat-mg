@@ -31,7 +31,7 @@ function useIndex(open: boolean) {
         label: PARTIES[p],
         hint: 'Fraktion',
         color: partyColor(p),
-        go: () => void navigate({ to: '/fraktion/$slug', params: { slug: PARTY_SLUGS[p] } }),
+        go: () => void navigate({ to: '/fraktion/$slug/', params: { slug: PARTY_SLUGS[p] } }),
         words: slug(PARTIES[p]).split('-'),
         rank: Number.MAX_SAFE_INTEGER,
       })),
@@ -42,7 +42,7 @@ function useIndex(open: boolean) {
           label: p.name,
           hint: `${PARTIES[last.party]}${last.sb ? ' · sB' : ''} · ${nf.format(count[i])} Wortm.`,
           color: partyColor(last.party),
-          go: () => void navigate({ to: '/mitglied/$slug', params: { slug: p.slug } }),
+          go: () => void navigate({ to: '/mitglied/$slug/', params: { slug: p.slug } }),
           words: p.slug.split('-'),
           rank: count[i],
         }
