@@ -84,6 +84,8 @@ export const motions = unzip([undoDelta(raw.motions.s), raw.motions.p, raw.motio
   topic: number,
   outcome: number,
 ][]
+// the member who spoke first for each Antrag (see motions), -1 if the minutes name none
+export const motionBy: number[] = raw.motions.b
 export const votes = unzip([undoDelta(raw.votes.s), raw.votes.o, raw.votes.t]) as [
   session: number,
   outcome: number,

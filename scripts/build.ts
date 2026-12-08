@@ -458,13 +458,23 @@ type Motion = [
   page: number | null,
   vorlage: string | null,
   kvonr: string | null,
+  // the first member of an antragstellende Fraktion to speak under the Antrag in the minutes: [name, party]
+  by: [string, string] | null,
 ]
 type Vote = [sid: string, outcome: string, topic: string]
 type Disrupt = [sid: string, type: string, name: string | null, party: string | null, topic: string, page: number]
 
 const members = new Map<string, [string, string, Counter<string>]>()
-// normalized minutes text and its page starts, for finding an agenda item's page later
-const MINUTES = new Map<string, { t: string; pstart: number[] }>()
+// normalized minutes text and its page starts, everyone who speaks ([position, name, party], in order) and where
+// each vote ("Abstimmungsergebnis") starts, for placing agenda items in the minutes later
+type Minutes = { t: string; pstart: number[]; spk: [number, string, string][]; votes: number[] }
+const MINUTES = new Map<string, Minutes>()
+// the first member of one of the Fraktionen ps to speak after position at and before the next vote
+function firstSpeaker(m: Minutes, at: number, ps: string[]): [string, string] | null {
+  const end = m.votes.find(v => v > at) ?? Infinity
+  const hit = m.spk.find(([pos, , p]) => pos > at && pos < end && ps.includes(p))
+  return hit ? [hit[1], hit[2]] : null
+}
 const recs = {
   sessions: [] as SessionRecord[],
   speech: [] as Speech[],
@@ -579,7 +589,6 @@ for (const x of sess) {
     pstart.push(norm(raw.slice(0, cut)).length)
   }
   const page = (pos: number): number => bisectRight(pstart, pos)
-  MINUTES.set(iso, { t, pstart })
   const [attFrom, attTo] = attendance(t)
   const segs = t.split(VOTE)
   const segoff: number[] = []
@@ -591,6 +600,8 @@ for (const x of sess) {
   segoff[0] = Math.max(0, segs[0].length - 3000)
   segs[0] = segs[0].slice(-3000)
   let lasttp: string | null = null
+  const mins: Minutes = { t, pstart, spk: [], votes: segoff.slice(1).map(off => off - VOTE.length) }
+  MINUTES.set(iso, mins)
   for (const [i, seg] of segs.entries()) {
     if (i > 0) {
       const r = seg.slice(0, 200).toLowerCase()
@@ -607,7 +618,19 @@ for (const x of sess) {
         // the first segment is cut to its last 3000 characters, which can cut off the title as well
         const at = segoff[i - 1] + mm.index
         const head = i > 1 ? prev.slice(0, mm.index) : t.slice(Math.max(0, at - 1500), at)
-        if (ps.length) recs.motions.push([iso, ps, tp, c, mm[2], motionTitle(head, i === 1), page(at), null, null])
+        if (ps.length)
+          recs.motions.push([
+            iso,
+            ps,
+            tp,
+            c,
+            mm[2],
+            motionTitle(head, i === 1),
+            page(at),
+            null,
+            null,
+            firstSpeaker(mins, at, ps),
+          ])
       }
     }
     if (i === segs.length - 1) continue
@@ -626,6 +649,7 @@ for (const x of sess) {
         const entry = (): [string, string, Counter<string>] => [NAME(k), srec.wp, new Counter()]
         getOr(members, `${NAME(k)}\u0000${srec.wp}`, entry)[2].add(p)
       }
+      mins.spk.push([segoff[i] + pos, NAME(k), p])
       if (!seen.has(k)) {
         seen.add(k)
         KEYS.set(NAME(k), k)
@@ -675,14 +699,13 @@ function agendaTitle(title: string, m: RegExpExecArray): string {
   const after = sub(AGENDA_LEAD, '', title.slice(m.index + m[0].length)).trim()
   return before.length >= 4 ? before : after.length >= 4 ? after : title
 }
-// the page of the minutes where an agenda item is dealt with: the last place its title appears (the first is
-// usually the table of contents)
-function titlePage(sid: string, title: string): number | null {
+// where the minutes deal with an agenda item: the last place its title appears (the first is usually the table of
+// contents), as page and the first speaker of the antragstellende Fraktionen there
+function placeInMinutes(sid: string, title: string, ps: string[]): [page: number | null, by: [string, string] | null] {
   const m = MINUTES.get(sid)
-  if (!m) return null
   const head = norm(title).slice(0, 60)
-  const at = m.t.lastIndexOf(head)
-  return head.length >= 12 && at >= 0 ? bisectRight(m.pstart, at) : null
+  const at = m && head.length >= 12 ? m.t.lastIndexOf(head) : -1
+  return m && at >= 0 ? [bisectRight(m.pstart, at), firstSpeaker(m, at, ps)] : [null, null]
 }
 // tolerates dates with and without leading zeros (1.6.2026 and 01.06.2026)
 const dmy = (d: string) => d.split('.').map(Number).join('.')
@@ -731,7 +754,11 @@ function risOutcome(beschluss: string | null, twin: Motion | undefined): string 
       const title = agendaTitle(it.title, mm)
       const c = risOutcome(it.beschluss, twin)
       const tp = twin?.[2] ?? itemTopic(x.g, title, it.title)
-      official.push([x.sid, ps, tp, c, mm[2], title, twin?.[6] ?? titlePage(x.sid, it.title), it.vorlage, it.kvonr])
+      // a twin matched on the date alone may be another Antrag of other Fraktionen: its speaker doesn't count then
+      const [page, by] = twin
+        ? [twin[6], twin[9] && ps.includes(twin[9][1]) ? twin[9] : null]
+        : placeInMinutes(x.sid, it.title, ps)
+      official.push([x.sid, ps, tp, c, mm[2], title, page, it.vorlage, it.kvonr, by])
     }
     // Anträge in the minutes without an agenda item of their own (Änderungsanträge, Tischvorlagen, Anträge
     // filed under a Verwaltungsvorlage) stay as the minutes have them

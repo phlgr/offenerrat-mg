@@ -16,6 +16,7 @@ import {
   TopicBars,
 } from '@/components/Shared'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import {
@@ -28,14 +29,19 @@ import {
   gremiumOf,
   GREMIUM_NAMES,
   members,
+  motionBy,
+  motions,
+  outcomeGroup,
   partyColor,
   people,
   personOf,
   sessions,
   silentWps,
   speech,
+  type OutcomeGroup,
   type Person,
 } from '@/data'
+import { useHydrated } from '@/hooks/hydrated'
 import {
   cosine,
   fmtDate,
@@ -72,6 +78,7 @@ function profile(person: Person) {
   const ids = person.ids
   const sp = speech.filter(r => ids.includes(r[1]))
   const di = disrupt.filter(r => ids.includes(r[2]))
+  const led = motions.filter((_, i) => ids.includes(motionBy[i]))
   const counts = topicCounts(sp)
   const byParty = ids
     .map(id => {
@@ -146,6 +153,7 @@ function profile(person: Person) {
   return {
     sp,
     di,
+    led,
     counts,
     byParty,
     main,
@@ -312,6 +320,7 @@ function Speaking({ person, d }: { person: Person; d: ReturnType<typeof profile>
           </Table>
         </Section>
         <div className="flex flex-col gap-4">
+          {d.led.length > 0 && <LedMotions person={person} led={d.led} />}
           <Section title="Gremien" description="Wortmeldungen in Rat und Ausschüssen">
             <Table>
               <TableHeader>
@@ -404,5 +413,31 @@ function Speaking({ person, d }: { person: Person; d: ReturnType<typeof profile>
         kommt bei {person.name} anderthalbmal so oft vor wie in der Fraktion insgesamt.
       </Note>
     </>
+  )
+}
+
+function LedMotions({ person, led }: { person: Person; led: typeof motions }) {
+  const hydrated = useHydrated()
+  const n = (g: OutcomeGroup) => led.filter(m => outcomeGroup(m[3]) === g).length
+  const span = yearSpan(led.map(m => m[0]))
+  return (
+    <Section
+      title="Anträge"
+      description={`Fraktionsanträge, zu denen ${person.name} als Erste*r der antragstellenden Fraktionen gesprochen hat`}
+      action={
+        <Button asChild variant="outline" size="sm">
+          {/* the search goes on after hydration, like the Fraktion page's link: the prerender crawler would follow it */}
+          <Link to="/antraege/" search={hydrated ? { suche: person.name } : {}}>
+            Alle mit Titel
+          </Link>
+        </Button>
+      }
+    >
+      <p className="text-sm">
+        Wortführung bei <b>{nf.format(led.length)}</b> {led.length === 1 ? 'Antrag' : 'Anträgen'}
+        {span && <> ({spanLabel(span)})</>}: {nf.format(n('angenommen'))} angenommen, {nf.format(n('abgelehnt'))}{' '}
+        abgelehnt, {nf.format(n('ohne Entscheidung'))} ohne Entscheidung.
+      </p>
+    </Section>
   )
 }

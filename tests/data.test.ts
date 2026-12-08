@@ -11,6 +11,7 @@ import {
   WPS,
   disrupt,
   members,
+  motionBy,
   motions,
   people,
   sessions,
@@ -87,6 +88,15 @@ test('Ratsmitglieder without a Wortmeldung have a profile, a Wahlperiode and no 
   expect(badRows(silent, m => silentWps[m].every(w => (WPS as readonly string[]).includes(w)))).toEqual([])
   const listed = (m: number) => spoke.has(m) || silentWps[m].length > 0 || disrupt.some(r => r[2] === m)
   expect(badRows([...members.keys()], listed)).toEqual([])
+})
+
+const ledByOwnFraktion = (i: number) =>
+  motionBy[i] === -1 || (members[motionBy[i]] !== undefined && motions[i][1].includes(members[motionBy[i]].party))
+
+test('the Wortführung of an Antrag is a member of one of its Fraktionen', () => {
+  expect(motionBy.length).toBe(motions.length)
+  expect(badRows([...motions.keys()], ledByOwnFraktion)).toEqual([])
+  expect(motionBy.filter(m => m >= 0).length).toBeGreaterThan(motions.length / 3)
 })
 
 test('every Fraktionsantrag has a slot in antraege.json, most with a title and a Vorlage', () => {

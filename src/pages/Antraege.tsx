@@ -3,7 +3,7 @@ import { Search } from 'lucide-react'
 import { useDeferredValue, useMemo, useState } from 'react'
 
 import { ActiveFilters, FilterBar } from '@/components/FilterBar'
-import { Dot, Kpis, Note, PartyChip, Section, Segmented, SourceLink } from '@/components/Shared'
+import { Dot, Kpis, MemberLink, Note, PartyChip, Section, Segmented, SourceLink } from '@/components/Shared'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -12,6 +12,8 @@ import {
   OUTCOME_GROUP_COLOR,
   TOPICS,
   gremiumOf,
+  members,
+  motionBy,
   motions,
   outcomeGroup,
   sessions,
@@ -50,7 +52,9 @@ const DATE_DESC = [...motions].sort((a, b) => sessions[b[0]].date.localeCompare(
 const HAYSTACK = new Map(
   motions.map((m, i) => [
     m,
-    fold(`${TITLES[i] ?? ''} ${TOPICS[m[2]]} ${gremiumOf(m[0])} ${OUTCOMES[m[3]]} ${VORLAGEN[i] ?? ''}`),
+    fold(
+      `${TITLES[i] ?? ''} ${TOPICS[m[2]]} ${gremiumOf(m[0])} ${OUTCOMES[m[3]]} ${VORLAGEN[i] ?? ''} ${motionBy[i] < 0 ? '' : members[motionBy[i]].name}`,
+    ),
   ]),
 )
 
@@ -118,14 +122,14 @@ export function Antraege() {
 
         <Section
           title="Alle Anträge"
-          description="Neueste zuerst. Titel und Ergebnis stammen aus der Tagesordnung im Ratsinformationssystem; das Datum verlinkt die Stelle in der Niederschrift, sofern es eine gibt."
+          description="Neueste zuerst. Titel und Ergebnis stammen aus der Tagesordnung im Ratsinformationssystem; das Datum verlinkt die Stelle in der Niederschrift, sofern es eine gibt. Wortführung ist, wer aus den antragstellenden Fraktionen dort als Erste*r zum Antrag spricht."
         >
           <div className="mb-4 flex flex-wrap items-center gap-3">
             <div className="relative w-full sm:w-72">
               <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 type="search"
-                placeholder="Titel oder Thema suchen …"
+                placeholder="Titel, Thema oder Person suchen …"
                 value={q}
                 onChange={e => {
                   setTyped(e.target.value)
@@ -167,6 +171,7 @@ function MotionList({ rows }: { rows: typeof motions }) {
           const i = INDEX.get(m)!
           const [s, ps, t, o] = m
           const title = TITLES[i]
+          const by = motionBy[i]
           return (
             <li key={i} className="flex flex-col gap-1.5 py-3 first:pt-0">
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
@@ -204,6 +209,11 @@ function MotionList({ rows }: { rows: typeof motions }) {
                   <PartyChip key={p} p={p} />
                 ))}
                 {title && <span className="text-xs text-muted-foreground">{TOPICS[t]}</span>}
+                {by >= 0 && (
+                  <span className="text-xs text-muted-foreground">
+                    Wortführung: <MemberLink m={by} party={false} dot={false} />
+                  </span>
+                )}
               </div>
             </li>
           )

@@ -250,10 +250,13 @@ export function Methodik() {
               vertagt, „Vom Antragsteller zurückgezogen“ und „Ohne Abstimmung“ als sonstiges. Wo der Beschluss fehlt
               oder nur „Siehe Niederschrift“ lautet, gilt das Abstimmungsergebnis aus der Niederschrift; aus ihr kommen
               auch Thema und Seite. Anträge, die nur in der Niederschrift stehen (etwa Änderungsanträge in der Sitzung),
-              werden dort an „Antrag der … vom …“ erkannt. Gemeinsame Anträge zählen für jede beteiligte Fraktion (
-              {nf.format(motions.length)} insgesamt). Die <b>Erfolgsquote</b> ist der Anteil einstimmig oder
-              mehrheitlich angenommener an allen entschiedenen Anträgen. Anträge der Verwaltung und Anregungen von
-              Bürger*innen sind nicht erfasst. Alle Anträge mit Titel und Link zur Vorlage stehen in der{' '}
+              werden dort an „Antrag der … vom …“ erkannt. Als <b>Wortführung</b> gilt, wer aus den antragstellenden
+              Fraktionen in der Niederschrift als Erste*r zum Antrag spricht, zwischen der Überschrift des
+              Tagesordnungspunkts und der Abstimmung. Wer den Antrag geschrieben oder unterschrieben hat, steht in den
+              Niederschriften nicht; ohne Aussprache gibt es keine Wortführung. Gemeinsame Anträge zählen für jede
+              beteiligte Fraktion ({nf.format(motions.length)} insgesamt). Die <b>Erfolgsquote</b> ist der Anteil
+              einstimmig oder mehrheitlich angenommener an allen entschiedenen Anträgen. Anträge der Verwaltung und
+              Anregungen von Bürger*innen sind nicht erfasst. Alle Anträge mit Titel und Link zur Vorlage stehen in der{' '}
               <Link to="/antraege/" className="underline underline-offset-4">
                 Liste aller Anträge
               </Link>
