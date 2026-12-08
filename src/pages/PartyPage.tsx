@@ -1,4 +1,4 @@
-import { useNavigate, useSearch } from '@tanstack/react-router'
+import { useNavigate } from '@tanstack/react-router'
 import { useMemo, useState } from 'react'
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts'
 
@@ -39,7 +39,7 @@ import {
 } from '@/data'
 import { inRange } from '@/filters'
 import { useDashboardFilters } from '@/hooks/dashboard'
-import { useHydrated } from '@/hooks/hydrated'
+import { useUrlSearch } from '@/hooks/hydrated'
 import { cn } from '@/lib/utils'
 import { fmtDate, fmtPct, focusTopic, nf, pf, spanLabel, topicCounts, yearSpan } from '@/stats'
 import { axis, labels, yearLabel } from '@/ui'
@@ -55,8 +55,7 @@ export function PartyPage({ p }: { p: number }) {
   const [f, setF] = useDashboardFilters()
   const [metric, setMetric] = useState<'speech' | 'motions'>('speech')
   const color = partyColor(p)
-  const search = useSearch({ from: '/fraktion/$slug' })
-  const fewest = useHydrated() && search.sortierung === 'wenigste'
+  const fewest = useUrlSearch('/fraktion/$slug').sortierung === 'wenigste'
   const navigate = useNavigate({ from: '/fraktion/$slug' })
   const toggleSort = () =>
     void navigate({
@@ -96,7 +95,6 @@ export function PartyPage({ p }: { p: number }) {
         quiet: [] as string[],
       }))
       .sort((a, b) => b.n - a.n)
-    // Ratsmitglieder of this Fraktion without any Wortmeldung, seated in a Wahlperiode that overlaps the filter
     const silent = members
       .map((mem, m) => ({
         m,

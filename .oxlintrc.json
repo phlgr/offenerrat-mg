@@ -57,7 +57,26 @@
     ],
     "typescript/no-unsafe-type-assertion": "off",
     "typescript/consistent-return": "off",
-    "jsx-a11y/prefer-tag-over-role": "off"
+    "jsx-a11y/prefer-tag-over-role": "off",
+    "eslint/no-restricted-imports": [
+      "error",
+      {
+        "paths": [
+          {
+            "name": "@tanstack/react-router",
+            "importNames": ["useSearch"],
+            "message": "Use useUrlSearch from '@/hooks/hydrated'. Pages are prerendered without a query string, so reading it during hydration breaks shared links like /?fraktion=spd (#27)."
+          }
+        ]
+      }
+    ],
+    "eslint/no-restricted-properties": [
+      "error",
+      {
+        "property": "useSearch",
+        "message": "Use useUrlSearch from '@/hooks/hydrated'. Pages are prerendered without a query string, so reading it during hydration breaks shared links like /?fraktion=spd (#27)."
+      }
+    ]
   },
   "overrides": [
     {
@@ -84,6 +103,13 @@
       },
       "rules": {
         "eslint/no-console": "off"
+      }
+    },
+    {
+      "files": ["src/hooks/hydrated.ts"],
+      "rules": {
+        "eslint/no-restricted-imports": "off",
+        "eslint/no-restricted-properties": "off"
       }
     }
   ]
