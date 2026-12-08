@@ -31,7 +31,9 @@ import {
   partyColor,
   partyWps,
   sessions,
+  silentWps,
   speech,
+  WP_SPAN,
 } from '@/data'
 import { inRange } from '@/filters'
 import { useDashboardFilters } from '@/hooks/dashboard'
@@ -80,6 +82,14 @@ export function PartyPage({ p }: { p: number }) {
         dis: dis.get(m) ?? 0,
       }))
       .sort((a, b) => b.n - a.n)
+    // Ratsmitglieder of this Fraktion without any Wortmeldung, seated in a Wahlperiode that overlaps the filter
+    const silent = members
+      .map((mem, m) => ({
+        m,
+        wps: mem.party === p ? silentWps[m].filter(w => WP_SPAN[w][0] <= f.to && WP_SPAN[w][1] >= f.from) : [],
+      }))
+      .filter(r => r.wps.length > 0)
+      .sort((a, b) => members[a.m].name.localeCompare(members[b.m].name, 'de'))
     const decided = mo.filter(r => r[3] <= 2)
     const outcome = new Map<string, number>()
     for (const r of mo) {
@@ -97,6 +107,7 @@ export function PartyPage({ p }: { p: number }) {
       span,
       perYear: [...perYear.values()],
       people,
+      silent,
       partyCounts,
       allCounts: topicCounts(allSp),
       moCounts: topicCounts(mo),
@@ -186,7 +197,7 @@ export function PartyPage({ p }: { p: number }) {
 
       <Section
         title="Mitglieder"
-        description={`Alle Mitglieder mit Wortmeldung für die Fraktion ${PARTIES[p]} in Rat oder Ausschüssen (sB = sachkundige Bürgerin / sachkundiger Bürger). Schwerpunkt = Thema, das bei der Person deutlich häufiger vorkommt als in der Fraktion. Klick öffnet das Profil`}
+        description={`Alle Mitglieder mit Wortmeldung für die Fraktion ${PARTIES[p]} in Rat oder Ausschüssen, danach Ratsmitglieder ohne Wortmeldung (sB = sachkundige Bürgerin / sachkundiger Bürger). Schwerpunkt = Thema, das bei der Person deutlich häufiger vorkommt als in der Fraktion. Klick öffnet das Profil`}
       >
         <Table>
           <TableHeader>
@@ -217,6 +228,18 @@ export function PartyPage({ p }: { p: number }) {
                 <TableCell className="hidden text-muted-foreground tabular-nums sm:table-cell">
                   {spanLabel(r.span)}
                 </TableCell>
+              </TableRow>
+            ))}
+            {d.silent.map((r, i) => (
+              <TableRow key={r.m}>
+                <TableCell className="text-muted-foreground tabular-nums">{d.people.length + i + 1}</TableCell>
+                <TableCell className="whitespace-normal">
+                  <MemberLink m={r.m} party={false} />
+                </TableCell>
+                <TableCell className="text-right text-muted-foreground tabular-nums">0</TableCell>
+                <TableCell className="hidden text-muted-foreground sm:table-cell">–</TableCell>
+                <TableCell className="hidden sm:table-cell" />
+                <TableCell className="hidden text-muted-foreground sm:table-cell">WP {r.wps.join(', ')}</TableCell>
               </TableRow>
             ))}
           </TableBody>
