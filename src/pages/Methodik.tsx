@@ -243,8 +243,11 @@ export function Methodik() {
               wird nichts erkannt.
             </p>
             <p>
-              Aus der Sitzungsliste stammen außerdem Datum, Beginn und Ende jeder Sitzung (daraus die Dauer) sowie die
-              Dokument-ID, über die jede Quelle in der App direkt verlinkt wird.
+              Aus der Sitzungsliste stammen außerdem das Datum und die Dokument-ID, über die jede Quelle in der App
+              direkt verlinkt wird. Die <b>Dauer</b> einer Sitzung ergibt sich aus „Beginn“ und „Ende“ im Kopf der
+              Niederschrift; nur ohne diese Angaben gelten die Uhrzeiten der Sitzungsliste. Die Liste nennt die geplante
+              Anfangszeit und enthält Tippfehler (etwa 02:00 statt 17:00 Uhr), das Protokoll die tatsächliche. Endet
+              eine Abendsitzung nach Mitternacht, wird das berücksichtigt.
             </p>
           </Part>
 

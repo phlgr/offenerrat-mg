@@ -64,3 +64,7 @@ test('profile URLs are unique, so no prerendered page overwrites another', () =>
   expect(slugs.filter(s => !s)).toEqual([])
   expect(new Set(PARTY_SLUGS).size).toBe(PARTY_SLUGS.length)
 })
+
+test('session durations are plausible (a typo in the session list once made one 16 hours long)', () => {
+  expect(badRows(sessions, s => s.dur === null || (s.dur > 0 && s.dur <= 12 * 60))).toEqual([])
+})

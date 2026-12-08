@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 
 import { slug, TOPICS } from '@/data'
-import { cosine, fmtDate, fmtLift, focusTopic, shares, spanLabel, substantive } from '@/stats'
+import { cosine, fmtDate, fmtDuration, fmtLift, focusTopic, shares, spanLabel, substantive } from '@/stats'
 
 const formal = TOPICS.findIndex(t => !substantive(TOPICS.indexOf(t)))
 
@@ -56,4 +56,7 @@ test('formatters', () => {
   expect(spanLabel([2010, 2010])).toBe('2010')
   expect(spanLabel([2010, 2014])).toBe('2010–2014')
   expect(spanLabel(null)).toBe('–')
+  expect(fmtDuration(45)).toBe('45 min')
+  expect(fmtDuration(120)).toBe('2 h')
+  expect(fmtDuration(510)).toBe('8 h 30 min')
 })
