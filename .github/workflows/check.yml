@@ -21,18 +21,10 @@ jobs:
       - run: bunx oxlint -f github
       - run: bun test
       - run: bun run build
-      - name: Bundle size
+      - name: Bundle budget
         run: |
-          {
-            echo '### Bundle size'
-            echo '| file | raw | gzip |'
-            echo '|---|--:|--:|'
-            for f in dist/client/assets/*.js dist/client/assets/*.css; do
-              echo "| $(basename "$f") | $(wc -c < "$f") | $(gzip -9c "$f" | wc -c) |"
-            done
-            echo
-            echo "Prerendered pages: $(find dist/client -name index.html | wc -l), total $(du -sh dist/client | cut -f1)"
-          } >> "$GITHUB_STEP_SUMMARY"
+          bun run budget
+          echo "Prerendered pages: $(find dist/client -name index.html | wc -l), total $(du -sh dist/client | cut -f1)" >> "$GITHUB_STEP_SUMMARY"
       - name: Cache Playwright browser
         uses: actions/cache@v4
         with:

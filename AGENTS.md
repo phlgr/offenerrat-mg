@@ -16,6 +16,8 @@ The pipeline needs `pdftotext` (poppler) on the PATH for `fetch.ts`.
   It takes about one second, so run it freely. `bunx oxlint -f agent [path]` gives compact one-line output.
 - `bun test` runs the unit tests in `tests/` (filters, stats, dataset invariants, `scripts/lib/py.ts`).
 - `bun run build` prerenders every page to `dist/client` and is the slower, final check.
+- `bun run budget` (after a build) fails when a JS/CSS chunk outgrows its gzip limit in `tests/budget.ts`.
+  Raise a limit only in the PR that explains the growth.
 - `bun run smoke` (after a build) opens every prerendered page in headless Chromium at 360px and fails on
   console errors, failed requests, horizontal overflow, or a dashboard that ignores its filters. Needs
   `bunx playwright install chromium-headless-shell` once. CI runs all of these.
