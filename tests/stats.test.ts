@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 
-import { PARTIES, people, slug, TOPICS } from '@/data'
+import { PARTIES, members, people, slug, TOPICS } from '@/data'
 import {
   cosine,
   fmtDate,
@@ -84,4 +84,16 @@ test('party switches need sustained, consecutive spells', () => {
   // a documented switch (Methodik): Gutowski, Piraten → FDP in December 2016
   const g = sw.find(x => people[x.person].name === 'Reiner Gutowski')
   expect(g?.spells.map(s => PARTIES[s.party])).toEqual(['Piraten', 'FDP'])
+})
+
+const partiesOf = (name: string) => {
+  const p = people.find(x => x.name === name)
+  return [...new Set(p?.ids.map(i => PARTIES[members[i].party]))]
+}
+
+test('a Fraktion misprinted in one or two sessions is not a second party', () => {
+  // the minutes write "Baues (FDP)" on 2019-12-11 and 2020-03-11, "(CDU)" everywhere else from 2004 to 2024;
+  // Hildemann (SPD) has one stray CDU session in 2009
+  expect(partiesOf('Robert Baues')).toEqual(['CDU'])
+  expect(partiesOf('Michael Hildemann')).toEqual(['SPD'])
 })
