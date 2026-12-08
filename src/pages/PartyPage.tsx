@@ -329,7 +329,9 @@ export function PartyPage({ p }: { p: number }) {
                   <TableCell className="tabular-nums">
                     <SourceLink s={r[0]}>{fmtDate(sessions[r[0]].date)}</SourceLink>
                   </TableCell>
-                  <TableCell className="hyphens-auto whitespace-normal text-muted-foreground">{TOPICS[r[2]]}</TableCell>
+                  <TableCell className="wrap-anywhere hyphens-auto whitespace-normal text-muted-foreground">
+                    {TOPICS[r[2]]}
+                  </TableCell>
                   <TableCell>
                     <Badge variant="outline" className="h-auto font-normal whitespace-normal">
                       <Dot color={GROUP_COLOR[OUTCOME_GROUP(r[3])]} className="size-2" />

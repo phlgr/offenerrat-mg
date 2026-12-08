@@ -97,7 +97,9 @@ function RuleTable({ head, rows }: { head: string; rows: readonly (readonly [str
         <TableBody>
           {rows.map(([a, b]) => (
             <TableRow key={a}>
-              <TableCell className="font-medium hyphens-auto whitespace-normal text-foreground">{a}</TableCell>
+              <TableCell className="font-medium wrap-anywhere hyphens-auto whitespace-normal text-foreground">
+                {a}
+              </TableCell>
               <TableCell className="whitespace-normal">{b}</TableCell>
             </TableRow>
           ))}
@@ -176,15 +178,19 @@ export function Methodik() {
                 <TableHeader>
                   <TableRow>
                     <TableHead>Gremium</TableHead>
-                    <TableHead className="text-right hyphens-auto whitespace-normal">Sitzungen</TableHead>
-                    <TableHead className="text-right hyphens-auto whitespace-normal">mit Protokoll</TableHead>
-                    <TableHead className="text-right hyphens-auto whitespace-normal">Wortmeldungen</TableHead>
+                    <TableHead className="text-right wrap-anywhere hyphens-auto whitespace-normal">Sitzungen</TableHead>
+                    <TableHead className="text-right wrap-anywhere hyphens-auto whitespace-normal">
+                      mit Protokoll
+                    </TableHead>
+                    <TableHead className="text-right wrap-anywhere hyphens-auto whitespace-normal">
+                      Wortmeldungen
+                    </TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {perGremium.map(g => (
                     <TableRow key={g.kgrnr}>
-                      <TableCell className="hyphens-auto whitespace-normal">
+                      <TableCell className="wrap-anywhere hyphens-auto whitespace-normal">
                         <a
                           href={`${RIS}/si0041.asp?__kgrnr=${g.kgrnr}&__cwpall=1`}
                           target="_blank"
