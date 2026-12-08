@@ -18,7 +18,7 @@ export const Route = createRootRoute({
       { name: 'viewport', content: 'width=device-width, initial-scale=1' },
       ...meta(
         SITE,
-        `Interaktive Auswertung von ${sessions.length} Sitzungen des Rats und seiner Ausschüsse in Mönchengladbach (2003–2026): Wortmeldungen, Themen, Anträge, Abstimmungen und Störfeuer je Fraktion, Ratsmitglied und sachkundiger Bürger*in.`,
+        `Wer im Rat Mönchengladbach wie oft spricht, zu welchen Themen und mit welchen Anträgen, je Fraktion und Person. Ausgewertet aus den öffentlichen Niederschriften von ${sessions.length} Sitzungen des Rats und seiner Ausschüsse seit 2003.`,
       ),
     ],
     links: [

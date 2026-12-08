@@ -7,7 +7,7 @@ export const Route = createFileRoute('/methodik')({
   head: () => ({
     meta: meta(
       `Methodik · ${SITE}`,
-      'Wie Offener Rat Mönchengladbach die öffentlichen Niederschriften aus dem Ratsinformationssystem lädt und auswertet: Redner, Fraktionen, Themen, Anträge, Abstimmungen und Störfeuer – alle Regeln und ihre Grenzen.',
+      'Wie Offener Rat Mönchengladbach in den öffentlichen Niederschriften Redner, Fraktionen, Themen, Anträge, Abstimmungen und Störfeuer erkennt. Alle Regeln, mit Beispielen und ihren Grenzen.',
     ),
   }),
   component: Methodik,

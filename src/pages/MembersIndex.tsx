@@ -112,7 +112,10 @@ export function MembersIndex() {
     <>
       <div className="flex flex-col gap-1">
         <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Mitglieder &amp; Fraktionen</h1>
-        <p className="text-sm text-muted-foreground">Profilseiten mit Themen, Aktivität, Anträgen und Kooperationen</p>
+        <p className="text-sm text-muted-foreground">
+          Eine Seite je Person und Fraktion, mit Wortmeldungen pro Jahr, Themen, Anträgen und gemeinsamen Anträgen mit
+          anderen Fraktionen.
+        </p>
       </div>
 
       <Council />
@@ -144,7 +147,7 @@ export function MembersIndex() {
 
       <Section
         title="Personen"
-        description={`${rows.length} Personen in Rat oder Ausschüssen, ${wps.length ? `Wahlperiode ${WPS.filter(w => wps.includes(w)).join(', ')}` : '2003–2026'}: alle mit mindestens einer Wortmeldung und Ratsmitglieder ohne Wortmeldung. sB = sachkundige Bürgerin / sachkundiger Bürger. Schwerpunkt = im Vergleich zu allen überdurchschnittlich häufiges Thema`}
+        description={`${rows.length} Personen in Rat oder Ausschüssen, ${wps.length ? `Wahlperiode ${WPS.filter(w => wps.includes(w)).join(', ')}` : '2003–2026'}: alle mit mindestens einer Wortmeldung und Ratsmitglieder ohne Wortmeldung. sB steht für sachkundige Bürgerin oder sachkundiger Bürger. Der Schwerpunkt ist das Thema, das bei der Person häufiger vorkommt als bei allen zusammen`}
       >
         <div className="mb-3 flex flex-wrap items-center gap-3">
           <div className="relative w-full sm:w-64">
