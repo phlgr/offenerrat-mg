@@ -2,8 +2,11 @@ import { useMemo } from 'react'
 
 import {
   FIRST_DATE,
+  GENDER_LABEL,
   GREMIEN,
+  GREMIUM_NAMES,
   LAST_DATE,
+  PARTIES,
   PARTY_SLUGS,
   TOPICS,
   WPS,
@@ -115,6 +118,18 @@ export function rangeLabel(r: TimeRange) {
   const a = r.from.slice(0, 4),
     b = r.to.slice(0, 4)
   return a === b ? a : `${a}–${b}`
+}
+
+/** the active filters as labels, each with the filters that remain when it is removed */
+export function activeFilters(f: Filters): [string, Filters][] {
+  const time = rangeLabel(f)
+  return [
+    ...(time ? [[time, { ...f, ...FULL_RANGE }] as [string, Filters]] : []),
+    ...f.parties.map(p => [PARTIES[p], { ...f, parties: f.parties.filter(x => x !== p) }] as [string, Filters]),
+    ...(f.gender !== null ? [[GENDER_LABEL[f.gender], { ...f, gender: null }] as [string, Filters]] : []),
+    ...f.topics.map(t => [TOPICS[t], { ...f, topics: f.topics.filter(x => x !== t) }] as [string, Filters]),
+    ...f.gremien.map(g => [GREMIUM_NAMES[g], { ...f, gremien: f.gremien.filter(x => x !== g) }] as [string, Filters]),
+  ]
 }
 
 export function useFiltered(f: Filters) {

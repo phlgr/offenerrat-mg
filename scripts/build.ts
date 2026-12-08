@@ -19,7 +19,7 @@ import {
   sub,
 } from './lib/py.ts'
 import { fold, GENDER, type Gender, isSb, Resolver, roster, spelling, TITLE } from './names.ts'
-import { minutesId, type Session } from './parse.ts'
+import { type AgendaItem, minutesId, type Session } from './parse.ts'
 
 const S = process.argv[2]
 if (!S) {
@@ -448,11 +448,23 @@ type SessionRecord = {
   words?: number
 }
 type Speech = [sid: string, name: string, party: string, topic: string, page: number]
-type Motion = [sid: string, parties: string[], topic: string, outcome: string, date: string]
+type Motion = [
+  sid: string,
+  parties: string[],
+  topic: string,
+  outcome: string,
+  date: string,
+  title: string | null,
+  page: number | null,
+  vorlage: string | null,
+  kvonr: string | null,
+]
 type Vote = [sid: string, outcome: string, topic: string]
 type Disrupt = [sid: string, type: string, name: string | null, party: string | null, topic: string, page: number]
 
 const members = new Map<string, [string, string, Counter<string>]>()
+// normalized minutes text and its page starts, for finding an agenda item's page later
+const MINUTES = new Map<string, { t: string; pstart: number[] }>()
 const recs = {
   sessions: [] as SessionRecord[],
   speech: [] as Speech[],
@@ -477,8 +489,40 @@ const DIS: [string, RegExp][] = (
 const ABGELEHNT = re('abgelehnt|nicht beschlossen|nicht be- schlossen')
 const MEHRHEIT = re('mehrheit|ja-stimmen|beschlossen|zugestimmt')
 const VERTAGT = re('vertagt|zurückgestellt|zurückgezogen|verwiesen|abgesetzt|geschoben')
+/** the result of a vote from the lower-cased text after "Abstimmungsergebnis" (or the RIS's "Beschluss") */
+function outcomeOf(r: string): string {
+  if (r.slice(0, 60).includes('kenntnis')) return 'Kenntnisnahme'
+  if (search(ABGELEHNT, r.slice(0, 120))) return 'Abgelehnt'
+  if (r.slice(0, 90).includes('einstimmig')) return 'Einstimmig'
+  if (search(MEHRHEIT, r.slice(0, 120))) return 'Mehrheitlich'
+  if (search(VERTAGT, r.slice(0, 120))) return 'Vertagt'
+  return 'Sonstiges'
+}
 const ANTRAG = re(String.raw`Antrag (?:der|des|von) ([^;:]{3,90}?) vom (\d\d\.\d\d\.\d{4})`)
 const VOTE = 'Abstimmungsergebnis'
+// the agenda item a Fraktionsantrag belongs to is titled between its number and "hier: Antrag der …":
+// "29. Optimierung der Haltestellen vor Ampeln hier: Antrag der Ratsfraktion …" or, in older minutes,
+// "Zu Punkt 7 Aufbau einer Verwaltungseinheit …; hier: Antrag …"
+const ITEM_ZU = re(String.raw`Zu (?:Punkt|TOP)\s+(?:\d{1,3}(?:\.\d{1,2})*\.?\s+)?`)
+const ITEM_DOT = re(String.raw`(?:^|[\s)])(?:TOP\s*)?\d{1,3}\.(?:\d{1,2}\.?)*\s+(?=[A-ZÄÖÜ„"»])`)
+const ITEM_BARE = re(String.raw`(?:^|[^:\d\s]\s|\)\s)\d{1,3}\s+(?=[A-ZÄÖÜ„"»][a-zäöüß])`)
+const ITEM_TAIL = re(
+  String.raw`(?:[\s;,:–-]*(?:\d{1,3}(?:\.\d{1,2})+\.?)?\s*(?:hier|Hier|HIER)\s*:?\s*(?:(?:gemeinsamer|Gemeinsamer|interfraktioneller|Interfraktioneller)\s*)?|[\s;,:–-]+)$`,
+)
+const NOT_A_TITLE = re(String.raw`Stimmen|beschlossen|abgelehnt|\bBeschluss\b|zum Tagesordnungspunkt \d|\bvertagt\b`)
+// the first segment is the end of the preamble, where the item closest to the Antrag is the last one listed
+function motionTitle(head: string, last: boolean): string | null {
+  const pick = (r: RegExp) => {
+    const ms = finditer(r, head)
+    return last ? ms.at(-1) : ms[0]
+  }
+  const m = finditer(ITEM_ZU, head).at(-1) ?? pick(ITEM_DOT) ?? pick(ITEM_BARE)
+  if (!m) return null
+  const t = sub(ITEM_TAIL, '', head.slice(m.index + m[0].length)).trim()
+  // ran over an earlier item that had its own Antrag: the item closest to this Antrag is the last one
+  if (!last && search(ANTRAG, t)) return motionTitle(head, true)
+  return t.length >= 4 && t.length <= 300 && !search(NOT_A_TITLE, t) ? t : null
+}
 // the attendance list at the top of the minutes runs from "Anwesende:" to the agenda or to the chair opening the
 // meeting ("Die Vorsitzende, Ratsfrau X, eröffnet …"), which still counts
 const ATTENDANCE = re(String.raw`\bAnwesend\w*\s*:`)
@@ -535,6 +579,7 @@ for (const x of sess) {
     pstart.push(norm(raw.slice(0, cut)).length)
   }
   const page = (pos: number): number => bisectRight(pstart, pos)
+  MINUTES.set(iso, { t, pstart })
   const [attFrom, attTo] = attendance(t)
   const segs = t.split(VOTE)
   const segoff: number[] = []
@@ -549,13 +594,7 @@ for (const x of sess) {
   for (const [i, seg] of segs.entries()) {
     if (i > 0) {
       const r = seg.slice(0, 200).toLowerCase()
-      let c: string
-      if (r.slice(0, 60).includes('kenntnis')) c = 'Kenntnisnahme'
-      else if (search(ABGELEHNT, r.slice(0, 120))) c = 'Abgelehnt'
-      else if (r.slice(0, 90).includes('einstimmig')) c = 'Einstimmig'
-      else if (search(MEHRHEIT, r.slice(0, 120))) c = 'Mehrheitlich'
-      else if (search(VERTAGT, r.slice(0, 120))) c = 'Vertagt'
-      else c = 'Sonstiges'
+      const c = outcomeOf(r)
       const prev = segs[i - 1]
       const title = i > 1 ? prev.slice(0, 200) : prev.slice(-1200)
       let tp = itemTopic(x.g, title, prev)
@@ -565,7 +604,10 @@ for (const x of sess) {
       const mm = search(ANTRAG, prev.slice(0, 1500))
       if (mm) {
         const ps = parties(mm[1])
-        if (ps.length) recs.motions.push([iso, ps, tp, c, mm[2]])
+        // the first segment is cut to its last 3000 characters, which can cut off the title as well
+        const at = segoff[i - 1] + mm.index
+        const head = i > 1 ? prev.slice(0, mm.index) : t.slice(Math.max(0, at - 1500), at)
+        if (ps.length) recs.motions.push([iso, ps, tp, c, mm[2], motionTitle(head, i === 1), page(at), null, null])
       }
     }
     if (i === segs.length - 1) continue
@@ -621,6 +663,91 @@ function dedupe<T>(xs: T[], key: (x: T) => unknown): T[] {
   return [...u.values()]
 }
 recs.motions = dedupe(recs.motions, m => JSON.stringify([m[0], m[4], m[1]]))
+
+// Where the RIS has a session's agenda (si0057.asp, saved by fetch.ts), its Fraktionsanträge come from there: the
+// official title of the agenda item, its Vorlage and the "Beschluss" the RIS records. The Antrag found in the
+// minutes for the same Antrag (same date and Fraktionen) still gives the topic, the PDF page and, where the
+// RIS has no Beschluss, the result. Sessions without an agenda keep the Anträge found in the minutes.
+const AGENDA_ANTRAG = re(String.raw`(?:Fraktions)?[Aa]ntrag (?:der|des|von) ([^;:]{3,90}?) vom (\d\d?\.\d\d?\.\d{4})`)
+const AGENDA_LEAD = re(String.raw`^[\s;,:–)-]+`)
+function agendaTitle(title: string, m: RegExpExecArray): string {
+  const before = sub(ITEM_TAIL, '', title.slice(0, m.index)).trim()
+  const after = sub(AGENDA_LEAD, '', title.slice(m.index + m[0].length)).trim()
+  return before.length >= 4 ? before : after.length >= 4 ? after : title
+}
+// the page of the minutes where an agenda item is dealt with: the last place its title appears (the first is
+// usually the table of contents)
+function titlePage(sid: string, title: string): number | null {
+  const m = MINUTES.get(sid)
+  if (!m) return null
+  const head = norm(title).slice(0, 60)
+  const at = m.t.lastIndexOf(head)
+  return head.length >= 12 && at >= 0 ? bisectRight(m.pstart, at) : null
+}
+// tolerates dates with and without leading zeros (1.6.2026 and 01.06.2026)
+const dmy = (d: string) => d.split('.').map(Number).join('.')
+const sameDate = (a: string, b: string) => dmy(a) === dmy(b)
+// the RIS records a Beschluss in a fixed vocabulary ("Mit Stimmenmehrheit abgelehnt", "Einstimmiger Beschluss", "Vom
+// Antragsteller zurückgezogen", "An den Rat verwiesen" …). Where it doesn't say how the vote went ("Siehe
+// Niederschrift", "Getrennte Abstimmung", no Beschluss yet), the Antrag found in the minutes decides.
+const RIS_OUTCOMES: [RegExp, string][] = [
+  [re(String.raw`abgelehnt|nicht empfohlen`), 'Abgelehnt'],
+  [re('kenntnis'), 'Kenntnisnahme'],
+  [re('^einstimmig'), 'Einstimmig'],
+  [re('mehrheit'), 'Mehrheitlich'],
+  [re('vertagt|verschoben|geschoben|verwiesen|verweisung|zurückgestellt'), 'Vertagt'],
+  [re('zurückgezogen|ohne abstimmung|ohne beschluss|zusage|beantwortung'), 'Sonstiges'],
+]
+function risOutcome(beschluss: string | null, twin: Motion | undefined): string {
+  const b = (beschluss ?? '').toLowerCase()
+  const said = RIS_OUTCOMES.find(([r]) => search(r, b))?.[1]
+  if (said) return said
+  // "Mit Änderung beschlossen": adopted, the minutes tell whether unanimously
+  if (b.includes('beschlossen')) return twin?.[3] === 'Einstimmig' ? 'Einstimmig' : 'Mehrheitlich'
+  return twin?.[3] ?? 'Sonstiges'
+}
+{
+  const fromMinutes = new Map<string, Motion[]>()
+  for (const m of recs.motions) getOr(fromMinutes, m[0], () => []).push(m)
+  const official: Motion[] = []
+  const leftover: Motion[] = []
+  const covered = new Set<string>()
+  for (const x of sess) {
+    const file = `${S}/${x.g}/agenda/${x.iso}_${x.ksinr}.json`
+    if (!existsSync(file)) continue
+    const items = JSON.parse(read(file)) as AgendaItem[]
+    if (!items.length) continue
+    covered.add(x.sid)
+    const pool = [...(fromMinutes.get(x.sid) ?? [])]
+    for (const it of items) {
+      const mm = search(AGENDA_ANTRAG, it.title)
+      if (!mm) continue
+      const ps = parties(mm[1])
+      if (!ps.length) continue
+      const key = JSON.stringify(ps)
+      const exact = pool.findIndex(m => sameDate(m[4], mm[2]) && JSON.stringify(m[1]) === key)
+      const k = exact >= 0 ? exact : pool.findIndex(m => sameDate(m[4], mm[2]))
+      const twin = k >= 0 ? pool.splice(k, 1)[0] : undefined
+      const title = agendaTitle(it.title, mm)
+      const c = risOutcome(it.beschluss, twin)
+      const tp = twin?.[2] ?? itemTopic(x.g, title, it.title)
+      official.push([x.sid, ps, tp, c, mm[2], title, twin?.[6] ?? titlePage(x.sid, it.title), it.vorlage, it.kvonr])
+    }
+    // Anträge in the minutes without an agenda item of their own (Änderungsanträge, Tischvorlagen, Anträge
+    // filed under a Verwaltungsvorlage) stay as the minutes have them
+    leftover.push(...pool)
+  }
+  const before = recs.motions.length
+  recs.motions = [...official, ...leftover, ...recs.motions.filter(m => !covered.has(m[0]))].sort((a, b) =>
+    a[0] < b[0] ? 1 : a[0] > b[0] ? -1 : 0,
+  )
+  recs.motions = dedupe(recs.motions, m => JSON.stringify([m[0], m[8] ?? m[5], m[4], m[1]]))
+  const fromAgenda = new Set(official)
+  const agenda = recs.motions.filter(m => fromAgenda.has(m)).length
+  console.log(
+    `motions: ${recs.motions.length} (was ${before}), ${agenda} from ${covered.size} agendas, ${leftover.length} more from their minutes, ${recs.motions.length - agenda - leftover.length} from sessions without an agenda`,
+  )
+}
 recs.disrupt = dedupe(recs.disrupt, r => (r[2] ? JSON.stringify([r[0], r[1], r[2]]) : r))
 
 const silent: [name: string, party: string, wp: string][] = []

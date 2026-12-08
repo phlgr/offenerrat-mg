@@ -1,5 +1,4 @@
 import { Link } from '@tanstack/react-router'
-import { X } from 'lucide-react'
 import { Suspense, memo, useDeferredValue } from 'react'
 
 import {
@@ -11,13 +10,12 @@ import {
   TopicProfile,
   VoteOutcomes,
 } from '@/components/Charts'
-import { FilterBar } from '@/components/FilterBar'
+import { ActiveFilters, FilterBar } from '@/components/FilterBar'
 import { Alliances, TopicTrends } from '@/components/Insights'
 import { SessionLength } from '@/components/Sessions'
 import { Grid, Kpis, Section } from '@/components/Shared'
-import { Badge } from '@/components/ui/badge'
-import { GENDER_LABEL, GREMIEN, GREMIUM_NAMES, PARTIES, TOPICS, members, sessions } from '@/data'
-import { FULL_RANGE, initialFilters, rangeLabel, useFiltered, type Filters } from '@/filters'
+import { GREMIEN, members, sessions } from '@/data'
+import { activeFilters, initialFilters, useFiltered, type Filters } from '@/filters'
 import { useDashboardFilters } from '@/hooks/dashboard'
 import { cn } from '@/lib/utils'
 import { nf } from '@/stats'
@@ -29,14 +27,7 @@ export function Dashboard() {
   const deferred = useDeferredValue(f)
   const stale = deferred !== f
 
-  const time = rangeLabel(f)
-  const active: [string, Filters][] = [
-    ...(time ? [[time, { ...f, ...FULL_RANGE }] as [string, Filters]] : []),
-    ...f.parties.map(p => [PARTIES[p], { ...f, parties: f.parties.filter(x => x !== p) }] as [string, Filters]),
-    ...(f.gender !== null ? [[GENDER_LABEL[f.gender], { ...f, gender: null }] as [string, Filters]] : []),
-    ...f.topics.map(t => [TOPICS[t], { ...f, topics: f.topics.filter(x => x !== t) }] as [string, Filters]),
-    ...f.gremien.map(g => [GREMIUM_NAMES[g], { ...f, gremien: f.gremien.filter(x => x !== g) }] as [string, Filters]),
-  ]
+  const active = activeFilters(f)
 
   return (
     <>
@@ -48,19 +39,7 @@ export function Dashboard() {
         </p>
       </div>
       <FilterBar f={f} set={set} reset={() => set(initialFilters)} count={active.length} />
-      {active.length > 0 && (
-        <div className="-mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-          Auswahl:
-          {active.map(([l, next]) => (
-            <Badge key={l} variant="secondary" asChild className="pr-1">
-              <button onClick={() => set(next)} aria-label={`${l} entfernen`}>
-                {l}
-                <X />
-              </button>
-            </Badge>
-          ))}
-        </div>
-      )}
+      <ActiveFilters active={active} set={set} />
 
       <div
         aria-busy={stale}

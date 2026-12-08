@@ -4,7 +4,7 @@ import { decodeHTML } from 'entities'
 
 import { BASE, GREMIEN } from './gremien.ts'
 import { finditer, re, search, strip, sub } from './lib/py.ts'
-import { minutesId, parseList, type Session } from './parse.ts'
+import { minutesId, parseAgenda, parseList, type AgendaItem, type Session } from './parse.ts'
 
 const MIN_LIST_RATIO = 0.9
 
@@ -85,6 +85,38 @@ const readJson = <T>(path: string, fallback: T): T =>
 
 const PDF = new TextEncoder().encode('%PDF')
 
+// the RIS fills in a session's results (Beschluss) some weeks after it; until a year has passed, an agenda that
+// still has items without one is loaded again
+const AGENDA_SETTLES_DAYS = 365
+const today = new Date().toISOString().slice(0, 10)
+const daysSince = (date: string): number => (Date.parse(today) - Date.parse(date)) / 86_400_000
+
+/** saves the parsed agenda (si0057.asp) of every past session to agenda/<stem>.json; returns how many were loaded */
+async function fetchAgendas(d: string, g: number, sess: Session[]): Promise<number> {
+  mkdirSync(`${d}/agenda`, { recursive: true })
+  let n = 0
+  for (const x of sess) {
+    if (iso(x) > today) continue
+    const file = `${d}/agenda/${x.file}.json`
+    if (existsSync(file)) {
+      const items = readJson<AgendaItem[]>(file, [])
+      // an old agenda no longer changes, even an empty one (only non-public items); a recent one is done once
+      // every item has its Beschluss
+      const settled = daysSince(iso(x)) > AGENDA_SETTLES_DAYS || (items.length > 0 && items.every(i => i.beschluss))
+      if (settled) continue
+    }
+    await Bun.sleep(DELAY)
+    try {
+      const items = parseAgenda(decode(await get(`${BASE}/si0057.asp?__ksinr=${x.ksinr}`)).replace(/\r\n?/g, '\n'))
+      write(file, JSON.stringify(items, null, 1))
+      n++
+    } catch (e) {
+      console.log(`  ${g} ${x.date}: agenda not loaded (${message(e)})`)
+    }
+  }
+  return n
+}
+
 async function fetchGremium(root: string, g: number): Promise<[string, string][]> {
   const d = `${root}/${g}`
   mkdirSync(`${d}/pdfs`, { recursive: true })
@@ -140,9 +172,10 @@ async function fetchGremium(root: string, g: number): Promise<[string, string][]
     write(`${d}/fetched.json`, JSON.stringify(fetched, null, 1))
   }
   write(`${d}/fetched.json`, JSON.stringify(fetched, null, 1))
+  const agendas = await fetchAgendas(d, g, sess)
   const n = sess.filter(x => existsSync(`${d}/txt/${x.file}.txt`)).length
   console.log(
-    `${g} ${GREMIEN.get(g) ?? '?'}: ${sess.length} sessions, ${n} with minutes, ${done.length} downloaded now`,
+    `${g} ${GREMIEN.get(g) ?? '?'}: ${sess.length} sessions, ${n} with minutes, ${done.length} downloaded now, ${agendas} agendas loaded`,
   )
   for (const [date, what] of done) console.log(`  ${what}: ${GREMIEN.get(g) ?? g} ${date}`)
   return done

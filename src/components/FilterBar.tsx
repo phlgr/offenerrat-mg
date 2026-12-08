@@ -1,6 +1,7 @@
-import { ChevronDown, RotateCcw, SlidersHorizontal } from 'lucide-react'
+import { ChevronDown, RotateCcw, SlidersHorizontal, X } from 'lucide-react'
 import { useId, useState } from 'react'
 
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -29,9 +30,26 @@ import { cn } from '@/lib/utils'
 
 import { ChipFilter, Dot, FilterField } from './Shared'
 
-type Props = { f: Filters; set: (f: Filters) => void; reset: () => void; count: number }
+export function ActiveFilters({ active, set }: { active: [string, Filters][]; set: (f: Filters) => void }) {
+  if (active.length === 0) return null
+  return (
+    <div className="-mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+      Auswahl:
+      {active.map(([l, next]) => (
+        <Badge key={l} variant="secondary" asChild className="pr-1">
+          <button onClick={() => set(next)} aria-label={`${l} entfernen`}>
+            {l}
+            <X />
+          </button>
+        </Badge>
+      ))}
+    </div>
+  )
+}
 
-export function FilterBar({ f, set, reset, count }: Props) {
+type Props = { f: Filters; set: (f: Filters) => void; reset: () => void; count: number; gender?: boolean }
+
+export function FilterBar({ f, set, reset, count, gender = true }: Props) {
   const [open, setOpen] = useState(false)
   const panel = useId()
   const seated = (w: string) => f.parties.length === 0 || f.parties.some(p => partyWps[p].has(w))
@@ -92,24 +110,26 @@ export function FilterBar({ f, set, reset, count }: Props) {
             }))}
           />
         </FilterField>
-        <FilterField label="Geschlecht">
-          <ChipFilter
-            label="Geschlecht"
-            value={f.gender === null ? [] : [f.gender]}
-            onChange={vs => {
-              set({ ...f, gender: vs.find(v => v !== f.gender) ?? null })
-            }}
-            options={GENDERS.map(g => ({
-              v: g as number,
-              label: (
-                <>
-                  <Dot color={genderColor(g)} className="size-2" />
-                  {GENDER_LABEL[g]}
-                </>
-              ),
-            }))}
-          />
-        </FilterField>
+        {gender && (
+          <FilterField label="Geschlecht">
+            <ChipFilter
+              label="Geschlecht"
+              value={f.gender === null ? [] : [f.gender]}
+              onChange={vs => {
+                set({ ...f, gender: vs.find(v => v !== f.gender) ?? null })
+              }}
+              options={GENDERS.map(g => ({
+                v: g as number,
+                label: (
+                  <>
+                    <Dot color={genderColor(g)} className="size-2" />
+                    {GENDER_LABEL[g]}
+                  </>
+                ),
+              }))}
+            />
+          </FilterField>
+        )}
         <FilterField label="Gremium">
           <MultiDropdown
             label="Gremium"

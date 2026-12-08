@@ -18,6 +18,7 @@ import {
   speech,
   votes,
 } from '@/data'
+import antraege from '@/data/antraege.json'
 
 const inRange = (i: number, n: number) => Number.isInteger(i) && i >= 0 && i < n
 const badRows = <T>(rows: T[], ok: (r: T) => boolean) => rows.filter(r => !ok(r)).slice(0, 3)
@@ -86,4 +87,16 @@ test('Ratsmitglieder without a Wortmeldung have a profile, a Wahlperiode and no 
   expect(badRows(silent, m => silentWps[m].every(w => (WPS as readonly string[]).includes(w)))).toEqual([])
   const listed = (m: number) => spoke.has(m) || silentWps[m].length > 0 || disrupt.some(r => r[2] === m)
   expect(badRows([...members.keys()], listed)).toEqual([])
+})
+
+test('every Fraktionsantrag has a slot in antraege.json, most with a title and a Vorlage', () => {
+  for (const k of ['title', 'page', 'vorlage', 'kvonr'] as const) expect(antraege[k].length).toBe(motions.length)
+  expect(badRows(antraege.page, p => p === null || (Number.isInteger(p) && p > 0))).toEqual([])
+  expect(badRows(antraege.kvonr, k => k === null || (Number.isInteger(k) && k > 0))).toEqual([])
+  expect(badRows([...motions.keys()], i => (antraege.kvonr[i] === null) === (antraege.vorlage[i] === null))).toEqual([])
+  // official agenda titles run up to about 420 characters
+  expect(badRows(antraege.title, t => t === null || (t.length >= 4 && t.length <= 600))).toEqual([])
+  // most come from the RIS agendas; a drop below these means the agenda pages or the minutes changed format
+  expect(antraege.title.filter(Boolean).length / motions.length).toBeGreaterThan(0.95)
+  expect(antraege.kvonr.filter(k => k !== null).length / motions.length).toBeGreaterThan(0.85)
 })

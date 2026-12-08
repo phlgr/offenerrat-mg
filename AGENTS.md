@@ -46,13 +46,13 @@ changed files and hands remaining problems back before the turn ends.
 
 ## Pipeline data in worktrees
 
-The downloaded minutes (`work/<kgrnr>/pdfs/`, `txt/`, `list.html`, `fetched.json`) are gitignored, so a new
+The downloaded minutes and agendas (`work/<kgrnr>/pdfs/`, `txt/`, `agenda/`, `list.html`, `fetched.json`) are gitignored, so a new
 worktree starts without them. The full set lives in the main checkout's `work/`. Copy it before running
 `scripts/fetch.ts`, which then only downloads what is new:
 
 ```sh
 main=$(git worktree list --porcelain | sed -n '1s/^worktree //p')
-rsync -a --prune-empty-dirs --include='*/' --include='/*/pdfs/**' --include='/*/txt/**' \
+rsync -a --prune-empty-dirs --include='*/' --include='/*/pdfs/**' --include='/*/txt/**' --include='/*/agenda/**' \
   --include='/*/list.html' --include='/*/fetched.json' --exclude='*' "$main/work/" work/
 ```
 
