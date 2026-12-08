@@ -1,4 +1,4 @@
-# Ratsmonitor Mönchengladbach
+# Offener Rat Mönchengladbach
 
 Interaktives Dashboard (React + TypeScript + TanStack Start + Recharts + shadcn/ui) zu den öffentlichen
 Niederschriften des Rats der Stadt Mönchengladbach (2003–2026).

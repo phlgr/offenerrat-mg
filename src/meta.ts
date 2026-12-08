@@ -1,7 +1,7 @@
 import { PARTIES, members, partyWps, sessions, speech, type Person } from './data'
 import { nf } from './stats'
 
-export const SITE = 'Ratsmonitor Mönchengladbach'
+export const SITE = 'Offener Rat Mönchengladbach'
 const years = (rows: typeof speech) => {
   const ys = rows.map(r => sessions[r[0]].year)
   return ys.length ? (Math.min(...ys) === Math.max(...ys) ? `${ys[0]}` : `${Math.min(...ys)}–${Math.max(...ys)}`) : ''

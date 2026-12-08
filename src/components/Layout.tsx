@@ -60,8 +60,8 @@ export function Layout() {
             <span className="flex size-7 items-center justify-center rounded-md bg-primary text-primary-foreground">
               <Landmark className="size-4" />
             </span>
-            <span className="hidden sm:inline">Ratsmonitor Mönchengladbach</span>
-            <span className="sm:hidden">Ratsmonitor MG</span>
+            <span className="hidden sm:inline">Offener Rat Mönchengladbach</span>
+            <span className="sm:hidden">Offener Rat MG</span>
           </Link>
           <NavLink to="/" active={path === '/'}>
             Übersicht

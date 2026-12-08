@@ -141,11 +141,11 @@ export function Methodik() {
         <div className="flex max-w-3xl min-w-0 flex-col gap-4">
           <Part id="kurz" title="Kurzfassung">
             <p>
-              Der Ratsmonitor liest die <b>öffentlichen Niederschriften</b> (Protokolle) des Rats der Stadt
-              Mönchengladbach und von {GREMIEN.length - 1} Ausschüssen aus dem Ratsinformationssystem der Stadt. Die
-              PDFs werden in Text umgewandelt und mit festen Textmustern ausgewertet: Wer wird bei einem
-              Tagesordnungspunkt als Redner genannt, für welche Fraktion, wie ging die Abstimmung aus, welche Fraktion
-              hat einen Antrag gestellt, wo gab es Zwischenrufe oder Geschäftsordnungsanträge.
+              Offener Rat liest die <b>öffentlichen Niederschriften</b> (Protokolle) des Rats der Stadt Mönchengladbach
+              und von {GREMIEN.length - 1} Ausschüssen aus dem Ratsinformationssystem der Stadt. Die PDFs werden in Text
+              umgewandelt und mit festen Textmustern ausgewertet: Wer wird bei einem Tagesordnungspunkt als Redner
+              genannt, für welche Fraktion, wie ging die Abstimmung aus, welche Fraktion hat einen Antrag gestellt, wo
+              gab es Zwischenrufe oder Geschäftsordnungsanträge.
             </p>
             <p>
               Es gibt <b>keine Korrekturen einzelner Einträge von Hand</b> und keine KI-Auswertung der Inhalte, nur
