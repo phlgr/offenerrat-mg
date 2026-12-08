@@ -106,7 +106,7 @@ export function TopicProfile({ d, f, set }: { d: Filtered; f: Filters; set: SetF
   return (
     <Section
       title="Welche Fraktion setzt auf welches Thema?"
-      description="Anteil am Themenmix der Fraktion. Umrandet: Thema liegt deutlich über dem Durchschnitt aller Fraktionen (×1,3). Klick auf Thema oder Zelle schaltet den Themenfilter um."
+      description="Anteil am Themenmix der Fraktion. Umrandet sind Themen, die mindestens 1,3-mal so oft vorkommen wie im Schnitt aller Fraktionen. Klick auf Thema oder Zelle schaltet den Themenfilter um."
     >
       <div className="mb-3 flex flex-wrap gap-2">
         <Segmented
@@ -484,7 +484,7 @@ export function MotionSuccess({ d }: { d: Filtered }) {
   return (
     <Section
       title="Anträge & Erfolgsquote"
-      description="Gemeinsame Anträge zählen für jede beteiligte Fraktion. Quote = angenommen / entschieden"
+      description="Gemeinsame Anträge zählen für jede beteiligte Fraktion. Die Quote ist der Anteil angenommener an allen entschiedenen Anträgen"
     >
       <Table>
         <TableHeader>
@@ -556,7 +556,7 @@ export function MemberTable({ d }: { d: Filtered }) {
   return (
     <Section
       title="Aktivste Mitglieder"
-      description="Nach Wortmeldungen. Schwerpunkt = Thema, das bei der Person überdurchschnittlich oft vorkommt. Klick auf den Namen öffnet das Profil"
+      description="Nach Wortmeldungen. Der Schwerpunkt ist das Thema, das bei der Person überdurchschnittlich oft vorkommt. Klick auf den Namen öffnet das Profil"
     >
       <Table>
         <TableHeader>

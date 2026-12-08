@@ -43,8 +43,8 @@ export function Dashboard() {
       <div className="flex flex-col gap-1">
         <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Übersicht</h1>
         <p className="text-sm text-muted-foreground">
-          {nf.format(sessions.length)} Sitzungen des Rats und von {GREMIEN.length - 1} Ausschüssen von 2003 bis 2026,
-          ausgewertet aus den öffentlichen Niederschriften.
+          Wer im Rat und in {GREMIEN.length - 1} Ausschüssen wie oft spricht, worüber und mit welchem Ergebnis.
+          Ausgewertet aus den öffentlichen Niederschriften von {nf.format(sessions.length)} Sitzungen seit 2003.
         </p>
       </div>
       <FilterBar f={f} set={set} reset={() => set(initialFilters)} count={active.length} />
@@ -122,13 +122,14 @@ const Panels = memo(function Panels({ f, set }: { f: Filters; set: (f: Filters) 
               <p>
                 Quelle: öffentliche Niederschriften des Rats und seiner Ausschüsse im Ratsinformationssystem
                 Mönchengladbach ({nf.format(withMinutes)} von {nf.format(sessions.length)} Sitzungen haben ein
-                öffentliches Protokoll). Alle Werte wurden automatisch per Textmuster extrahiert und sind Näherungen.
+                öffentliches Protokoll). Feste Textmuster lesen alle Werte automatisch aus, daher sind es Näherungen.
               </p>
               <p>
-                <b className="text-foreground">Wortmeldung</b> = ein Mitglied wird bei einem Beratungspunkt als Redner
-                genannt, höchstens einmal pro Punkt. <b className="text-foreground">Fraktion</b> = die Fraktion der
-                Person am Tag der Sitzung. <b className="text-foreground">Themen</b> werden über Stichwörter zugeordnet.
-                Wie ausführlich Redner genannt werden, schwankt zwischen Jahren und Gremien.
+                Eine <b className="text-foreground">Wortmeldung</b> zählt, wenn das Protokoll ein Mitglied bei einem
+                Beratungspunkt als Redner nennt, höchstens einmal pro Punkt. Sie gilt für die{' '}
+                <b className="text-foreground">Fraktion</b>, der die Person am Tag der Sitzung angehörte.{' '}
+                <b className="text-foreground">Themen</b> ergeben sich aus Stichwörtern. Wie ausführlich Redner genannt
+                werden, schwankt zwischen Jahren und Gremien.
               </p>
               <p>
                 <Link to="/methodik/" className="font-medium text-foreground underline underline-offset-4">

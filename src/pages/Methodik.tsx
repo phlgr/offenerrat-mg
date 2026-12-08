@@ -147,16 +147,16 @@ export function Methodik() {
           <Part id="kurz" title="Kurzfassung">
             <p>
               Offener Rat liest die <b>öffentlichen Niederschriften</b> des Rats der Stadt Mönchengladbach und von{' '}
-              {GREMIEN.length - 1} Ausschüssen. Die PDFs werden in Text umgewandelt und mit festen Textmustern
-              ausgewertet: Wer wird bei einem Tagesordnungspunkt genannt, für welche Fraktion, wie ging die Abstimmung
-              aus, wer hat einen Antrag gestellt, wo gab es Zwischenrufe oder Geschäftsordnungsanträge.
+              {GREMIEN.length - 1} Ausschüssen. Ein Skript wandelt die PDFs in Text um und sucht darin mit festen
+              Textmustern, wer bei einem Tagesordnungspunkt genannt wird und für welche Fraktion, wie die Abstimmung
+              ausging, wer einen Antrag gestellt hat und wo es Zwischenrufe oder Geschäftsordnungsanträge gab.
             </p>
             <p>
               Es gibt <b>keine Korrekturen von Hand</b> und keine KI-Auswertung, nur allgemeine Regeln und eine kurze
               Liste von Namensvarianten. Wortmeldungen und Störfeuer verlinken direkt auf die Seite im Original-PDF.
-              Ausgewertet wird, was <b>im Protokoll steht</b>, nicht was gesagt wurde. Weil sich Protokolle über 20
-              Jahre verändert haben, sind alle Werte <b>Näherungen</b>: gut für Vergleiche und Trends, nicht für
-              Aussagen über eine einzelne Wortmeldung.
+              Ausgewertet wird, was im Protokoll steht, nicht was gesagt wurde. Weil sich Protokolle über 20 Jahre
+              verändert haben, sind alle Werte <b>Näherungen</b>: gut für Vergleiche und Trends, nicht für Aussagen über
+              eine einzelne Wortmeldung.
             </p>
           </Part>
 
@@ -168,7 +168,8 @@ export function Methodik() {
               </Ext>
               : die Sitzungslisten aller Wahlperioden, die Niederschriften als PDF und die aktuellen Mitgliederlisten.
               Nichtöffentliche Teile, Bezirksvertretungen, Beiräte und Aufsichtsräte sind nicht enthalten. Neue
-              Protokolle werden regelmäßig nachgeladen; gescannte PDFs ohne Textebene liefern keine Ergebnisse.
+              Protokolle erscheinen erst, wenn die Auswertung erneut läuft. Gescannte PDFs ohne Textebene liefern keine
+              Ergebnisse.
             </p>
             <div className="-mx-1 overflow-x-auto">
               <Table className="text-xs">
@@ -209,11 +210,12 @@ export function Methodik() {
           <Part id="gliederung" title="Beratungspunkte">
             <p>
               Auf einen beschlossenen Tagesordnungspunkt folgt in den Niederschriften fast immer das Wort{' '}
-              <b>„Abstimmungsergebnis“</b>. Der Text wird an jedem Vorkommen aufgeteilt; jeder Abschnitt davor gilt als
-              ein Beratungspunkt. Ein Beratungspunkt ist also ein Textabschnitt, nicht unbedingt ein Tagesordnungspunkt:
-              Punkte mit mehreren Abstimmungen zerfallen, Punkte ohne Abstimmung verschmelzen mit dem folgenden. Text
-              nach dem letzten Abstimmungsergebnis wird nicht ausgewertet. {nf.format(minutesNoVote)} Sitzungen mit
-              Protokoll haben kein erkanntes Abstimmungsergebnis, {nf.format(minutesNoSpeech)} keine Wortmeldung.
+              <b>„Abstimmungsergebnis“</b>. Die Auswertung teilt den Text an jeder dieser Stellen; jeder Abschnitt davor
+              gilt als ein Beratungspunkt. Ein Beratungspunkt ist also ein Textabschnitt, nicht unbedingt ein
+              Tagesordnungspunkt: Punkte mit mehreren Abstimmungen zerfallen, Punkte ohne Abstimmung verschmelzen mit
+              dem folgenden. Text nach dem letzten Abstimmungsergebnis bleibt unberücksichtigt.{' '}
+              {nf.format(minutesNoVote)} Sitzungen mit Protokoll haben kein erkanntes Abstimmungsergebnis,{' '}
+              {nf.format(minutesNoSpeech)} keine Wortmeldung.
             </p>
           </Part>
 
@@ -221,7 +223,7 @@ export function Methodik() {
             <p>
               Die ersten Zeichen nach „Abstimmungsergebnis“ entscheiden über das Ergebnis; die erste passende Regel
               gewinnt. So entstehen {nf.format(votes.length)} Abstimmungsergebnisse. Wie einzelne Fraktionen abgestimmt
-              haben, wird nicht ausgewertet.
+              haben, erfasst die Auswertung nicht.
             </p>
             <RuleTable
               head="Ergebnis"

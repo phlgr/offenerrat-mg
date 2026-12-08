@@ -216,7 +216,7 @@ export function PartyPage({ p }: { p: number }) {
 
       <Section
         title="Mitglieder"
-        description={`Alle Mitglieder mit Wortmeldung für die Fraktion ${PARTIES[p]} in Rat oder Ausschüssen, danach Ratsmitglieder ohne Wortmeldung (sB = sachkundige Bürgerin / sachkundiger Bürger). Schwerpunkt = Thema, das bei der Person deutlich häufiger vorkommt als in der Fraktion. Klick öffnet das Profil`}
+        description={`Alle Mitglieder mit Wortmeldung für die Fraktion ${PARTIES[p]} in Rat oder Ausschüssen, danach Ratsmitglieder ohne Wortmeldung (sB: sachkundige Bürgerin oder sachkundiger Bürger). Schwerpunkt = Thema, das bei der Person deutlich häufiger vorkommt als in der Fraktion. Klick öffnet das Profil`}
       >
         <Table>
           <TableHeader>
@@ -296,7 +296,10 @@ export function PartyPage({ p }: { p: number }) {
               </div>
             )}
           </Section>
-          <Section title="Störfeuer" description="Prozedurale Ereignisse, die der Fraktion zugeordnet wurden">
+          <Section
+            title="Störfeuer"
+            description="Geschäftsordnungsanträge, persönliche Erklärungen, Zwischen- und Ordnungsrufe von Mitgliedern der Fraktion"
+          >
             {d.di.length === 0 ? (
               <Note>Keine zugeordneten Ereignisse.</Note>
             ) : (
