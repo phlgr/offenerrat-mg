@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts'
 
 import { TimeFilter } from '@/components/FilterBar'
+import { PartyTopicTrends } from '@/components/Insights'
 import {
   BarRow,
   Dot,
@@ -90,6 +91,7 @@ export function PartyPage({ p }: { p: number }) {
     const disByType = DISRUPT_TYPES.map((_, i) => di.filter(r => r[1] === i).length)
     return {
       sp,
+      allSp,
       mo,
       di,
       span,
@@ -179,6 +181,8 @@ export function PartyPage({ p }: { p: number }) {
           <YearBars data={d.perYear} k="Anträge" color={color} />
         </Section>
       </Grid>
+
+      <PartyTopicTrends own={d.sp} all={d.allSp} color={color} name={PARTIES[p]} />
 
       <Section
         title="Mitglieder"

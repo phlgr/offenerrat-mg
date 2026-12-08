@@ -3,7 +3,7 @@ import { useMemo } from 'react'
 import { MAIN_PARTIES, PARTIES, TOPICS, partyColor, sessions } from '@/data'
 import type { Filtered, Filters } from '@/filters'
 import { cn } from '@/lib/utils'
-import { fmtPct, nf, substantive } from '@/stats'
+import { fmtLift, fmtPct, nf, substantive } from '@/stats'
 import { seqCell, seqInk } from '@/ui'
 
 import { Dot, Note, Section } from './Shared'
@@ -86,13 +86,17 @@ function Spark({
   peak,
   years,
   label,
+  color,
+  reference,
 }: {
   share: (number | null)[]
   peak: number
   years: number[]
   label: string
+  color?: string
+  reference?: (number | null)[]
 }) {
-  const max = Math.max(0.0001, ...share.map(v => v ?? 0))
+  const max = Math.max(0.0001, ...share.map(v => v ?? 0), ...(reference ?? []).map(v => v ?? 0))
   const W = 100
   const H = 32
   const bw = W / share.length
@@ -114,13 +118,130 @@ function Spark({
             y={H - (v / max) * H}
             height={Math.max((v / max) * H, v > 0 ? 0.8 : 0)}
             rx={0.6}
-            fill={j === peak ? 'var(--seq1)' : 'color-mix(in oklab, var(--seq1) 45%, var(--seq0))'}
+            fill={
+              color
+                ? j === peak
+                  ? color
+                  : `color-mix(in oklab, ${color} 55%, var(--card))`
+                : j === peak
+                  ? 'var(--seq1)'
+                  : 'color-mix(in oklab, var(--seq1) 45%, var(--seq0))'
+            }
           >
-            <title>{`${years[j]}: ${fmtPct(v)}`}</title>
+            <title>{`${years[j]}: ${fmtPct(v)}${reference?.[j] != null ? ` (Rat gesamt ${fmtPct(reference[j])})` : ''}`}</title>
           </rect>
         ),
       )}
+      {reference && (
+        <path
+          d={reference.map((v, j) => (v === null ? '' : `M${j * bw},${H - (v / max) * H}h${bw}`)).join('')}
+          fill="none"
+          stroke="var(--foreground)"
+          strokeWidth={1.5}
+          strokeLinecap="round"
+          vectorEffect="non-scaling-stroke"
+          pointerEvents="none"
+        />
+      )}
     </svg>
+  )
+}
+
+type Row = readonly [session: number, member: number, topic: number, ...rest: number[]]
+
+/** Share of each substantive topic per year; years with fewer than `min` assigned rows stay null. */
+function sharesByYear(rows: readonly Row[], years: number[], min: number) {
+  const at = new Map(years.map((y, i) => [y, i]))
+  const counts = topicIdx.map(() => years.map(() => 0))
+  const totals = years.map(() => 0)
+  for (const [s, , t] of rows) {
+    const j = at.get(sessions[s].year)
+    const k = topicIdx.indexOf(t)
+    if (j === undefined || k < 0) continue
+    counts[k][j]++
+    totals[j]++
+  }
+  return {
+    n: counts.map(c => c.reduce((a, v) => a + v, 0)),
+    share: counts.map(c => c.map((n, j) => (totals[j] >= min ? n / totals[j] : null))),
+  }
+}
+
+/** Fraktion page: the party's topic shares per year (bars) against the whole council's (line). */
+export function PartyTopicTrends({
+  own,
+  all,
+  color,
+  name,
+}: {
+  own: readonly Row[]
+  all: readonly Row[]
+  color: string
+  name: string
+}) {
+  const { years, rows } = useMemo(() => {
+    const ys = [...new Set(own.map(r => sessions[r[0]].year))].sort((a, b) => a - b)
+    const span = ys.length ? Array.from({ length: ys[ys.length - 1] - ys[0] + 1 }, (_, i) => ys[0] + i) : []
+    const mine = sharesByYear(own, span, 15)
+    const ref = sharesByYear(all, span, 15)
+    const tiles = topicIdx
+      .map((t, k) => {
+        const share = mine.share[k]
+        let peak = -1
+        share.forEach((v, j) => {
+          if (v !== null && (peak < 0 || v > (share[peak] ?? 0))) peak = j
+        })
+        const ownTotal = mine.n.reduce((a, v) => a + v, 0)
+        const refTotal = ref.n.reduce((a, v) => a + v, 0)
+        const lift = ownTotal && refTotal && ref.n[k] ? mine.n[k] / ownTotal / (ref.n[k] / refTotal) : 0
+        return { t, n: mine.n[k], share, reference: ref.share[k], peak, lift }
+      })
+      .filter(r => r.n > 0)
+      .sort((a, b) => b.n - a.n)
+    return { years: span, rows: tiles }
+  }, [own, all])
+  if (years.length < 2 || rows.every(r => r.peak < 0)) return null
+  return (
+    <Section
+      title="Themen im Zeitverlauf"
+      description={`Anteil jedes Themas an den inhaltlich zugeordneten Wortmeldungen der Fraktion ${name} (Balken) und des ganzen Rats (Linie), je Jahr. Jedes Feld hat seine eigene Skala`}
+    >
+      <div className="mb-2 flex flex-wrap gap-x-3 text-xs text-muted-foreground">
+        <span className="inline-flex items-center gap-1.5">
+          <Dot color={color} />
+          {name}
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <i aria-hidden className="inline-block h-0.5 w-3 rounded-sm bg-foreground" />
+          ganzer Rat
+        </span>
+      </div>
+      <div className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3 lg:grid-cols-4">
+        {rows.map(r => (
+          <div key={r.t} className="flex min-w-0 flex-col gap-1 p-1.5">
+            <span className="truncate text-xs font-medium" title={TOPICS[r.t]}>
+              {TOPICS[r.t]}
+            </span>
+            <Spark
+              share={r.share}
+              reference={r.reference}
+              peak={r.peak}
+              years={years}
+              label={TOPICS[r.t]}
+              color={color}
+            />
+            <span className="text-[11px] text-muted-foreground tabular-nums">
+              {nf.format(r.n)} Wortm.
+              {r.lift >= 1.3 && r.n >= 10 && <b className="text-foreground"> · {fmtLift(r.lift)}</b>}
+            </span>
+          </div>
+        ))}
+      </div>
+      <Note className="mt-3">
+        Ein Balken je Jahr, {years[0]} bis {years[years.length - 1]}; Jahre mit weniger als 15 zugeordneten
+        Wortmeldungen bleiben leer. ×-Wert: so viel häufiger als im ganzen Rat über den ganzen Zeitraum.
+      </Note>
+    </Section>
   )
 }
 
