@@ -1,6 +1,3 @@
-/** Writes sitemap.xml and robots.txt into dist/client after the prerender, listing every prerendered page by the URL
- * GitHub Pages serves it under (with the trailing slash, so search engines don't meet a redirect). Needs the absolute
- * site URL in VITE_SITE_URL, which the Pages workflow sets. Without it the script writes nothing. */
 import { writeFileSync } from 'node:fs'
 import path from 'node:path'
 
@@ -13,6 +10,7 @@ if (!site) {
 const root = site.endsWith('/') ? site : `${site}/`
 const pages = [...new Bun.Glob('**/index.html').scanSync(DIST)]
   .map(f => path.dirname(f))
+  // GitHub Pages redirects a directory URL without its trailing slash, so list each page with one
   .map(d => (d === '.' ? '' : `${d.split(path.sep).map(encodeURIComponent).join('/')}/`))
   .sort()
 const today = new Date().toISOString().slice(0, 10)

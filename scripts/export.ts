@@ -31,7 +31,7 @@ if (!src || !dst) {
   process.exit(2)
 }
 const r = JSON.parse(readFileSync(src, 'utf8')) as Records
-// kgrnr as strings, Rat first. JSON.parse orders integer-like keys numerically, so take the order from gremien.ts.
+// JSON.parse orders integer-like keys numerically, so take the order from gremien.ts.
 const order = [...GREMIEN.keys()].map(String)
 const rank = (g: string): number => (order.includes(g) ? order.indexOf(g) : order.length)
 let GR = Object.keys(r.gremien).sort((a, b) => rank(a) - rank(b))
