@@ -3,14 +3,13 @@ import { CartesianGrid, Line, LineChart, XAxis, YAxis } from 'recharts'
 
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { GREMIUM_NAMES, sessions, speech } from '@/data'
+import { GREMIUM_NAMES, RAT_INDEX, sessions, speech } from '@/data'
 import type { Filtered } from '@/filters'
 import { fmtDate, fmtDuration, nf } from '@/stats'
 import { axis } from '@/ui'
 
 import { Legend, Note, Section, SourceLink } from './Shared'
 
-const RAT = 0
 const SERIES = [
   ['Rat', 'var(--o0)'],
   ['Ausschüsse', 'var(--o1)'],
@@ -31,7 +30,7 @@ export function SessionLength({ d }: { d: Filtered }) {
     const byYear = new Map<number, [number[], number[]]>()
     for (const s of timedSessions) {
       const r = byYear.get(s.year) ?? [[], []]
-      r[s.gremium === RAT ? 0 : 1].push(s.dur!)
+      r[s.gremium === RAT_INDEX ? 0 : 1].push(s.dur!)
       byYear.set(s.year, r)
     }
     const years = [...byYear.entries()]
