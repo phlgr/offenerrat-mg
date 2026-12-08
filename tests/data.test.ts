@@ -14,6 +14,7 @@ import {
   motions,
   people,
   sessions,
+  silentWps,
   speech,
   votes,
 } from '@/data'
@@ -75,4 +76,14 @@ test('the current council has one seat per member and one Oberbürgermeister', (
   expect(new Set(council.map(s => s.name)).size).toBe(council.length)
   expect(council.filter(s => s.role === 'Oberbürgermeister')).toHaveLength(1)
   expect(council.filter(s => s.person !== null).length / council.length).toBeGreaterThan(0.9)
+})
+
+test('Ratsmitglieder without a Wortmeldung have a profile, a Wahlperiode and no speech rows', () => {
+  const spoke = new Set(speech.map(r => r[1]))
+  const silent = [...members.keys()].filter(m => silentWps[m].length)
+  expect(silent.length).toBeGreaterThan(0)
+  expect(badRows(silent, m => !spoke.has(m) && !members[m].sb)).toEqual([])
+  expect(badRows(silent, m => silentWps[m].every(w => (WPS as readonly string[]).includes(w)))).toEqual([])
+  const listed = (m: number) => spoke.has(m) || silentWps[m].length > 0 || disrupt.some(r => r[2] === m)
+  expect(badRows([...members.keys()], listed)).toEqual([])
 })

@@ -98,6 +98,10 @@ export const disrupt = unzip([
   raw.disrupt.pg,
 ]) as [session: number, type: number, member: number, party: number, topic: number, page: number][]
 
+// Wahlperioden in which a Ratsmitglied without any Wortmeldung sat in the Rat (from the attendance lists)
+export const silentWps: string[][] = members.map(() => [])
+raw.silent.m.forEach((m, i) => silentWps[m].push(raw.silent.wp[i]))
+
 export const YEARS = [...new Set(sessions.map(s => s.year))].sort((a, b) => a - b)
 export const FIRST_DATE = sessions.reduce((a, s) => (s.date < a ? s.date : a), sessions[0].date)
 export const LAST_DATE = sessions.reduce((a, s) => (s.date > a ? s.date : a), sessions[0].date)

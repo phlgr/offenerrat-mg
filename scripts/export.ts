@@ -1,6 +1,6 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 
-import { GREMIEN } from './gremien.ts'
+import { GREMIEN, RAT } from './gremien.ts'
 
 type Records = {
   sessions: {
@@ -22,6 +22,7 @@ type Records = {
   gender: Record<string, 'm' | 'f' | null>
   role: Record<string, 'rat' | 'sb'>
   council?: [string, string | null, string][]
+  silent?: [string, string, string][]
 }
 
 const [src, dst, ...want] = process.argv.slice(2)
@@ -109,6 +110,9 @@ const disruptRows = disrupt.map(([d, ty, n, p, t, pg]) => [
   index(T, t),
   pg,
 ])
+const silentRows = GR.includes(String(RAT))
+  ? (r.silent ?? []).filter(([, p]) => PARTIES.includes(p)).map(([n, p, w]): [number, string] => [mi(n, p), w])
+  : []
 const sessionCols = transpose(
   S.map(s => [s.d, s.wp, s.dur, s.words ?? null, s.prot ? 1 : 0, s.pdf ?? null, GR.indexOf(String(s.g))]),
 )
@@ -138,6 +142,7 @@ const out = {
   votes: pack(votesRows, ['s', 'o', 't']),
   disrupt: pack(disruptRows, ['s', 'ty', 'm', 'p', 't', 'pg']),
   members: [] as [string, number, number, number][],
+  silent: { m: silentRows.map(row => row[0]), wp: silentRows.map(row => row[1]) },
   council: (r.council ?? []).map(([n, p, role]) => [n, p ? index(PARTIES, p) : NO_PARTY, role]),
 }
 const G = r.gender ?? {}

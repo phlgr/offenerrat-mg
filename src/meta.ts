@@ -42,6 +42,11 @@ export function memberMeta(person: Person) {
     ),
   ]
   const parties = (order.length ? order : person.ids.map(id => members[id].party)).map(p => PARTIES[p]).join(' → ')
+  if (!rows.length)
+    return meta(
+      `${person.name} · ${SITE}`,
+      `${person.name} (${parties}), Ratsmitglied der Stadt Mönchengladbach ohne Wortmeldung in den öffentlichen Niederschriften von Rat und Ausschüssen.`,
+    )
   return meta(
     `${person.name} · ${SITE}`,
     `${person.name} (${parties}${members[person.ids[0]].sb ? ', sachkundige Bürger*in' : ''}) in Rat und Ausschüssen der Stadt Mönchengladbach: ${nf.format(rows.length)} Wortmeldungen ${years(rows)}, Gremien, Themen, Störfeuer und ähnliche Profile – ausgewertet aus den öffentlichen Niederschriften.`,

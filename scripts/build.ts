@@ -661,6 +661,30 @@ function dedupe<T>(xs: T[], key: (x: T) => unknown): T[] {
 recs.motions = dedupe(recs.motions, m => JSON.stringify([m[0], m[4], m[1]]))
 recs.disrupt = dedupe(recs.disrupt, r => (r[2] ? JSON.stringify([r[0], r[1], r[2]]) : r))
 
+// Rat members on the attendance lists who never spoke still get a profile: one row per Wahlperiode, with the
+// Fraktion at their last Rat session in it. Without a known Fraktion (mostly early minutes) they are left out.
+const silent: [name: string, party: string, wp: string][] = []
+{
+  const counted = new Set(KEYS.values())
+  const lastSession = new Map<string, Map<string, string>>()
+  for (const [sid, pool] of R.sess) {
+    if (GOF.get(sid) !== RAT) continue
+    for (const k of pool.keys()) {
+      if (counted.has(k)) continue
+      const byWp = getOr(lastSession, k, () => new Map<string, string>())
+      if ((byWp.get(wp(sid)) ?? '') < sid) byWp.set(wp(sid), sid)
+    }
+  }
+  for (const [k, byWp] of lastSession) {
+    for (const [w, sid] of [...byWp].sort((a, b) => WP_ORDER.indexOf(a[0]) - WP_ORDER.indexOf(b[0]))) {
+      const p = partyAt(k, sid) ?? (w === WP_ORDER[WP_ORDER.length - 1] ? currentParty(k) : null)
+      if (!p) continue
+      silent.push([NAME(k), p, w])
+      KEYS.set(NAME(k), k)
+    }
+  }
+}
+
 const records = new Map<string, unknown>([
   ['sessions', recs.sessions],
   ['speech', recs.speech],
@@ -671,6 +695,7 @@ const records = new Map<string, unknown>([
   ['gremien', new Map([...GREMIEN].map(([g, n]) => [String(g), n]))],
   ['gender', new Map([...KEYS].map(([n, k]) => [n, genderOf(k)]))],
   ['role', new Map([...KEYS].map(([n, k]) => [n, R.all.has(k) ? 'rat' : 'sb']))],
+  ['silent', silent],
 ])
 const byKey = new Map<string, string>()
 for (const n of KEYS.keys()) {
@@ -684,7 +709,10 @@ if (existsSync(`${S}/${RAT}/members.json`)) {
     if (ws.length < 2 || !(role === 'Ratsmitglied' || role.endsWith('rgermeister') || role.endsWith('rgermeisterin')))
       continue
     const ps = search(AFD, fr) ? ['AfD'] : parties(fr)
-    const name = byKey.get(spelling([ws[0]], fold(ws[ws.length - 1]))) ?? ws.join(' ')
+    const c = R.canon.get(spelling(ws.slice(0, -1), ws[ws.length - 1]))
+    const known = c && NAME(Resolver.key(c))
+    const name =
+      (known && KEYS.has(known) ? known : byKey.get(spelling([ws[0]], fold(ws[ws.length - 1])))) ?? ws.join(' ')
     council.push([name, ps.length === 1 ? ps[0] : null, role])
   }
 }
@@ -733,6 +761,12 @@ console.log(
     recs.speech.map(r => [r[1], r[2]]),
     25,
   ),
+)
+console.log(
+  'without speech',
+  new Set(silent.map(r => r[0])).size,
+  'members:',
+  tally(silent.map(r => [r[0], r[1], r[2]])),
 )
 console.log('names', Object.fromEntries(R.stats))
 console.log('gender', tally([...KEYS.values()].map(genderOf)))

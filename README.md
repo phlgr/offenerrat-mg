@@ -56,6 +56,8 @@ Quelle: <https://ris-moenchengladbach.itk-rheinland.de/sessionnetmglbi/si0041.as
    In Ausschüssen zählen auch sachkundige Bürgerinnen und Bürger (sB). Ihre Fraktion stammt aus der Angabe im
    Protokoll, aus der Ausschussbesetzung in den Ratsprotokollen („Mitglieder (FDP): … sB Hölters“) oder, für die
    laufende Wahlperiode, aus der Mitgliederliste des Gremiums (`members.json`).
+   Ratsmitglieder ohne Wortmeldung kommen aus den Anwesenheitslisten der Ratssitzungen dazu (`silent`), sofern
+   ihre Fraktion bekannt ist, damit auch sie eine Profilseite bekommen.
    Das Geschlecht ergibt sich aus der jüngsten Anrede (Ratsfrau/RF bzw. Ratsherr/RH) der Person.
    Zu jeder Wortmeldung und jedem Störfeuer-Ereignis wird die PDF-Seite gespeichert (Seitenumbrüche
    aus `pdftotext`), die App verlinkt damit die Niederschrift im Ratsinformationssystem.
