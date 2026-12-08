@@ -20,14 +20,13 @@ import { fmtPct, nf } from '@/stats'
 
 import { Dot, Note, Section } from './Shared'
 
-// left to right as the Fraktionen usually sit; Fraktionslose ("Andere") at the end
-const ORDER = [3, 0, 2, 8, 4, 1, 5, 6, 7, 9]
+const SEATING = ['Linke', 'SPD', 'Grüne', 'Volt', 'FDP', 'CDU', 'AfD', 'FWG', 'Piraten', 'Andere']
+const ORDER = SEATING.map(name => PARTIES.indexOf(name))
 const CURRENT_WP = WPS[WPS.length - 1]
 
-// whoever had no Wortmeldung before the current Wahlperiode is new on the floor (or was silent before)
 const spokeBefore = new Set<number>()
 for (const [s, m] of speech) if (sessions[s].wp !== CURRENT_WP) spokeBefore.add(m)
-const isNew = (seat: Seat) => seat.person === null || !people[seat.person].ids.some(id => spokeBefore.has(id))
+const noSpeechBefore = (seat: Seat) => seat.person === null || !people[seat.person].ids.some(id => spokeBefore.has(id))
 
 const mayor = council.find(s => s.role === 'Oberbürgermeister')
 const seated = council
@@ -35,17 +34,16 @@ const seated = council
   .sort((a, b) => ORDER.indexOf(a.party) - ORDER.indexOf(b.party) || a.name.localeCompare(b.name, 'de'))
 const pts = layout(seated.length)
 const byParty = ORDER.map(p => ({ p, n: seated.filter(s => s.party === p).length })).filter(r => r.n > 0)
-// Wortmeldungen in Rat sessions of the current Wahlperiode, by Fraktion, to set against the seats
 const ratSpeech = PARTIES.map(() => 0)
 for (const [s, m] of speech)
   if (sessions[s].wp === CURRENT_WP && sessions[s].gremium === RAT_INDEX) ratSpeech[members[m].party]++
 const ratSpeechTotal = ratSpeech.reduce((a, n) => a + n, 0)
-const newcomers = council.filter(isNew).length
+const newcomers = council.filter(noSpeechBefore).length
 const votes = council.length
 const majority = Math.floor(votes / 2) + 1
 
 function SeatMark({ seat, x, y, onHover }: { seat: Seat; x: number; y: number; onHover: (s: Seat | null) => void }) {
-  const fresh = isNew(seat)
+  const fresh = noSpeechBefore(seat)
   const color = seat.party < 0 ? 'var(--foreground)' : partyColor(seat.party)
   const label = `${seat.name}${seat.party >= 0 ? `, ${PARTIES[seat.party]}` : ''} · ${seat.role}${fresh ? ' · neu' : ''}`
   const circle = (
@@ -119,7 +117,7 @@ export function Council() {
                 <span className="text-muted-foreground">
                   {hover.party >= 0 && ` · ${PARTIES[hover.party]}`}
                   {hover.role !== 'Ratsmitglied' && ` · ${hover.role}`}
-                  {isNew(hover) && ' · neu'}
+                  {noSpeechBefore(hover) && ' · neu'}
                 </span>
               </>
             ) : (

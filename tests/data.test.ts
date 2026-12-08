@@ -74,6 +74,5 @@ test('the current council has one seat per member and one Oberbürgermeister', (
   expect(council.length).toBeGreaterThan(50)
   expect(new Set(council.map(s => s.name)).size).toBe(council.length)
   expect(council.filter(s => s.role === 'Oberbürgermeister')).toHaveLength(1)
-  // nearly every seat links to a profile: those without one never spoke yet
   expect(council.filter(s => s.person !== null).length / council.length).toBeGreaterThan(0.9)
 })

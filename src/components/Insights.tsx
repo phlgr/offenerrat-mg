@@ -149,7 +149,6 @@ function Spark({
 
 type Row = readonly [session: number, member: number, topic: number, ...rest: number[]]
 
-/** Share of each substantive topic per year; years with fewer than `min` assigned rows stay null. */
 function sharesByYear(rows: readonly Row[], years: number[], min: number) {
   const at = new Map(years.map((y, i) => [y, i]))
   const counts = topicIdx.map(() => years.map(() => 0))
@@ -167,7 +166,6 @@ function sharesByYear(rows: readonly Row[], years: number[], min: number) {
   }
 }
 
-/** Fraktion page: the party's topic shares per year (bars) against the whole council's (line). */
 export function PartyTopicTrends({
   own,
   all,
@@ -276,7 +274,6 @@ export function Alliances({ d, f, set }: { d: Filtered; f: Filters; set: SetF })
       ) : (
         <>
           <div className="overflow-x-auto">
-            {/* on phones the columns shrink to fit and their headers show only the party dot (the rows name them) */}
             <div
               className="grid gap-0.5 text-[10px] [--label:3.75rem] sm:text-[11px] sm:[--label:5rem]"
               style={{ gridTemplateColumns: `var(--label) repeat(${rows.length}, minmax(0, 1fr))` }}

@@ -3,7 +3,19 @@ import type { ReactNode } from 'react'
 import { Kpis } from '@/components/Shared'
 import { Card, CardContent } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { DISRUPT_TYPES, GREMIEN, TOPICS, disrupt, members, motions, people, sessions, speech, votes } from '@/data'
+import {
+  DISRUPT_TYPES,
+  GREMIEN,
+  RAT_KGRNR,
+  TOPICS,
+  disrupt,
+  members,
+  motions,
+  people,
+  sessions,
+  speech,
+  votes,
+} from '@/data'
 import { nf } from '@/stats'
 
 const RIS = 'https://ris-moenchengladbach.itk-rheinland.de/sessionnetmglbi'
@@ -151,8 +163,10 @@ export function Methodik() {
           <Part id="quelle" title="Quelle">
             <p>
               Alle Daten stammen aus dem öffentlichen{' '}
-              <Ext href={`${RIS}/si0041.asp?__kgrnr=83&__cwpall=1`}>Ratsinformationssystem (RIS) Mönchengladbach</Ext>:
-              die Sitzungslisten aller Wahlperioden, die Niederschriften als PDF und die aktuellen Mitgliederlisten.
+              <Ext href={`${RIS}/si0041.asp?__kgrnr=${RAT_KGRNR}&__cwpall=1`}>
+                Ratsinformationssystem (RIS) Mönchengladbach
+              </Ext>
+              : die Sitzungslisten aller Wahlperioden, die Niederschriften als PDF und die aktuellen Mitgliederlisten.
               Nichtöffentliche Teile, Bezirksvertretungen, Beiräte und Aufsichtsräte sind nicht enthalten. Neue
               Protokolle werden regelmäßig nachgeladen; gescannte PDFs ohne Textebene liefern keine Ergebnisse.
             </p>

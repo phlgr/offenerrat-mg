@@ -1,22 +1,15 @@
-/** Size budget for the built assets: fails when a chunk outgrows its gzip limit, so a heavy dependency or a dataset
- * that suddenly doubles shows up in review rather than in visitors' data plans. Prints a table, and writes it to the
- * GitHub job summary in CI. Run `bun run build` first, then `bun run budget`.
- *
- * Limits leave about 5 % headroom over the sizes at the time they were set. Raise one deliberately, in the same PR
- * that explains why the chunk had to grow. */
 import { readdirSync, readFileSync, appendFileSync } from 'node:fs'
 import path from 'node:path'
 
 const ASSETS = path.resolve(import.meta.dirname, '../dist/client/assets')
 const KB = 1024
-// chunk name (without the content hash) → gzip limit in bytes
 const LIMITS: Record<string, number> = {
-  'index.js': 230 * KB, // entry: React, router, and the dataset (src/data/rat.json)
-  'chart.js': 125 * KB, // Recharts, loaded by pages with charts
+  'index.js': 230 * KB,
+  'chart.js': 125 * KB,
   'dashboard.js': 40 * KB,
   'index.css': 14 * KB,
 }
-const OTHER = 20 * KB // any other chunk: a route or a small shared module
+const OTHER = 20 * KB
 
 const rows = readdirSync(ASSETS)
   .filter(f => /\.(js|css)$/.test(f))

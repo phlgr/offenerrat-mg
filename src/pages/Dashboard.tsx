@@ -26,7 +26,6 @@ const withMinutes = sessions.filter(s => s.hasMinutes).length
 
 export function Dashboard() {
   const [f, set] = useDashboardFilters()
-  // the filter bar answers the click at once; the charts follow in an interruptible background render
   const deferred = useDeferredValue(f)
   const stale = deferred !== f
 

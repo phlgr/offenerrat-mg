@@ -1,8 +1,3 @@
-/** Loads every prerendered page of dist/client in headless Chromium and fails on what a visitor would notice:
- * console errors (hydration mismatches included), failed requests, sideways scrolling on a phone,
- * a dashboard that renders but doesn't react to its filters, and WCAG 2.1 AA violations found by axe-core
- * (desktop sample, light and dark).
- * Run `bun run build` first, then `bun run smoke`. */
 import path from 'node:path'
 
 import { AxeBuilder } from '@axe-core/playwright'
@@ -12,7 +7,6 @@ const DIST = path.resolve(process.env.DIST ?? path.join(import.meta.dirname, '..
 const PHONE = { width: 360, height: 780 }
 const DESKTOP = { width: 1280, height: 900 }
 const DESKTOP_SAMPLE = ['/', '/mitglieder/', '/methodik/', '/fraktion/spd/', '/mitglied/karl-sasserath/']
-// shared links: prerendered without a query string, so these must hydrate cleanly and then apply the URL
 const SHARED: [url: string, applied: string][] = [
   ['/?fraktion=spd&von=2010&thema=haushalt-finanzen', '[aria-label="SPD entfernen"]'],
   ['/fraktion/spd/?von=2010&bis=2014', '[data-slot=select-trigger]:has-text("2014")'],
@@ -61,7 +55,6 @@ async function newPage(
   colorScheme: 'light' | 'dark' = 'light',
 ) {
   const ctx = await browser.newContext({ viewport, colorScheme })
-  // keep analytics and other third parties out of the test
   await ctx.route(
     url => !url.href.startsWith(origin),
     r => r.fulfill({ status: 204, body: '' }),
@@ -109,7 +102,6 @@ try {
   const before = await kpi.innerText()
   await desktop.locator('[aria-label=Fraktion] button', { hasText: /^SPD$/ }).click()
   await desktop.waitForURL(/fraktion=spd/)
-  // the charts render in a deferred pass after the filter bar, so give them a moment
   const changed = await kpi
     .filter({ hasNotText: before })
     .waitFor({ timeout: 5000 })

@@ -1,7 +1,3 @@
-/** Converts records.json (from build.ts) into the compact dataset the app loads.
- *
- *   bun scripts/export.ts work/records.json src/data/rat.json            # every Gremium in records.json
- *   bun scripts/export.ts work/records.json src/data/rat.json 83 76      # only these Gremien (__kgrnr) */
 import { readFileSync, writeFileSync } from 'node:fs'
 
 import { GREMIEN } from './gremien.ts'
@@ -56,6 +52,7 @@ const motions = r.motions.filter(x => keep.has(x[0]))
 const votes = r.votes.filter(x => keep.has(x[0]))
 const disrupt = r.disrupt.filter(x => keep.has(x[0]))
 
+const NO_PARTY = -1
 const PARTIES = ['SPD', 'CDU', 'Grüne', 'Linke', 'FDP', 'AfD', 'FWG', 'Piraten', 'Volt', 'Andere']
 const OUT = ['Einstimmig', 'Mehrheitlich', 'Abgelehnt', 'Kenntnisnahme', 'Vertagt', 'Sonstiges']
 const DIS = [
@@ -80,9 +77,6 @@ function mi(n: string, p: string): number {
   return mem.get(k) as number
 }
 
-// columnar + delta keeps gzip small: rows are grouped by session, so the session
-// column is non-decreasing and its deltas are mostly 0. Columns are kept apart so
-// gzip sees each value distribution contiguously instead of interleaved per row.
 const transpose = <T>(rows: readonly T[][]): T[][] =>
   Array.from({ length: rows[0]?.length ?? 0 }, (_, j) => rows.map(row => row[j]))
 const delta = (xs: readonly number[]): number[] => {
@@ -144,8 +138,7 @@ const out = {
   votes: pack(votesRows, ['s', 'o', 't']),
   disrupt: pack(disruptRows, ['s', 'ty', 'm', 'p', 't', 'pg']),
   members: [] as [string, number, number, number][],
-  // the current Rat: [name, party index or -1, role]
-  council: (r.council ?? []).map(([n, p, role]) => [n, p ? index(PARTIES, p) : -1, role]),
+  council: (r.council ?? []).map(([n, p, role]) => [n, p ? index(PARTIES, p) : NO_PARTY, role]),
 }
 const G = r.gender ?? {}
 const ROLE = r.role ?? {}

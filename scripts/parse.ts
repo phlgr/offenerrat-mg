@@ -1,6 +1,3 @@
-/** Parses a SessionNet session list (si0041.asp) into [{date, start, end, text, docs, ksinr}].
- *
- * CLI: bun scripts/parse.ts <list.html> <sessions.json> */
 import { readFileSync, writeFileSync } from 'node:fs'
 
 import { decodeHTML } from 'entities'
@@ -12,10 +9,8 @@ export type Session = {
   start: string | null
   end: string | null
   text: string
-  /** [document id, link text] */
-  docs: [string, string][]
+  docs: [id: string, label: string][]
   ksinr: string
-  /** file name of the minutes, set by fetch.ts */
   file?: string
 }
 
@@ -49,14 +44,12 @@ export function parseList(t: string): Session[] {
   return out
 }
 
-/** document id of the public minutes ("Niederschrift öffentlich", spelled several ways), or null */
 export function minutesId(docs: readonly (readonly [string, string])[]): string | null {
   return docs.find(([, l]) => l.includes('Niederschrift') && !l.toLowerCase().includes('nicht'))?.[0] ?? null
 }
 
 if (import.meta.main) {
   const [src, dst] = process.argv.slice(2)
-  // like Python's text mode: universal newlines
   const out = parseList(readFileSync(src, 'utf8').replace(/\r\n?/g, '\n'))
   writeFileSync(dst, JSON.stringify(out, null, 1))
   console.log(out.length)
