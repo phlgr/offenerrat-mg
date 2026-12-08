@@ -2,7 +2,7 @@ import { Link } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
 
 import { Badge } from '@/components/ui/badge'
-import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { PARTIES, TOPICS, gremiumOf, partyColor, members, minutesUrl, sessions } from '@/data'
 import { cn } from '@/lib/utils'
@@ -111,11 +111,20 @@ export function Section({
 }) {
   return (
     <Card className={cn('min-w-0', className)}>
-      <CardHeader>
-        <CardTitle>{title}</CardTitle>
-        {description && <CardDescription className="text-xs">{description}</CardDescription>}
-        {action && <CardAction>{action}</CardAction>}
-      </CardHeader>
+      {action ? (
+        <CardHeader className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
+          <div className="flex min-w-0 flex-[1_1_16rem] flex-col gap-1">
+            <CardTitle>{title}</CardTitle>
+            {description && <CardDescription className="text-xs">{description}</CardDescription>}
+          </div>
+          {action}
+        </CardHeader>
+      ) : (
+        <CardHeader>
+          <CardTitle>{title}</CardTitle>
+          {description && <CardDescription className="text-xs">{description}</CardDescription>}
+        </CardHeader>
+      )}
       <CardContent className="min-w-0">{children}</CardContent>
     </Card>
   )

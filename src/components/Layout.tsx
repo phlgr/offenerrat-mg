@@ -55,13 +55,17 @@ export function Layout() {
   return (
     <div className="min-h-svh">
       <header className="sticky top-0 z-20 border-b bg-background/85 backdrop-blur supports-[backdrop-filter]:bg-background/70">
-        <nav className="mx-auto flex h-14 max-w-6xl items-center gap-1 px-4">
-          <Link to="/" className="mr-auto flex items-center gap-2 font-semibold tracking-tight">
+        <nav className="mx-auto flex h-14 max-w-6xl items-center gap-0.5 px-3 sm:gap-1 sm:px-4">
+          <Link
+            to="/"
+            aria-label="Ratsmonitor Mönchengladbach, Übersicht"
+            className="mr-auto flex shrink-0 items-center gap-2 font-semibold tracking-tight"
+          >
             <span className="flex size-7 items-center justify-center rounded-md bg-primary text-primary-foreground">
               <Landmark className="size-4" />
             </span>
-            <span className="hidden sm:inline">Ratsmonitor Mönchengladbach</span>
-            <span className="sm:hidden">Ratsmonitor MG</span>
+            <span className="hidden md:inline">Ratsmonitor Mönchengladbach</span>
+            <span className="hidden sm:inline md:hidden">Ratsmonitor MG</span>
           </Link>
           <NavLink to="/" active={path === '/'}>
             Übersicht
