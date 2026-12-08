@@ -155,13 +155,18 @@ function MultiDropdown({
   onChange: (v: number[]) => void
   className?: string
 }) {
+  const shown = value.length === 0 ? all : value.length === 1 ? names[value[0]] : `${value.length} ${plural}`
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" size="sm" className={cn('justify-between font-normal', className)} aria-label={label}>
-          <span className="truncate">
-            {value.length === 0 ? all : value.length === 1 ? names[value[0]] : `${value.length} ${plural}`}
-          </span>
+        {/* the accessible name starts with what is visible, so voice control ("click Alle Themen") finds it */}
+        <Button
+          variant="outline"
+          size="sm"
+          className={cn('justify-between font-normal', className)}
+          aria-label={`${shown} (${label})`}
+        >
+          <span className="truncate">{shown}</span>
           <ChevronDown className="text-muted-foreground" />
         </Button>
       </DropdownMenuTrigger>
@@ -232,7 +237,7 @@ export function TimeFilter({
 function YearSelect({ label, value, onChange }: { label: string; value: number; onChange: (y: number) => void }) {
   return (
     <Select value={String(value)} onValueChange={v => onChange(+v)}>
-      <SelectTrigger size="sm" className="w-[5.5rem]" aria-label={label}>
+      <SelectTrigger size="sm" className="w-[5.5rem]" aria-label={`${label} ${value}`}>
         <SelectValue />
       </SelectTrigger>
       <SelectContent className="max-h-80">
