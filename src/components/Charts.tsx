@@ -168,7 +168,7 @@ export function TopicProfile({ d, f, set }: { d: Filtered; f: Filters; set: SetF
                     )}
                     style={{
                       background: `color-mix(in oklab, var(--seq1) ${Math.round(k * 100)}%, var(--seq0))`,
-                      color: k > 0.55 ? '#fff' : 'var(--foreground)',
+                      color: k > 0.55 ? 'var(--seq-ink)' : 'var(--foreground)',
                     }}
                   >
                     {Math.round(share * 100)}
