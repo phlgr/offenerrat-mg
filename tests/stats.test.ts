@@ -1,7 +1,17 @@
 import { describe, expect, test } from 'bun:test'
 
-import { slug, TOPICS } from '@/data'
-import { cosine, fmtDate, fmtDuration, fmtLift, focusTopic, shares, spanLabel, substantive } from '@/stats'
+import { PARTIES, people, slug, TOPICS } from '@/data'
+import {
+  cosine,
+  fmtDate,
+  fmtDuration,
+  fmtLift,
+  focusTopic,
+  partySwitches,
+  shares,
+  spanLabel,
+  substantive,
+} from '@/stats'
 
 const formal = TOPICS.findIndex(t => !substantive(TOPICS.indexOf(t)))
 
@@ -59,4 +69,19 @@ test('formatters', () => {
   expect(fmtDuration(45)).toBe('45 min')
   expect(fmtDuration(120)).toBe('2 h')
   expect(fmtDuration(510)).toBe('8 h 30 min')
+})
+
+test('party switches need sustained, consecutive spells', () => {
+  const sw = partySwitches()
+  expect(sw.length).toBeGreaterThan(0)
+  for (const { spells } of sw) {
+    expect(spells.length).toBeGreaterThan(1)
+    for (const [i, s] of spells.entries()) {
+      expect(s.n).toBeGreaterThanOrEqual(2)
+      if (i) expect(s.from > spells[i - 1].to).toBe(true)
+    }
+  }
+  // a documented switch (Methodik): Gutowski, Piraten → FDP in December 2016
+  const g = sw.find(x => people[x.person].name === 'Reiner Gutowski')
+  expect(g?.spells.map(s => PARTIES[s.party])).toEqual(['Piraten', 'FDP'])
 })
