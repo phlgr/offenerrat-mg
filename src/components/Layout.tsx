@@ -2,6 +2,7 @@ import { HeadContent, Link, Outlet, Scripts, useLocation } from '@tanstack/react
 import { Landmark, Monitor, Moon, Sun } from 'lucide-react'
 import type { ReactNode } from 'react'
 
+import { QuickSearch } from '@/components/QuickSearch'
 import { Note, Section } from '@/components/Shared'
 import { Button } from '@/components/ui/button'
 import { themeScript, useTheme, type Theme } from '@/hooks/theme'
@@ -77,6 +78,7 @@ export function Layout() {
           <NavLink to="/methodik" active={path === '/methodik'}>
             Methodik
           </NavLink>
+          <QuickSearch />
           <ThemeToggle />
         </nav>
       </header>
