@@ -135,7 +135,7 @@ export function TopicProfile({ d, f, set }: { d: Filtered; f: Filters; set: SetF
                 onClick={() => set(toggleTopic(f, i))}
                 aria-pressed={f.topics.includes(i)}
                 className={cn(
-                  'heat-colh h-32 py-1 text-left text-muted-foreground hover:text-foreground',
+                  'heat-colh h-36 py-1 text-left text-muted-foreground hover:text-foreground',
                   f.topics.includes(i) && 'font-bold text-foreground',
                 )}
               >

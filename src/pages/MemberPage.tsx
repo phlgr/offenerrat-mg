@@ -324,7 +324,7 @@ function Speaking({ person, d }: { person: Person; d: ReturnType<typeof profile>
               <TableBody>
                 {d.gremien.map(r => (
                   <TableRow key={r.g}>
-                    <TableCell className="hyphens-auto whitespace-normal">{GREMIUM_NAMES[r.g]}</TableCell>
+                    <TableCell className="wrap-anywhere hyphens-auto whitespace-normal">{GREMIUM_NAMES[r.g]}</TableCell>
                     <TableCell className="text-right tabular-nums">{nf.format(r.n)}</TableCell>
                     <TableCell className="text-right tabular-nums">{nf.format(r.ses)}</TableCell>
                   </TableRow>
@@ -381,7 +381,9 @@ function Speaking({ person, d }: { person: Person; d: ReturnType<typeof profile>
                     .map((r, i) => (
                       <TableRow key={i}>
                         <TableCell className="tabular-nums">{fmtDate(sessions[r[0]].date)}</TableCell>
-                        <TableCell className="hyphens-auto whitespace-normal">{DISRUPT_TYPES[r[1]]}</TableCell>
+                        <TableCell className="wrap-anywhere hyphens-auto whitespace-normal">
+                          {DISRUPT_TYPES[r[1]]}
+                        </TableCell>
                         <TableCell className="hidden whitespace-normal text-muted-foreground sm:table-cell">
                           {TOPICS[r[4]]}
                         </TableCell>
