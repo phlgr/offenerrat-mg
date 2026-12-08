@@ -1,13 +1,16 @@
+import { useSearch, type RegisteredRouter } from '@tanstack/react-router'
 import { useSyncExternalStore } from 'react'
 
 const subscribe = () => () => {}
 
-/** false while React hydrates prerendered HTML, true afterwards and on every client-side render.
- * The build prerenders pages without a query string, so anything read from the URL's search params must wait
- * for this, or a shared link like /?fraktion=spd fails hydration and React re-renders the whole page. */
-export const useHydrated = () =>
-  useSyncExternalStore(
+export function useUrlSearch<const From extends keyof RegisteredRouter['routesById']>(
+  from: From,
+): Partial<ReturnType<typeof useSearch<RegisteredRouter, From>>> {
+  const search = useSearch({ from })
+  const hydrated = useSyncExternalStore(
     subscribe,
     () => true,
     () => false,
   )
+  return hydrated ? search : {}
+}

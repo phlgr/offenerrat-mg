@@ -240,8 +240,6 @@ for (const [s, g] of SAL) {
 }
 const NAME = (k: string): string => R.display.get(k) ?? RS.display.get(k) ?? k
 
-// current members of each Gremium with their Fraktion (S/<g>/members.json, from fetch.ts). The RIS keeps
-// these only for the current Wahlperiode, so they only fill in people whose party the minutes never name.
 const CURRENT = new Map<string, string>()
 const AFD = re(String.raw`\bafd\b`, 'i')
 for (const g of GREMIEN.keys()) {
@@ -355,7 +353,6 @@ const NOSPEECH_AFTER = re(
 // has RH A make the proposal)
 const PROPOSES = re(String.raw`\bschl[äa]g\w*\b`)
 const PROPOSED = re(String.raw`^\s*vor\b(?!\s*,)`)
-// an entry of a numbered list, such as delegates: "3. Oberbürgermeister X 4. RF Y 5. sB Z"
 const ENUM_BEFORE = re(String.raw`(?:^|\s)\d{1,2}\.\s*$`)
 const ENUM_AFTER = re(String.raw`^\s*\d{1,2}\.\s+\S`)
 function speaking(seg: string, refList: Ref[]): Ref[] {
@@ -530,7 +527,7 @@ for (const x of sess) {
   if (!prot) continue
   const t = norm(raw)
   srec.words = split(t).length
-  // pdftotext separates pages with \f. pstart holds the offset of each page start in the normalized text
+  // pdftotext separates pages with \f
   const pstart = [0]
   let cut = 0
   for (const pg of raw.split('\f').slice(0, -1)) {
@@ -626,8 +623,6 @@ function dedupe<T>(xs: T[], key: (x: T) => unknown): T[] {
 recs.motions = dedupe(recs.motions, m => JSON.stringify([m[0], m[4], m[1]]))
 recs.disrupt = dedupe(recs.disrupt, r => (r[2] ? JSON.stringify([r[0], r[1], r[2]]) : r))
 
-// Rat members on the attendance lists who never spoke still get a profile, with one row per Wahlperiode and the
-// Fraktion from their last Rat session in it. Members without a known Fraktion (mostly in early minutes) get no row.
 const silent: [name: string, party: string, wp: string][] = []
 {
   const counted = new Set(KEYS.values())

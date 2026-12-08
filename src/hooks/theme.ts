@@ -16,7 +16,6 @@ function apply(t: Theme) {
   document.documentElement.classList.toggle('dark', t === 'dark' || (t === 'system' && mq().matches))
 }
 
-/** inline script for <head>: sets the class before first paint, so dark mode doesn't flash */
 export const themeScript = `try{var t=localStorage.getItem('${KEY}');if(t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('dark')}catch(e){}`
 
 let current: Theme | null = null
@@ -35,9 +34,7 @@ function setTheme(t: Theme) {
   try {
     if (t === 'system') localStorage.removeItem(KEY)
     else localStorage.setItem(KEY, t)
-  } catch {
-    /* private mode */
-  }
+  } catch {}
   apply(t)
   for (const l of listeners) l()
 }

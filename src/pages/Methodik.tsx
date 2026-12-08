@@ -29,7 +29,6 @@ const minutesNoVote = sessions.filter((s, i) => s.hasMinutes && !withVote.has(i)
 const minutesNoSpeech = sessions.filter((s, i) => s.hasMinutes && !withSpeech.has(i)).length
 const disruptUnassigned = disrupt.filter(r => r[2] < 0 && r[3] < 0).length
 
-/** per Gremium: sessions, sessions with public minutes, Wortmeldungen */
 const perGremium = GREMIEN.map(([kgrnr, name], g) => {
   const ses = sessions.filter(s => s.gremium === g)
   return {

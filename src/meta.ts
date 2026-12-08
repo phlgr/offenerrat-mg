@@ -3,7 +3,7 @@ import { nf, spanLabel, yearSpan } from './stats'
 
 export const SITE = 'Offener Rat Mönchengladbach'
 
-// absolute URL of the deployed site, set by the Pages workflow; previews need an absolute image URL
+// previews need an absolute image URL
 const SITE_URL: string | undefined = import.meta.env.VITE_SITE_URL
 const image = SITE_URL
   ? [

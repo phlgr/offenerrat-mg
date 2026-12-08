@@ -1,4 +1,4 @@
-import { Link, useNavigate, useSearch } from '@tanstack/react-router'
+import { Link, useNavigate } from '@tanstack/react-router'
 import { Search } from 'lucide-react'
 import { useMemo, useState } from 'react'
 
@@ -26,7 +26,7 @@ import {
   silentWps,
   speech,
 } from '@/data'
-import { useHydrated } from '@/hooks/hydrated'
+import { useUrlSearch } from '@/hooks/hydrated'
 import { cn } from '@/lib/utils'
 import { focusTopic, nf, pf, spanLabel, topicCounts, yearSpan } from '@/stats'
 import { memberLink, partyLink } from '@/ui'
@@ -47,7 +47,6 @@ function compute(wps: string[]) {
         p,
         ids: spoke.length ? spoke : silent,
         n: own.length,
-        // Wahlperioden without any Wortmeldung, shown in place of the active years
         quiet: spoke.length ? [] : WPS.filter(w => silent.some(id => silentWps[id].includes(w)) && inWps(w)),
         span: yearSpan(own.map(r => r[0])),
         focus: focusTopic(topicCounts(own), all),
@@ -76,8 +75,7 @@ export type MembersSearch = {
 }
 
 export function MembersIndex() {
-  const raw = useSearch({ from: '/mitglieder' })
-  const search: MembersSearch = useHydrated() ? raw : {}
+  const search: MembersSearch = useUrlSearch('/mitglieder')
   const navigate = useNavigate({ from: '/mitglieder' })
   const update = (next: MembersSearch) =>
     void navigate({ search: prev => ({ ...prev, ...next }), replace: true, resetScroll: false })

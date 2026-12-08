@@ -51,7 +51,6 @@ export function MemberLink({ m, party = true, dot = true }: { m: number; party?:
   )
 }
 
-/** Sortable "Wortmeldungen" column header shared by the people tables (most first, or fewest first) */
 export function WortmeldungenHead({ fewest, onToggle }: { fewest: boolean; onToggle: () => void }) {
   return (
     <TableHead className="text-right" aria-sort={fewest ? 'ascending' : 'descending'}>
