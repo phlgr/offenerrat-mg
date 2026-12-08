@@ -5,11 +5,7 @@ import { tanstackStart } from '@tanstack/react-start/plugin/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 
-// GitHub Pages serves the site under /<repo>/; set BASE_PATH=/offenerrat-mg/ for that build
-const base = process.env.BASE_PATH ?? '/'
-
 export default defineConfig({
-  base,
   server: { port: 5180 },
   resolve: { alias: { '@': path.resolve(import.meta.dirname, './src') } },
   plugins: [
