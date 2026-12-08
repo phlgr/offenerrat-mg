@@ -47,6 +47,16 @@ async function visit(page: Page, url: string, label: string) {
   await page.goto(origin + url, { waitUntil: 'networkidle' })
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
   if (overflow > 0) fail(`${label} ${url}`, `${overflow}px wider than the screen`)
+  const hidden = await page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>('main *')]
+      .filter(e => ['auto', 'scroll'].includes(getComputedStyle(e).overflowX) && e.scrollWidth - e.clientWidth > 1)
+      .map(e => `${e.scrollWidth - e.clientWidth}px in "${e.innerText.trim().slice(0, 40).replace(/\s+/g, ' ')}"`),
+  )
+  for (const h of hidden)
+    fail(
+      `${label} ${url}`,
+      `content scrolls sideways inside its card, hiding ${h}. Let it wrap, shrink or hide below sm`,
+    )
 }
 
 const browser = await chromium.launch()

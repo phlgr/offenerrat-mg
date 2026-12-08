@@ -124,8 +124,8 @@ export function TopicProfile({ d, f, set }: { d: Filtered; f: Filters; set: SetF
       ) : (
         <div className="overflow-x-auto">
           <div
-            className="grid gap-0.5 text-[11px]"
-            style={{ gridTemplateColumns: `5.5rem repeat(${topicIdx.length}, minmax(2.1rem, 1fr))` }}
+            className="grid gap-0.5 text-[10px] [--label:3.75rem] sm:text-[11px] sm:[--label:5.5rem]"
+            style={{ gridTemplateColumns: `var(--label) repeat(${topicIdx.length}, minmax(0, 1fr))` }}
           >
             <div />
             {topicIdx.map(i => (
@@ -145,11 +145,11 @@ export function TopicProfile({ d, f, set }: { d: Filtered; f: Filters; set: SetF
             {rows.map(p => [
               <button
                 key={'h' + p}
-                className="flex items-center gap-1.5 pr-2 text-left text-xs whitespace-nowrap hover:underline"
+                className="flex min-w-0 items-center gap-1.5 pr-1 text-left text-xs hover:underline"
                 onClick={() => set({ ...f, parties: [p] })}
               >
                 <Dot color={partyColor(p)} />
-                {PARTIES[p]}
+                <span className="truncate">{PARTIES[p]}</span>
               </button>,
               ...topicIdx.map((i, j) => {
                 const share = mat[p][i] / Math.max(1, tot[p])
@@ -491,7 +491,7 @@ export function MotionSuccess({ d }: { d: Filtered }) {
           <TableRow>
             <TableHead>Fraktion</TableHead>
             <TableHead>Anträge</TableHead>
-            <TableHead className="text-right">angenommen</TableHead>
+            <TableHead className="text-right">Quote</TableHead>
             <TableHead className="text-right">allein</TableHead>
           </TableRow>
         </TableHeader>

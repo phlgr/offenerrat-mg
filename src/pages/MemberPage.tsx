@@ -282,7 +282,7 @@ function Speaking({ person, d }: { person: Person; d: ReturnType<typeof profile>
             <TableHeader>
               <TableRow>
                 <TableHead>Sitzung</TableHead>
-                <TableHead>Themen und Fundstellen</TableHead>
+                <TableHead className="whitespace-normal">Themen und Fundstellen</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -296,7 +296,7 @@ function Speaking({ person, d }: { person: Person; d: ReturnType<typeof profile>
                     <div className="flex flex-wrap gap-x-3 gap-y-1">
                       {r.topics.map(({ t, pages }) => (
                         <span key={t} className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs">
-                          <Badge variant="secondary" className="font-normal">
+                          <Badge variant="secondary" className="h-auto font-normal whitespace-normal">
                             {TOPICS[t]}
                           </Badge>
                           {pages.map(p => (
