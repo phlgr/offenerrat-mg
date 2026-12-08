@@ -3,7 +3,7 @@ import { ArrowDown, ArrowUp, Search } from 'lucide-react'
 import { useMemo, useState } from 'react'
 
 import { Council } from '@/components/Council'
-import { ChipFilter, Dot, FilterField, Note, PartyChip, SbMark, Section } from '@/components/Shared'
+import { ChipFilter, Dot, Note, PartyChip, SbMark, Section } from '@/components/Shared'
 import { PartySwitches } from '@/components/Switches'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -98,21 +98,9 @@ export function MembersIndex() {
 
   return (
     <>
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div className="flex flex-col gap-1">
-          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Mitglieder &amp; Fraktionen</h1>
-          <p className="text-sm text-muted-foreground">
-            Profilseiten mit Themen, Aktivität, Anträgen und Kooperationen
-          </p>
-        </div>
-        <FilterField label="Wahlperiode">
-          <ChipFilter
-            label="Wahlperiode"
-            value={wps}
-            onChange={setWps}
-            options={WPS.map(w => ({ v: w as string, label: w, title: WP_LABEL[w] }))}
-          />
-        </FilterField>
+      <div className="flex flex-col gap-1">
+        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Mitglieder &amp; Fraktionen</h1>
+        <p className="text-sm text-muted-foreground">Profilseiten mit Themen, Aktivität, Anträgen und Kooperationen</p>
       </div>
 
       <Council />
@@ -202,6 +190,12 @@ export function MembersIndex() {
                 </>
               ),
             }))}
+          />
+          <ChipFilter
+            label="Wahlperiode"
+            value={wps}
+            onChange={setWps}
+            options={WPS.map(w => ({ v: w as string, label: w, title: WP_LABEL[w] }))}
           />
         </div>
         <Table>
