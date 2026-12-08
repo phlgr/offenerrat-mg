@@ -57,6 +57,14 @@ async function visit(page: Page, url: string, label: string) {
       `${label} ${url}`,
       `content scrolls sideways inside its card, hiding ${h}. Let it wrap, shrink or hide below sm`,
     )
+  const slashless = await page.evaluate(() =>
+    [...document.querySelectorAll('a[href]')]
+      .map(a => new URL(a.getAttribute('href') ?? '', location.href))
+      .filter(u => u.origin === location.origin && !u.pathname.endsWith('/') && !/\.\w+$/.test(u.pathname))
+      .map(u => u.pathname),
+  )
+  for (const p of new Set(slashless))
+    fail(`${label} ${url}`, `link to ${p} has no trailing slash, so analytics counts the page twice. Use to="${p}/"`)
 }
 
 const browser = await chromium.launch()
@@ -123,6 +131,10 @@ try {
     .then(() => true)
     .catch(() => false)
   if (!changed) fail(current, 'KPIs did not change after picking SPD')
+  await desktop.getByRole('link', { name: 'Methodik', exact: true }).click()
+  await desktop.waitForURL(/methodik/)
+  if (!new URL(desktop.url()).pathname.endsWith('/'))
+    fail(current, `nav link went to ${desktop.url()} without a trailing slash`)
 } finally {
   await browser.close()
   await server.stop()
