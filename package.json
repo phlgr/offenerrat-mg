@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "bunx --bun vite dev",
-    "build": "bunx --bun vite build && tsc --noEmit -p tsconfig.app.json",
+    "build": "bunx --bun vite build && bun scripts/sitemap.ts && tsc --noEmit -p tsconfig.app.json",
     "preview": "bunx --bun vite preview",
     "check": "oxfmt --check && oxlint",
     "fix": "oxfmt && oxlint --fix",
