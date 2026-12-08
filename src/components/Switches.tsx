@@ -69,7 +69,10 @@ export function PartySwitches() {
       <Note className="mt-3">
         Jahre: erste und letzte Wortmeldung unter der jeweiligen Fraktion. Gezählt wird ein Abschnitt erst ab
         Wortmeldungen in zwei Sitzungen, weil eine einzelne abweichende Nennung meist ein Fehler im Protokoll oder in
-        der Auswertung ist. „Andere“ fasst Kleinstgruppen und Fraktionslose zusammen.
+        der Auswertung ist. „Andere“ fasst Kleinstgruppen und Fraktionslose zusammen.{' '}
+        <Link to="/methodik" hash="fraktion" className="font-medium text-foreground underline underline-offset-4">
+          Mehr in der Methodik
+        </Link>
       </Note>
     </Section>
   )

@@ -522,6 +522,19 @@ Bgm. Beispiel    sB Hölters (FDP)    sachkundige Bürgerin Muster`}
               <b>Wahlperioden</b> beginnen mit dem Monat der konstituierenden Ratssitzung: VII ab Oktober 2004, VIII ab
               November 2009, IX ab Juli 2014, X ab November 2020, XI ab November 2025. Ältere Sitzungen gehören zu VI.
             </p>
+            <p>
+              <b>Der Rat heute</b> (Seite „Mitglieder“) zeigt die aktuelle Mitgliederliste des Rats im RIS: alle
+              Ratsmitglieder und Bürgermeister mit ihrer Fraktion dort, dazu der Oberbürgermeister; Verwaltung und
+              Schriftführung zählen nicht. Die Namen werden wie oben den Personen aus den Protokollen zugeordnet. Der{' '}
+              <b>Redeanteil</b> daneben ist der Anteil an allen Wortmeldungen in Ratssitzungen (ohne Ausschüsse) der
+              laufenden Wahlperiode. „Neu“ heißt: keine Wortmeldung vor dieser Wahlperiode, in Rat oder Ausschüssen.
+            </p>
+            <p>
+              Die Liste der <b>Fraktionswechsel</b> nimmt die Zeitleiste von oben: Eine Person steht dort, wenn sie
+              nacheinander für verschiedene Fraktionen spricht, jeweils in mindestens zwei Sitzungen und ohne zeitliche
+              Überschneidung. Eine einzelne Sitzung unter anderer Fraktion inmitten einer langen Zeit ist fast immer
+              eine Fehlzuordnung und zählt nicht.
+            </p>
           </Part>
 
           <Part id="sb" title="10 · Sachkundige Bürgerinnen und Bürger">
