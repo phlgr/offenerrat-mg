@@ -131,7 +131,7 @@ const Panels = memo(function Panels({ f, set }: { f: Filters; set: (f: Filters) 
                 Wie ausführlich Redner genannt werden, schwankt zwischen Jahren und Gremien.
               </p>
               <p>
-                <Link to="/methodik" className="font-medium text-foreground underline underline-offset-4">
+                <Link to="/methodik/" className="font-medium text-foreground underline underline-offset-4">
                   Ausführliche Methodik: Quellen, Regeln und Grenzen →
                 </Link>
               </p>

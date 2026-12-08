@@ -28,7 +28,7 @@ export function PartySwitches() {
               className="flex flex-col gap-1 py-2 first:pt-0 last:pb-0 sm:flex-row sm:items-baseline sm:gap-4"
             >
               <Link
-                to="/mitglied/$slug"
+                to="/mitglied/$slug/"
                 params={{ slug: people[person].slug }}
                 className="font-medium underline-offset-4 hover:underline sm:w-48 sm:shrink-0"
               >
@@ -70,7 +70,7 @@ export function PartySwitches() {
         Jahre: erste und letzte Wortmeldung unter der jeweiligen Fraktion. Gezählt wird ein Abschnitt erst ab
         Wortmeldungen in zwei Sitzungen, weil eine einzelne abweichende Nennung meist ein Fehler im Protokoll oder in
         der Auswertung ist. „Andere“ fasst Kleinstgruppen und Fraktionslose zusammen.{' '}
-        <Link to="/methodik" hash="fraktion" className="font-medium text-foreground underline underline-offset-4">
+        <Link to="/methodik/" hash="fraktion" className="font-medium text-foreground underline underline-offset-4">
           Mehr in der Methodik
         </Link>
       </Note>

@@ -71,7 +71,7 @@ function SeatMark({ seat, x, y, onHover }: { seat: Seat; x: number; y: number; o
     )
   return (
     <Link
-      to="/mitglied/$slug"
+      to="/mitglied/$slug/"
       params={{ slug: people[seat.person].slug }}
       aria-label={label}
       className="outline-none [&:focus-visible>circle]:stroke-foreground [&:focus-visible>circle]:stroke-3"

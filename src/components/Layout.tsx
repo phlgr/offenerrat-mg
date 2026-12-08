@@ -32,7 +32,7 @@ function NavLink({
   active,
   children,
 }: {
-  to: '/' | '/mitglieder' | '/methodik'
+  to: '/' | '/mitglieder/' | '/methodik/'
   active: boolean
   children: ReactNode
 }) {
@@ -71,11 +71,11 @@ export function Layout() {
           <NavLink to="/" active={path === '/'}>
             Übersicht
           </NavLink>
-          <NavLink to="/mitglieder" active={membersActive}>
+          <NavLink to="/mitglieder/" active={membersActive}>
             <span className="hidden sm:inline">Mitglieder &amp; Fraktionen</span>
             <span className="sm:hidden">Mitglieder</span>
           </NavLink>
-          <NavLink to="/methodik" active={path === '/methodik'}>
+          <NavLink to="/methodik/" active={/^\/methodik\/?$/.test(path)}>
             Methodik
           </NavLink>
           <QuickSearch />
@@ -94,7 +94,7 @@ export function NotFound() {
     <Section title="Seite nicht gefunden">
       <Note>
         Diese Seite, Person oder Fraktion gibt es in den Daten nicht.{' '}
-        <Link className="font-medium text-foreground underline underline-offset-4" to="/mitglieder">
+        <Link className="font-medium text-foreground underline underline-offset-4" to="/mitglieder/">
           Zur Übersicht aller Mitglieder
         </Link>
       </Note>
