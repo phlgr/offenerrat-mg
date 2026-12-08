@@ -1,7 +1,20 @@
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 
-import { PARTIES, WP_LABEL, WPS, council, members, partyColor, people, sessions, speech, type Seat } from '@/data'
+import {
+  PARTIES,
+  RAT_INDEX,
+  WP_LABEL,
+  WPS,
+  council,
+  members,
+  partyColor,
+  people,
+  sessions,
+  speech,
+  type Seat,
+} from '@/data'
+import { R1, SEAT_R, W, layout } from '@/lib/seats'
 import { cn } from '@/lib/utils'
 import { fmtPct, nf } from '@/stats'
 
@@ -10,31 +23,11 @@ import { Dot, Note, Section } from './Shared'
 // left to right as the Fraktionen usually sit; Fraktionslose ("Andere") at the end
 const ORDER = [3, 0, 2, 8, 4, 1, 5, 6, 7, 9]
 const CURRENT_WP = WPS[WPS.length - 1]
-const W = 360
-const R0 = 70
-const R1 = 170
-const ROWS = 5
-const SEAT_R = 7
 
 // whoever had no Wortmeldung before the current Wahlperiode is new on the floor (or was silent before)
 const spokeBefore = new Set<number>()
 for (const [s, m] of speech) if (sessions[s].wp !== CURRENT_WP) spokeBefore.add(m)
 const isNew = (seat: Seat) => seat.person === null || !people[seat.person].ids.some(id => spokeBefore.has(id))
-
-/** Seats on concentric arcs, more on the longer outer rows, sorted left to right so that each Fraktion fills a wedge. */
-function layout(n: number) {
-  const radii = Array.from({ length: ROWS }, (_, i) => R0 + ((R1 - R0) * i) / (ROWS - 1))
-  const sum = radii.reduce((a, r) => a + r, 0)
-  const counts = radii.map(r => Math.round((n * r) / sum))
-  counts[ROWS - 1] += n - counts.reduce((a, c) => a + c, 0)
-  const pts = radii.flatMap((r, i) =>
-    Array.from({ length: counts[i] }, (_, j) => {
-      const a = Math.PI - (Math.PI * j) / (counts[i] - 1)
-      return { a, r, x: W / 2 + r * Math.cos(a), y: R1 + SEAT_R + 2 - r * Math.sin(a) }
-    }),
-  )
-  return pts.sort((p, q) => q.a - p.a || p.r - q.r)
-}
 
 const mayor = council.find(s => s.role === 'Oberbürgermeister')
 const seated = council
@@ -45,7 +38,7 @@ const byParty = ORDER.map(p => ({ p, n: seated.filter(s => s.party === p).length
 // Wortmeldungen in Rat sessions of the current Wahlperiode, by Fraktion, to set against the seats
 const ratSpeech = PARTIES.map(() => 0)
 for (const [s, m] of speech)
-  if (sessions[s].wp === CURRENT_WP && sessions[s].gremium === 0) ratSpeech[members[m].party]++
+  if (sessions[s].wp === CURRENT_WP && sessions[s].gremium === RAT_INDEX) ratSpeech[members[m].party]++
 const ratSpeechTotal = ratSpeech.reduce((a, n) => a + n, 0)
 const newcomers = council.filter(isNew).length
 const votes = council.length

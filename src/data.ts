@@ -23,6 +23,8 @@ export type Session = {
 export type Member = { name: string; party: number; gender: -1 | 0 | 1; sb: boolean }
 
 export const GREMIEN = raw.gremien as [number, string][]
+/** Index of the Rat itself (kgrnr 83) in GREMIEN, or -1 when the export left it out. */
+export const RAT_INDEX = GREMIEN.findIndex(([kgrnr]) => kgrnr === 83)
 export const GREMIUM_NAMES = GREMIEN.map(g => g[1])
 export const PARTIES: string[] = raw.parties
 export const OUTCOMES: string[] = raw.outcomes
