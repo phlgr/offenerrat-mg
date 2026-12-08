@@ -276,21 +276,22 @@ export function Alliances({ d, f, set }: { d: Filtered; f: Filters; set: SetF })
       ) : (
         <>
           <div className="overflow-x-auto">
+            {/* on phones the columns shrink to fit and their headers show only the party dot (the rows name them) */}
             <div
-              className="grid gap-0.5 text-[11px]"
-              style={{ gridTemplateColumns: `5rem repeat(${rows.length}, minmax(2.25rem, 1fr))` }}
+              className="grid gap-0.5 text-[10px] [--label:3.75rem] sm:text-[11px] sm:[--label:5rem]"
+              style={{ gridTemplateColumns: `var(--label) repeat(${rows.length}, minmax(0, 1fr))` }}
             >
               <div />
               {rows.map(({ p }) => (
-                <div key={p} className="flex flex-col items-center gap-1 pb-1 text-muted-foreground">
+                <div key={p} className="flex min-w-0 flex-col items-center gap-1 pb-1 text-muted-foreground">
                   <Dot color={partyColor(p)} className="size-2" />
-                  <span className="max-w-full truncate">{PARTIES[p]}</span>
+                  <span className="sr-only max-w-full truncate sm:not-sr-only">{PARTIES[p]}</span>
                 </div>
               ))}
               {rows.map(a => [
-                <div key={'h' + a.p} className="flex items-center gap-1.5 pr-1 text-xs whitespace-nowrap">
+                <div key={'h' + a.p} className="flex min-w-0 items-center gap-1.5 pr-1 text-xs">
                   <Dot color={partyColor(a.p)} />
-                  {PARTIES[a.p]}
+                  <span className="truncate">{PARTIES[a.p]}</span>
                 </div>,
                 ...rows.map(b => {
                   if (a.i === b.i)
