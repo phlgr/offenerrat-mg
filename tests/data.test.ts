@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test'
 
 import {
   DISRUPT_TYPES,
+  council,
   GREMIEN,
   OUTCOMES,
   PARTIES,
@@ -67,4 +68,12 @@ test('profile URLs are unique, so no prerendered page overwrites another', () =>
 
 test('session durations are plausible (a typo in the session list once made one 16 hours long)', () => {
   expect(badRows(sessions, s => s.dur === null || (s.dur > 0 && s.dur <= 12 * 60))).toEqual([])
+})
+
+test('the current council has one seat per member and one Oberbürgermeister', () => {
+  expect(council.length).toBeGreaterThan(50)
+  expect(new Set(council.map(s => s.name)).size).toBe(council.length)
+  expect(council.filter(s => s.role === 'Oberbürgermeister')).toHaveLength(1)
+  // nearly every seat links to a profile: those without one never spoke yet
+  expect(council.filter(s => s.person !== null).length / council.length).toBeGreaterThan(0.9)
 })

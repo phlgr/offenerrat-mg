@@ -25,6 +25,7 @@ type Records = {
   gremien: Record<string, string>
   gender: Record<string, 'm' | 'f' | null>
   role: Record<string, 'rat' | 'sb'>
+  council?: [string, string | null, string][]
 }
 
 const [src, dst, ...want] = process.argv.slice(2)
@@ -105,6 +106,8 @@ const out = {
     pg,
   ]),
   members: [] as [string, number, number, number][],
+  // the current Rat: [name, party index or -1, role]
+  council: (r.council ?? []).map(([n, p, role]) => [n, p ? index(PARTIES, p) : -1, role]),
 }
 const G = r.gender ?? {}
 const ROLE = r.role ?? {}

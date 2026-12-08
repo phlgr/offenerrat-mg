@@ -648,6 +648,25 @@ const records = new Map<string, unknown>([
   ['gender', new Map([...KEYS].map(([n, k]) => [n, genderOf(k)]))],
   ['role', new Map([...KEYS].map(([n, k]) => [n, R.all.has(k) ? 'rat' : 'sb']))],
 ])
+// the current Rat (S/<RAT>/members.json): one seat per Ratsmitglied plus the Oberbürgermeister, named the way the
+// minutes name them so the app can link each seat to its profile
+const byKey = new Map<string, string>()
+for (const n of KEYS.keys()) {
+  const ws = split(n).filter(w => w !== 'Dr.')
+  if (ws.length >= 2) byKey.set(spelling([ws[0]], fold(ws[ws.length - 1])), n)
+}
+const council: [name: string, party: string | null, role: string][] = []
+if (existsSync(`${S}/${RAT}/members.json`)) {
+  for (const [n, fr, role] of JSON.parse(read(`${S}/${RAT}/members.json`)) as [string, string, string][]) {
+    const ws = split(n).filter(w => w !== 'Dr.')
+    if (ws.length < 2 || !(role === 'Ratsmitglied' || role.endsWith('rgermeister') || role.endsWith('rgermeisterin')))
+      continue
+    const ps = search(AFD, fr) ? ['AfD'] : parties(fr)
+    const name = byKey.get(spelling([ws[0]], fold(ws[ws.length - 1]))) ?? ws.join(' ')
+    council.push([name, ps.length === 1 ? ps[0] : null, role])
+  }
+}
+records.set('council', council)
 const nm = new Map<string, Map<string, string | Counter<string>>>()
 for (const [n, w, c] of members.values()) {
   const e = getOr(nm, n, () => new Map())

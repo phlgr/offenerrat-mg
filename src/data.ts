@@ -119,3 +119,14 @@ export const partyWps: Set<string>[] = PARTIES.map(() => new Set<string>())
 for (const [s, m] of speech) partyWps[members[m].party].add(sessions[s].wp)
 for (const [s, ps] of motions) for (const p of ps) partyWps[p].add(sessions[s].wp)
 for (const [s, , , p] of disrupt) if (p >= 0) partyWps[p].add(sessions[s].wp)
+
+/** The current Rat, one entry per seat (Ratsmitglieder, Bürgermeister and the Oberbürgermeister).
+ * `person` points into `people` when that name has a profile, i.e. at least one Wortmeldung. */
+export type Seat = { name: string; party: number; role: string; person: number | null }
+const personByName = new Map(people.map((p, i) => [p.name, i]))
+export const council: Seat[] = (raw.council as [string, number, string][]).map(([name, party, role]) => ({
+  name,
+  party,
+  role,
+  person: personByName.get(name) ?? null,
+}))
