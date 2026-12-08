@@ -1,6 +1,7 @@
 import { TOPICS, members, people, sessions, speech } from './data'
 
 export const nf = new Intl.NumberFormat('de-DE')
+export const pf = new Intl.NumberFormat('de-DE', { style: 'percent', maximumFractionDigits: 1 })
 export const fmtPct = (x: number) => `${Math.round(x * 100)} %`
 export const fmtDate = (d: string) => d.split('-').reverse().join('.')
 export const fmtMonth = (d: string) => `${d.slice(5, 7)}/${d.slice(0, 4)}`
