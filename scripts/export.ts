@@ -80,31 +80,69 @@ function mi(n: string, p: string): number {
   return mem.get(k) as number
 }
 
+// columnar + delta keeps gzip small: rows are grouped by session, so the session
+// column is non-decreasing and its deltas are mostly 0. Columns are kept apart so
+// gzip sees each value distribution contiguously instead of interleaved per row.
+const transpose = <T>(rows: readonly T[][]): T[][] =>
+  Array.from({ length: rows[0]?.length ?? 0 }, (_, j) => rows.map(row => row[j]))
+const delta = (xs: readonly number[]): number[] => {
+  if (!xs.length) return []
+  const out = [xs[0]]
+  for (let i = 1; i < xs.length; i++) out.push(xs[i] - xs[i - 1])
+  return out
+}
+const pack = (rows: readonly number[][], keys: readonly string[]): Record<string, number[]> => {
+  const cols = transpose(rows)
+  cols[0] = delta(cols[0])
+  return Object.fromEntries(keys.map((k, j) => [k, cols[j]]))
+}
+
+const speechRows = speech
+  .filter(([, , p]) => PARTIES.includes(p))
+  .map(([d, n, p, t, pg]) => [sessionIndex(d), mi(n, p), index(T, t), pg])
+const motionsRows = motions.map(([d, ps, t, c]): [number, number[], number, number] => [
+  sessionIndex(d),
+  ps.filter(p => PARTIES.includes(p)).map(p => PARTIES.indexOf(p)),
+  index(T, t),
+  index(OUT, c),
+])
+const votesRows = votes.map(([d, c, t]) => [sessionIndex(d), index(OUT, c), index(T, t)])
+const disruptRows = disrupt.map(([d, ty, n, p, t, pg]) => [
+  sessionIndex(d),
+  index(DIS, ty),
+  n && p && PARTIES.includes(p) ? mi(n, p) : -1,
+  p && PARTIES.includes(p) ? PARTIES.indexOf(p) : -1,
+  index(T, t),
+  pg,
+])
+const sessionCols = transpose(
+  S.map(s => [s.d, s.wp, s.dur, s.words ?? null, s.prot ? 1 : 0, s.pdf ?? null, GR.indexOf(String(s.g))]),
+)
+
 const out = {
   gremien: GR.map(g => [Number(g), r.gremien[g]]),
   parties: PARTIES,
   outcomes: OUT,
   disruptTypes: DIS,
   topics: T,
-  sessions: S.map(s => [s.d, s.wp, s.dur, s.words ?? null, s.prot ? 1 : 0, s.pdf ?? null, GR.indexOf(String(s.g))]),
-  speech: speech
-    .filter(([, , p]) => PARTIES.includes(p))
-    .map(([d, n, p, t, pg]) => [sessionIndex(d), mi(n, p), index(T, t), pg]),
-  motions: motions.map(([d, ps, t, c]) => [
-    sessionIndex(d),
-    ps.filter(p => PARTIES.includes(p)).map(p => PARTIES.indexOf(p)),
-    index(T, t),
-    index(OUT, c),
-  ]),
-  votes: votes.map(([d, c, t]) => [sessionIndex(d), index(OUT, c), index(T, t)]),
-  disrupt: disrupt.map(([d, ty, n, p, t, pg]) => [
-    sessionIndex(d),
-    index(DIS, ty),
-    n && p && PARTIES.includes(p) ? mi(n, p) : -1,
-    p && PARTIES.includes(p) ? PARTIES.indexOf(p) : -1,
-    index(T, t),
-    pg,
-  ]),
+  sessions: {
+    d: sessionCols[0],
+    wp: sessionCols[1],
+    dur: sessionCols[2],
+    w: sessionCols[3],
+    prot: sessionCols[4],
+    pdf: sessionCols[5],
+    g: sessionCols[6],
+  },
+  speech: pack(speechRows, ['s', 'm', 't', 'p']),
+  motions: {
+    s: delta(motionsRows.map(row => row[0])),
+    p: motionsRows.map(row => row[1]),
+    t: motionsRows.map(row => row[2]),
+    o: motionsRows.map(row => row[3]),
+  },
+  votes: pack(votesRows, ['s', 'o', 't']),
+  disrupt: pack(disruptRows, ['s', 'ty', 'm', 'p', 't', 'pg']),
   members: [] as [string, number, number, number][],
   // the current Rat: [name, party index or -1, role]
   council: (r.council ?? []).map(([n, p, role]) => [n, p ? index(PARTIES, p) : -1, role]),
@@ -113,4 +151,8 @@ const G = r.gender ?? {}
 const ROLE = r.role ?? {}
 out.members = M.map(([n, p]) => [n, p, G[n] === 'm' ? 0 : G[n] === 'f' ? 1 : -1, ROLE[n] === 'sb' ? 1 : 0])
 writeFileSync(dst, JSON.stringify(out))
-console.log(Object.fromEntries(Object.entries(out).map(([k, v]) => [k, v.length])))
+console.log(
+  Object.fromEntries(
+    Object.entries(out).map(([k, v]) => [k, Array.isArray(v) ? v.length : (Object.values(v)[0]?.length ?? 0)]),
+  ),
+)
