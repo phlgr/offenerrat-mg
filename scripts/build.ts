@@ -342,10 +342,10 @@ function refs(seg: string, iso: string, learn = false): Ref[] {
 }
 
 const LISTGAP = re(
-  String.raw`[\s,;/.\-–]*(?:und|sowie)?[\s,;]*(?:\d+\.)?[\s,;]*(?:(?:Bisherige[sr]?|Neue[sr]?|persönlich(?:e[sr]?)?|stellv(?:ertretende[sr]?)?\.?|Stellvertr(?:eter(?:in)?)?\.?|Vertreter(?:in)?|Mitglied(?:er)?|bisher|neu)\s*:?\s*)*[\s,;]*`,
+  String.raw`[\s,;/.\-–]*(?:und|sowie)?[\s,;]*(?:\d+\.?)?[\s,;]*(?:(?:Bisherige[sr]?|Neue[sr]?|persönlich(?:e[sr]?)?|[Ss]tellv(?:ertretende[sr]?)?\.?|Stellvertr(?:eter(?:in)?)?\.?|Vertreter(?:in)?|Mitglied(?:er)?|bisher|neu)\s*:?\s*)*[\s,;]*`,
 )
 const SPEAKERHEAD = re(
-  String.raw`(Diskussionsteilnehm\w*(?:\*innen)?|Wortmeldung\w*|Redner(?:liste|innen)?|Es sprechen|beteiligen sich|Zu (?:Tagesordnungs)?[Pp]unkt [\d.]+\s*:)\s*:?`,
+  String.raw`(Diskussionsteilnehm\w*(?:\*innen)?|Wortmeldung\w*|(?:Wort|Rede|Diskussions)beitr[äa]g\w*|Redner(?:liste|innen)?|Es sprechen|beteiligen sich|Zu (?:Tagesordnungs)?[Pp]unkt [\d.]+\s*:)\s*:?`,
 )
 const SENTENCE = re(
   String.raw`\b(beschlie\w*|beschlossen|Beschluss\w*|Abstimmung\w*|erklärt|fragt|bittet|teilt|stellt|führt|weist|verweist|regt)\b`,
@@ -364,6 +364,13 @@ const NOSPEECH_BEFORE = re(
 const NOSPEECH_AFTER = re(
   String.raw`^[^.]{0,70}?(nicht teil|befangen|=\s*\d+\s*Stimmen|\d+\s*Stimmen|gewählt|benannt|bestellt|entsandt)`,
 )
+// "RH A schlägt RH B und RF C vor.": the people proposed stand right before "vor" ("schlägt RH A vor, dass …"
+// has RH A make the proposal)
+const PROPOSES = re(String.raw`\bschl[äa]g\w*\b`)
+const PROPOSED = re(String.raw`^\s*vor\b(?!\s*,)`)
+// an entry of a numbered list, such as delegates: "3. Oberbürgermeister X 4. RF Y 5. sB Z"
+const ENUM_BEFORE = re(String.raw`(?:^|\s)\d{1,2}\.\s*$`)
+const ENUM_AFTER = re(String.raw`^\s*\d{1,2}\.\s+\S`)
 function speaking(seg: string, refList: Ref[]): Ref[] {
   const rs = [...refList].sort((a, b) => a[0] - b[0])
   const flags = rs.map(() => true)
@@ -377,10 +384,17 @@ function speaking(seg: string, refList: Ref[]): Ref[] {
     if (j - i + 1 >= 3 && !head) {
       for (let x = i; x <= j; x++) flags[x] = false
     } else if (!head) {
+      const proposed =
+        search(PROPOSED, seg.slice(rs[j][3], rs[j][3] + 10)) &&
+        search(PROPOSES, seg.slice(Math.max(0, rs[i][0] - 120), rs[i][0]))
       for (let x = i; x <= j; x++) {
+        const before = seg.slice(Math.max(0, rs[x][0] - 40), rs[x][0])
+        const after = seg.slice(rs[x][3], rs[x][3] + 90)
         if (
-          search(NOSPEECH_BEFORE, seg.slice(Math.max(0, rs[x][0] - 40), rs[x][0])) ||
-          search(NOSPEECH_AFTER, seg.slice(rs[x][3], rs[x][3] + 90))
+          proposed ||
+          search(NOSPEECH_BEFORE, before) ||
+          search(NOSPEECH_AFTER, after) ||
+          (search(ENUM_BEFORE, before) && search(ENUM_AFTER, after))
         )
           flags[x] = false
       }
@@ -503,6 +517,17 @@ const MEHRHEIT = re('mehrheit|ja-stimmen|beschlossen|zugestimmt')
 const VERTAGT = re('vertagt|zurückgestellt|zurückgezogen|verwiesen|abgesetzt|geschoben')
 const ANTRAG = re(String.raw`Antrag (?:der|des|von) ([^;:]{3,90}?) vom (\d\d\.\d\d\.\d{4})`)
 const VOTE = 'Abstimmungsergebnis'
+// the attendance list at the top of the minutes runs from "Anwesende:" to the agenda or to the chair opening the
+// meeting ("Die Vorsitzende, Ratsfrau X, eröffnet …"), which still counts
+const ATTENDANCE = re(String.raw`\bAnwesend\w*\s*:`)
+const AGENDA = re(
+  String.raw`\b(?:Tagesordnung|Protokollierung|Öffentliche[rn]? (?:Teil|Sitzung)|(?:Die|Der) Vorsitzende|(?:\S+\s+){0,3}(?:eröffnet|begrüßt))\b`,
+)
+function attendance(t: string): [number, number] {
+  const a = search(ATTENDANCE, t.slice(0, 1000))
+  const b = a && search(AGENDA, t.slice(a.index))
+  return a && b ? [a.index, a.index + b.index] : [0, 0]
+}
 
 // the session list (si0041.asp) has typos such as 02:00-18:20 for a meeting from 17:00 to 18:20, and gives the
 // planned start; the minutes record when the meeting actually began and ended, so they win when both are there
@@ -548,6 +573,7 @@ for (const x of sess) {
     pstart.push(norm(raw.slice(0, cut)).length)
   }
   const page = (pos: number): number => bisectRight(pstart, pos)
+  const [attFrom, attTo] = attendance(t)
   const segs = t.split(VOTE)
   const segoff: number[] = []
   let o = 0
@@ -585,7 +611,7 @@ for (const x of sess) {
     const tp = itemTopic(x.g, title, seg)
     const seen = new Set<string>()
     for (const [pos, k, st] of speaking(seg, refs(seg, iso))) {
-      if (k === null) continue
+      if (k === null || (segoff[i] + pos >= attFrom && segoff[i] + pos < attTo)) continue
       const stated = st && !partyOk(st, srec.wp) ? null : st
       const p = partyAt(k, iso) ?? stated ?? (srec.wp === WP_ORDER[WP_ORDER.length - 1] ? currentParty(k) : null)
       if (!p) {
