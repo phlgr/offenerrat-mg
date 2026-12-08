@@ -85,6 +85,10 @@ try {
     const page = await newPage(DESKTOP, () => `axe ${scheme} ${current}`, scheme)
     for (const url of DESKTOP_SAMPLE) {
       await page.goto(origin + (current = url), { waitUntil: 'networkidle' })
+      await page.waitForFunction(() => !document.querySelector('[aria-busy="true"]'))
+      await page.evaluate(() =>
+        Promise.all(document.getAnimations().flatMap(a => (a instanceof CSSTransition ? [a.finished] : []))),
+      )
       const { violations } = await new AxeBuilder({ page })
         .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
         .analyze()
