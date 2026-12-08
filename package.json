@@ -17,6 +17,7 @@
     "data:export": "bun scripts/export.ts work/records.json src/data/rat.json",
     "test": "bun test",
     "smoke": "bun tests/smoke.ts",
+    "budget": "bun tests/budget.ts",
     "og": "bun scripts/og.ts"
   },
   "dependencies": {
