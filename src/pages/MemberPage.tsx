@@ -1,3 +1,4 @@
+import { Link } from '@tanstack/react-router'
 import { ArrowRight } from 'lucide-react'
 import { Fragment, useMemo } from 'react'
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts'
@@ -20,6 +21,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import {
   DISRUPT_TYPES,
   PARTIES,
+  council,
   TOPICS,
   disrupt,
   gremiumOf,
@@ -161,6 +163,8 @@ export function MemberPage({ person }: { person: Person }) {
   const color = partyColor(d.main.p)
   const substantiveN = d.counts.reduce((a, v, i) => a + (substantive(i) ? v : 0), 0)
 
+  const seat = council.find(c => c.person !== null && people[c.person] === person)
+
   return (
     <>
       <PageHero eyebrow={members[ids[0]].sb ? 'Sachkundige Bürger*in' : 'Ratsmitglied'} title={person.name}>
@@ -180,6 +184,19 @@ export function MemberPage({ person }: { person: Person }) {
             <span className="text-xs text-muted-foreground">Fraktion laut Protokoll, Zeitraum der Wortmeldungen</span>
           )}
         </div>
+        {seat && (
+          <Link
+            to="/mitglieder"
+            className="inline-flex w-fit items-center gap-2 rounded-md text-sm text-muted-foreground hover:text-foreground"
+          >
+            <span aria-hidden className="size-2 rounded-full bg-emerald-600 dark:bg-emerald-400" />
+            Sitzt im aktuellen Rat
+            {seat.role !== 'Ratsmitglied' && <> als {seat.role}</>}
+            {seat.party >= 0 && (
+              <> · {seat.party === PARTIES.indexOf('Andere') ? 'fraktionslos' : PARTIES[seat.party]}</>
+            )}
+          </Link>
+        )}
       </PageHero>
 
       <Kpis
