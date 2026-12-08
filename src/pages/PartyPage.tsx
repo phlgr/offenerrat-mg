@@ -189,25 +189,30 @@ export function PartyPage({ p }: { p: number }) {
             <TableRow>
               <TableHead>#</TableHead>
               <TableHead>Name</TableHead>
-              <TableHead className="text-right">Wortmeldungen</TableHead>
-              <TableHead>Schwerpunkt</TableHead>
-              <TableHead className="text-right">Störfeuer</TableHead>
-              <TableHead>aktiv</TableHead>
+              <TableHead className="text-right">
+                <span className="sm:hidden">Wortm.</span>
+                <span className="hidden sm:inline">Wortmeldungen</span>
+              </TableHead>
+              <TableHead className="hidden sm:table-cell">Schwerpunkt</TableHead>
+              <TableHead className="hidden text-right sm:table-cell">Störfeuer</TableHead>
+              <TableHead className="hidden sm:table-cell">aktiv</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {d.people.map((r, i) => (
               <TableRow key={r.m}>
                 <TableCell className="text-muted-foreground tabular-nums">{i + 1}</TableCell>
-                <TableCell>
+                <TableCell className="whitespace-normal">
                   <MemberLink m={r.m} party={false} />
                 </TableCell>
                 <TableCell className="text-right tabular-nums">{r.n}</TableCell>
-                <TableCell className="whitespace-normal text-muted-foreground">
+                <TableCell className="hidden whitespace-normal text-muted-foreground sm:table-cell">
                   {r.focus === null ? '–' : TOPICS[r.focus]}
                 </TableCell>
-                <TableCell className="text-right tabular-nums">{r.dis || ''}</TableCell>
-                <TableCell className="text-muted-foreground tabular-nums">{spanLabel(r.span)}</TableCell>
+                <TableCell className="hidden text-right tabular-nums sm:table-cell">{r.dis || ''}</TableCell>
+                <TableCell className="hidden text-muted-foreground tabular-nums sm:table-cell">
+                  {spanLabel(r.span)}
+                </TableCell>
               </TableRow>
             ))}
           </TableBody>
@@ -275,7 +280,7 @@ export function PartyPage({ p }: { p: number }) {
                 <TableHead>Datum</TableHead>
                 <TableHead>Thema</TableHead>
                 <TableHead>Ergebnis</TableHead>
-                <TableHead>mit</TableHead>
+                <TableHead className="hidden sm:table-cell">mit</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -284,14 +289,14 @@ export function PartyPage({ p }: { p: number }) {
                   <TableCell className="tabular-nums">
                     <SourceLink s={r[0]}>{fmtDate(sessions[r[0]].date)}</SourceLink>
                   </TableCell>
-                  <TableCell className="whitespace-normal text-muted-foreground">{TOPICS[r[2]]}</TableCell>
+                  <TableCell className="hyphens-auto whitespace-normal text-muted-foreground">{TOPICS[r[2]]}</TableCell>
                   <TableCell>
-                    <Badge variant="outline" className="font-normal">
+                    <Badge variant="outline" className="h-auto font-normal whitespace-normal">
                       <Dot color={GROUP_COLOR[OUTCOME_GROUP(r[3])]} className="size-2" />
                       {OUTCOMES[r[3]]}
                     </Badge>
                   </TableCell>
-                  <TableCell>
+                  <TableCell className="hidden sm:table-cell">
                     <div className="flex flex-wrap gap-1">
                       {r[1]
                         .filter(q => q !== p)

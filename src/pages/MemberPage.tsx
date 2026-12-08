@@ -262,7 +262,7 @@ export function MemberPage({ person }: { person: Person }) {
                   <TableCell className="whitespace-normal">
                     <div className="flex flex-wrap gap-x-3 gap-y-1">
                       {r.topics.map(({ t, pages }) => (
-                        <span key={t} className="inline-flex items-center gap-1.5 text-xs">
+                        <span key={t} className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs">
                           <Badge variant="secondary" className="font-normal">
                             {TOPICS[t]}
                           </Badge>
@@ -291,7 +291,7 @@ export function MemberPage({ person }: { person: Person }) {
               <TableBody>
                 {d.gremien.map(r => (
                   <TableRow key={r.g}>
-                    <TableCell className="whitespace-normal">{GREMIUM_NAMES[r.g]}</TableCell>
+                    <TableCell className="hyphens-auto whitespace-normal">{GREMIUM_NAMES[r.g]}</TableCell>
                     <TableCell className="text-right tabular-nums">{nf.format(r.n)}</TableCell>
                     <TableCell className="text-right tabular-nums">{nf.format(r.ses)}</TableCell>
                   </TableRow>
@@ -316,7 +316,7 @@ export function MemberPage({ person }: { person: Person }) {
                 <TableBody>
                   {d.similar.map(s => (
                     <TableRow key={s.pi}>
-                      <TableCell>
+                      <TableCell className="whitespace-normal">
                         <MemberLink m={mainId(people[s.pi].ids)} />
                       </TableCell>
                       <TableCell className="text-right tabular-nums">{fmtPct(s.sim)}</TableCell>
@@ -338,7 +338,7 @@ export function MemberPage({ person }: { person: Person }) {
                   <TableRow>
                     <TableHead>Datum</TableHead>
                     <TableHead>Was</TableHead>
-                    <TableHead>Thema</TableHead>
+                    <TableHead className="hidden sm:table-cell">Thema</TableHead>
                     <TableHead className="text-right">Quelle</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -348,8 +348,10 @@ export function MemberPage({ person }: { person: Person }) {
                     .map((r, i) => (
                       <TableRow key={i}>
                         <TableCell className="tabular-nums">{fmtDate(sessions[r[0]].date)}</TableCell>
-                        <TableCell>{DISRUPT_TYPES[r[1]]}</TableCell>
-                        <TableCell className="text-muted-foreground">{TOPICS[r[4]]}</TableCell>
+                        <TableCell className="hyphens-auto whitespace-normal">{DISRUPT_TYPES[r[1]]}</TableCell>
+                        <TableCell className="hidden whitespace-normal text-muted-foreground sm:table-cell">
+                          {TOPICS[r[4]]}
+                        </TableCell>
                         <TableCell className="text-right text-xs tabular-nums">
                           <SourceLink s={r[0]} page={r[5]} />
                         </TableCell>

@@ -44,18 +44,20 @@ export function MemberLink({ m, party = true }: { m: number; party?: boolean }) 
       {...memberLink(m)}
     >
       <Dot color={partyColor(members[m].party)} className="size-2" />
-      {members[m].name}
-      {party && <span className="text-xs font-normal text-muted-foreground">{PARTIES[members[m].party]}</span>}
-      {members[m].sb && <SbMark />}
+      <span className="min-w-0">
+        {members[m].name}
+        {party && <span className="ml-1.5 text-xs font-normal text-muted-foreground">{PARTIES[members[m].party]}</span>}
+        {members[m].sb && <SbMark className="ml-1.5" />}
+      </span>
     </Link>
   )
 }
 
-export function SbMark() {
+export function SbMark({ className }: { className?: string }) {
   return (
     <abbr
       title="sachkundige Bürgerin / sachkundiger Bürger: sitzt für die Fraktion in Ausschüssen, nicht im Rat"
-      className="text-xs font-normal text-muted-foreground no-underline"
+      className={cn('text-xs font-normal text-muted-foreground no-underline', className)}
     >
       sB
     </abbr>
