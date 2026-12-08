@@ -50,7 +50,7 @@ p { margin-top: 12px; font-size: 24px; color: #525252; white-space: nowrap; }
 .legend i { display: inline-block; width: 14px; height: 14px; border-radius: 3px; margin-right: 8px; vertical-align: -1px; }
 .axis { display: flex; justify-content: space-between; font-size: 18px; color: #737373; margin-top: 8px; }
 </style></head><body>
-<div class="brand"><div class="logo"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#fafafa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 18v-7"/><path d="M11.119 2.205a2 2 0 0 1 1.762 0l7.84 3.846A.5.5 0 0 1 20.5 7h-17a.5.5 0 0 1-.22-.949z"/><path d="M14 18v-7"/><path d="M18 18v-7"/><path d="M3 22h18"/><path d="M6 18v-7"/></svg></div>Ratsmonitor Mönchengladbach</div>
+<div class="brand"><div class="logo"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#fafafa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 18v-7"/><path d="M11.119 2.205a2 2 0 0 1 1.762 0l7.84 3.846A.5.5 0 0 1 20.5 7h-17a.5.5 0 0 1-.22-.949z"/><path d="M14 18v-7"/><path d="M18 18v-7"/><path d="M3 22h18"/><path d="M6 18v-7"/></svg></div>Offener Rat Mönchengladbach</div>
 <h1>Wer spricht im Rat, worüber,<br>und mit wem werden Anträge gestellt?</h1>
 <p>${sessions.length.toLocaleString('de-DE')} Sitzungen von Rat und Ausschüssen seit ${years[0]}, ausgewertet aus den Protokollen</p>
 <div class="chart"><div class="legend">${legend}</div>

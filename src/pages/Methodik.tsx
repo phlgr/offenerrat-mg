@@ -19,7 +19,7 @@ import {
 import { nf } from '@/stats'
 
 const RIS = 'https://ris-moenchengladbach.itk-rheinland.de/sessionnetmglbi'
-const REPO = 'https://github.com/phlgr/ratsmonitor-mg'
+const REPO = 'https://github.com/phlgr/offenerrat-mg'
 
 const withMinutes = sessions.filter(s => s.hasMinutes).length
 const sbCount = people.filter(p => p.ids.some(id => members[id].sb)).length
@@ -146,7 +146,7 @@ export function Methodik() {
         <div className="flex max-w-3xl min-w-0 flex-col gap-4">
           <Part id="kurz" title="Kurzfassung">
             <p>
-              Der Ratsmonitor liest die <b>öffentlichen Niederschriften</b> des Rats der Stadt Mönchengladbach und von{' '}
+              Offener Rat liest die <b>öffentlichen Niederschriften</b> des Rats der Stadt Mönchengladbach und von{' '}
               {GREMIEN.length - 1} Ausschüssen. Die PDFs werden in Text umgewandelt und mit festen Textmustern
               ausgewertet: Wer wird bei einem Tagesordnungspunkt genannt, für welche Fraktion, wie ging die Abstimmung
               aus, wer hat einen Antrag gestellt, wo gab es Zwischenrufe oder Geschäftsordnungsanträge.

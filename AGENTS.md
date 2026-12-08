@@ -1,6 +1,6 @@
 # Agent notes
 
-Ratsmonitor Mönchengladbach: static dashboard built with TanStack Start, React 19, Recharts and shadcn/ui.
+Offener Rat Mönchengladbach: static dashboard built with TanStack Start, React 19, Recharts and shadcn/ui.
 Data pipeline (TypeScript, run with Bun) lives in `scripts/`, see README.md.
 
 ## Tooling

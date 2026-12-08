@@ -16,7 +16,7 @@ async function get(url: string, tries = 3): Promise<Uint8Array> {
   for (let i = 0; ; i++) {
     try {
       const r = await fetch(url, {
-        headers: { 'User-Agent': 'ratsmonitor-mg pipeline' },
+        headers: { 'User-Agent': 'offenerrat-mg pipeline' },
         signal: AbortSignal.timeout(60_000),
       })
       if (!r.ok) throw new Error(`HTTP ${r.status} ${r.statusText}`)
