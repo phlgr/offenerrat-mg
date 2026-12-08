@@ -14,7 +14,9 @@
     "data": "bun run data:fetch && bun run data:build && bun run data:export",
     "data:fetch": "bun scripts/fetch.ts work",
     "data:build": "bun scripts/build.ts work",
-    "data:export": "bun scripts/export.ts work/records.json src/data/rat.json"
+    "data:export": "bun scripts/export.ts work/records.json src/data/rat.json",
+    "test": "bun test",
+    "smoke": "bun tests/smoke.ts"
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.1",
@@ -41,6 +43,7 @@
     "oxfmt": "^0.82.0",
     "oxlint": "^1.97.0",
     "oxlint-tsgolint": "^7.0.2009",
+    "playwright": "^1.65.2",
     "shadcn": "^4.24.1",
     "tailwindcss": "^4.3.5",
     "typescript": "~5.8.3",

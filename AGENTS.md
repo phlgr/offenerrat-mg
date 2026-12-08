@@ -14,7 +14,11 @@ The pipeline needs `pdftotext` (poppler) on the PATH for `fetch.ts`.
 - `bun run fix` formats everything (oxfmt) and applies safe lint fixes (oxlint). Run it after editing.
 - `bun run check` is the gate: format check + lint + TypeScript type check. It must pass before you finish.
   It takes about one second, so run it freely. `bunx oxlint -f agent [path]` gives compact one-line output.
+- `bun test` runs the unit tests in `tests/` (filters, stats, dataset invariants, `scripts/lib/py.ts`).
 - `bun run build` prerenders every page to `dist/client` and is the slower, final check.
+- `bun run smoke` (after a build) opens every prerendered page in headless Chromium at 360px and fails on
+  console errors, failed requests, horizontal overflow, or a dashboard that ignores its filters. Needs
+  `bunx playwright install chromium-headless-shell` once. CI runs all of these.
 
 There is no separate `tsc` step during development: oxlint runs with `typeAware` and `typeCheck`
 (`.oxlintrc.json`), so type errors show up as `typescript(TS…)` diagnostics in `bun run check`.

@@ -1,0 +1,66 @@
+import { expect, test } from 'bun:test'
+
+import {
+  DISRUPT_TYPES,
+  GREMIEN,
+  OUTCOMES,
+  PARTIES,
+  PARTY_SLUGS,
+  TOPICS,
+  WPS,
+  disrupt,
+  members,
+  motions,
+  people,
+  sessions,
+  speech,
+  votes,
+} from '@/data'
+
+const inRange = (i: number, n: number) => Number.isInteger(i) && i >= 0 && i < n
+const badRows = <T>(rows: T[], ok: (r: T) => boolean) => rows.filter(r => !ok(r)).slice(0, 3)
+
+test('sessions have valid dates, Wahlperioden and gremien', () => {
+  expect(badRows(sessions, s => /^\d{4}-\d{2}-\d{2}$/.test(s.date) && !Number.isNaN(Date.parse(s.date)))).toEqual([])
+  expect(badRows(sessions, s => (WPS as readonly string[]).includes(s.wp))).toEqual([])
+  expect(badRows(sessions, s => inRange(s.gremium, GREMIEN.length))).toEqual([])
+  expect(badRows(sessions, s => !s.pdf || /^\d+$/.test(s.pdf))).toEqual([])
+})
+
+test('every row points at an existing session, member, topic and category', () => {
+  const S = sessions.length
+  const M = members.length
+  const T = TOPICS.length
+  expect(badRows(speech, ([s, m, t, p]) => inRange(s, S) && inRange(m, M) && inRange(t, T) && p > 0)).toEqual([])
+  expect(
+    badRows(
+      motions,
+      ([s, ps, t, o]) =>
+        inRange(s, S) &&
+        ps.length > 0 &&
+        ps.every(p => inRange(p, PARTIES.length)) &&
+        inRange(t, T) &&
+        inRange(o, OUTCOMES.length),
+    ),
+  ).toEqual([])
+  expect(badRows(votes, ([s, o, t]) => inRange(s, S) && inRange(o, OUTCOMES.length) && inRange(t, T))).toEqual([])
+  expect(
+    badRows(
+      disrupt,
+      ([s, ty, m, p, t]) =>
+        inRange(s, S) &&
+        inRange(ty, DISRUPT_TYPES.length) &&
+        (m === -1 || inRange(m, M)) &&
+        (p === -1 || inRange(p, PARTIES.length)) &&
+        inRange(t, T),
+    ),
+  ).toEqual([])
+  expect(badRows(members, m => inRange(m.party, PARTIES.length) && [-1, 0, 1].includes(m.gender))).toEqual([])
+})
+
+test('profile URLs are unique, so no prerendered page overwrites another', () => {
+  const slugs = people.map(p => p.slug)
+  expect(slugs.filter((s, i) => slugs.indexOf(s) !== i)).toEqual([])
+  expect(slugs.filter(s => !s)).toEqual([])
+  expect(new Set(PARTY_SLUGS).size).toBe(PARTY_SLUGS.length)
+})
