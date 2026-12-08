@@ -23,6 +23,7 @@ import {
   people,
   personOf,
   sessions,
+  silentWps,
   speech,
 } from '@/data'
 import { useHydrated } from '@/hooks/hydrated'
@@ -38,10 +39,17 @@ function compute(wps: string[]) {
     .map((p, i) => {
       const own = by[i]
       const n = (id: number) => own.filter(r => r[1] === id).length
-      const ids = p.ids.filter(id => n(id) > 0).sort((a, b) => n(b) - n(a))
-      return { p, ids, n: own.length, span: yearSpan(own.map(r => r[0])), focus: focusTopic(topicCounts(own), all) }
+      const spoke = p.ids.filter(id => n(id) > 0).sort((a, b) => n(b) - n(a))
+      const silent = p.ids.filter(id => silentWps[id].some(w => !wps.length || wps.includes(w)))
+      return {
+        p,
+        ids: spoke.length ? spoke : silent,
+        n: own.length,
+        span: yearSpan(own.map(r => r[0])),
+        focus: focusTopic(topicCounts(own), all),
+      }
     })
-    .filter(r => r.n > 0)
+    .filter(r => r.ids.length > 0)
     .sort((a, b) => b.n - a.n)
   const partyTotals = PARTIES.map((_, p) => ({
     n: sp.filter(r => members[r[1]].party === p).length,
@@ -132,7 +140,7 @@ export function MembersIndex() {
 
       <Section
         title="Personen"
-        description={`${rows.length} Personen mit mindestens einer Wortmeldung in Rat oder Ausschüssen, ${wps.length ? `Wahlperiode ${WPS.filter(w => wps.includes(w)).join(', ')}` : '2003–2026'}. sB = sachkundige Bürgerin / sachkundiger Bürger. Schwerpunkt = im Vergleich zu allen überdurchschnittlich häufiges Thema`}
+        description={`${rows.length} Personen in Rat oder Ausschüssen, ${wps.length ? `Wahlperiode ${WPS.filter(w => wps.includes(w)).join(', ')}` : '2003–2026'}: alle mit mindestens einer Wortmeldung und Ratsmitglieder ohne Wortmeldung. sB = sachkundige Bürgerin / sachkundiger Bürger. Schwerpunkt = im Vergleich zu allen überdurchschnittlich häufiges Thema`}
       >
         <div className="mb-3 flex flex-wrap items-center gap-3">
           <div className="relative w-full sm:w-64">
@@ -248,7 +256,7 @@ export function MembersIndex() {
                 </TableCell>
                 <TableCell className="text-right tabular-nums">{nf.format(r.n)}</TableCell>
                 <TableCell className="hidden text-right text-muted-foreground tabular-nums sm:table-cell">
-                  {pf.format(r.n / listTotal)}
+                  {listTotal ? pf.format(r.n / listTotal) : '–'}
                 </TableCell>
                 <TableCell className="hidden text-muted-foreground sm:table-cell">
                   {r.focus === null ? '–' : TOPICS[r.focus]}

@@ -268,6 +268,12 @@ export function Methodik() {
               Anwesenheit oder Befangenheit. Länge und Inhalt eines Beitrags werden nicht bewertet. Die Verwaltung zählt
               nicht mit, nur Ratsmitglieder und {nf.format(sbCount)} sachkundige Bürger*innen.
             </p>
+            <p>
+              Ratsmitglieder, die nie zu Wort kommen, erscheinen trotzdem mit eigener Seite: Sie stehen auf den
+              Anwesenheitslisten der Ratssitzungen, ihre Fraktion ergibt sich wie unten aus den Protokollen der
+              jeweiligen Wahlperiode, zuletzt aus der Mitgliederliste im RIS. Ohne bekannte Fraktion fehlen sie, das
+              betrifft vor allem die frühen Niederschriften.
+            </p>
           </Part>
 
           <Part id="fraktion" title="Fraktion">
