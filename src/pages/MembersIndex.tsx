@@ -1,5 +1,5 @@
 import { Link, useNavigate, useSearch } from '@tanstack/react-router'
-import { Search } from 'lucide-react'
+import { ArrowDown, ArrowUp, Search } from 'lucide-react'
 import { useMemo, useState } from 'react'
 
 import { Council } from '@/components/Council'
@@ -9,12 +9,15 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import {
+  GENDERS,
+  GENDER_LABEL,
   MAIN_PARTIES,
   PARTIES,
   PARTY_SLUGS,
   TOPICS,
   WPS,
   WP_LABEL,
+  genderColor,
   members,
   partyColor,
   people,
@@ -23,7 +26,7 @@ import {
   speech,
 } from '@/data'
 import { useHydrated } from '@/hooks/hydrated'
-import { focusTopic, nf, spanLabel, topicCounts, yearSpan } from '@/stats'
+import { focusTopic, nf, pf, spanLabel, topicCounts, yearSpan } from '@/stats'
 import { memberLink, partyLink } from '@/ui'
 
 function compute(wps: string[]) {
@@ -49,7 +52,16 @@ function compute(wps: string[]) {
 const ALL = compute([])
 
 const ROLES = ['rat', 'sb']
-type MembersSearch = { suche?: string; partei?: string; rolle?: string; wp?: string }
+const GENDER_SLUGS: Record<string, number> = { frauen: 1, maenner: 0 }
+const genderSlug = (g: number) => (g === 1 ? 'frauen' : 'maenner')
+export type MembersSearch = {
+  suche?: string
+  partei?: string
+  rolle?: string
+  geschlecht?: string
+  sortierung?: string
+  wp?: string
+}
 
 export function MembersIndex() {
   const raw = useSearch({ from: '/mitglieder' })
@@ -61,21 +73,28 @@ export function MembersIndex() {
   const q = typed ?? search.suche ?? ''
   const party = PARTY_SLUGS.includes(search.partei ?? '') ? PARTY_SLUGS.indexOf(search.partei!) : null
   const role = ROLES.includes(search.rolle ?? '') ? ROLES.indexOf(search.rolle!) : null
+  const gender = GENDER_SLUGS[search.geschlecht ?? ''] ?? null
+  const fewest = search.sortierung === 'wenigste'
   const wpParam = search.wp ?? ''
   const wps = useMemo(() => WPS.filter(w => wpParam.split(',').includes(w)), [wpParam])
   const setParty = (p: number | null) => update({ partei: p === null ? undefined : PARTY_SLUGS[p] })
   const setRole = (r: number | null) => update({ rolle: r === null ? undefined : ROLES[r] })
+  const setGender = (g: number | null) => update({ geschlecht: g === null ? undefined : genderSlug(g) })
+  const toggleSort = () => update({ sortierung: fewest ? undefined : 'wenigste' })
   const setWps = (v: string[]) => update({ wp: v.length ? WPS.filter(w => v.includes(w)).join(',') : undefined })
   const { rows, partyTotals } = useMemo(() => (wps.length ? compute(wps) : ALL), [wps])
   const list = useMemo(() => {
     const needle = q.trim().toLowerCase()
-    return rows.filter(
+    const hits = rows.filter(
       r =>
         (!needle || r.p.name.toLowerCase().includes(needle)) &&
         (party === null || r.ids.some(id => members[id].party === party)) &&
-        (role === null || members[r.ids[0]].sb === (role === 1)),
+        (role === null || members[r.ids[0]].sb === (role === 1)) &&
+        (gender === null || members[r.ids[0]].gender === gender),
     )
-  }, [rows, q, party, role])
+    return fewest ? [...hits].reverse() : hits
+  }, [rows, q, party, role, gender, fewest])
+  const listTotal = list.reduce((sum, r) => sum + r.n, 0)
 
   return (
     <>
@@ -170,15 +189,43 @@ export function MembersIndex() {
               },
             ]}
           />
+          <ChipFilter
+            label="Geschlecht"
+            value={gender === null ? [] : [gender]}
+            onChange={v => setGender(v.length ? v[v.length - 1] : null)}
+            options={GENDERS.map(g => ({
+              v: g,
+              label: (
+                <>
+                  <Dot color={genderColor(g)} className="size-2" />
+                  {GENDER_LABEL[g]}
+                </>
+              ),
+            }))}
+          />
         </div>
         <Table>
           <TableHeader>
             <TableRow>
               <TableHead>Name</TableHead>
               <TableHead>Fraktion</TableHead>
-              <TableHead className="text-right">
-                <span className="sm:hidden">Wortm.</span>
-                <span className="hidden sm:inline">Wortmeldungen</span>
+              <TableHead className="text-right" aria-sort={fewest ? 'ascending' : 'descending'}>
+                <button
+                  type="button"
+                  onClick={toggleSort}
+                  title={fewest ? 'Meiste Wortmeldungen zuerst' : 'Wenigste Wortmeldungen zuerst'}
+                  className="inline-flex items-center gap-1 rounded-sm hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+                >
+                  <span className="sm:hidden">Wortm.</span>
+                  <span className="hidden sm:inline">Wortmeldungen</span>
+                  {fewest ? <ArrowUp className="size-3.5" /> : <ArrowDown className="size-3.5" />}
+                </button>
+              </TableHead>
+              <TableHead
+                className="hidden text-right sm:table-cell"
+                title="Anteil an den Wortmeldungen der angezeigten Personen"
+              >
+                Anteil
               </TableHead>
               <TableHead className="hidden sm:table-cell">Schwerpunkt</TableHead>
               <TableHead className="hidden sm:table-cell">aktiv</TableHead>
@@ -206,6 +253,9 @@ export function MembersIndex() {
                   </div>
                 </TableCell>
                 <TableCell className="text-right tabular-nums">{nf.format(r.n)}</TableCell>
+                <TableCell className="hidden text-right text-muted-foreground tabular-nums sm:table-cell">
+                  {pf.format(r.n / listTotal)}
+                </TableCell>
                 <TableCell className="hidden text-muted-foreground sm:table-cell">
                   {r.focus === null ? '–' : TOPICS[r.focus]}
                 </TableCell>

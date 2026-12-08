@@ -17,6 +17,7 @@ const SHARED: [url: string, applied: string][] = [
   ['/?fraktion=spd&von=2010&thema=haushalt-finanzen', '[aria-label="SPD entfernen"]'],
   ['/fraktion/spd/?von=2010&bis=2014', '[data-slot=select-trigger]:has-text("2014")'],
   ['/mitglieder/?suche=karl&wp=X', 'input[value="karl"]'],
+  ['/mitglieder/?geschlecht=frauen&sortierung=wenigste', 'th[aria-sort=ascending]'],
   ['/mitglied/karl-sasserath/?fraktion=gruene', 'h1'],
 ]
 
