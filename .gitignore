@@ -26,6 +26,7 @@ dist-ssr
 # Rohdaten der Pipeline (groß, jederzeit neu ladbar)
 work/*/pdfs/
 work/*/txt/
+work/*/agenda/
 work/*/list.html
 work/fetch.log
 work/*/fetched.json

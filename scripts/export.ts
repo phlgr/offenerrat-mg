@@ -1,4 +1,5 @@
 import { readFileSync, writeFileSync } from 'node:fs'
+import path from 'node:path'
 
 import { GREMIEN, RAT } from './gremien.ts'
 
@@ -14,7 +15,17 @@ type Records = {
     words?: number
   }[]
   speech: [string, string, string, string, number][]
-  motions: [string, string[], string, string, string][]
+  motions: [
+    string,
+    string[],
+    string,
+    string,
+    string,
+    (string | null)?,
+    (number | null)?,
+    (string | null)?,
+    (string | null)?,
+  ][]
   votes: [string, string, string][]
   disrupt: [string, string, string | null, string | null, string, number][]
   topics: string[]
@@ -149,6 +160,15 @@ const G = r.gender ?? {}
 const ROLE = r.role ?? {}
 out.members = M.map(([n, p]) => [n, p, G[n] === 'm' ? 0 : G[n] === 'f' ? 1 : -1, ROLE[n] === 'sb' ? 1 : 0])
 writeFileSync(dst, JSON.stringify(out))
+// titles, pages and Vorlagen of the Fraktionsanträge, in the order of out.motions: only the Anträge page loads them
+const antraege = {
+  title: motions.map(m => m[5] ?? null),
+  page: motions.map(m => m[6] ?? null),
+  // the Vorlage in the RIS (vo0050.asp?__kvonr=…) for Anträge taken from a session's agenda
+  vorlage: motions.map(m => m[7] ?? null),
+  kvonr: motions.map(m => (m[8] ? Number(m[8]) : null)),
+}
+writeFileSync(path.join(path.dirname(dst), 'antraege.json'), JSON.stringify(antraege))
 console.log(
   Object.fromEntries(
     Object.entries(out).map(([k, v]) => [k, Array.isArray(v) ? v.length : (Object.values(v)[0]?.length ?? 0)]),

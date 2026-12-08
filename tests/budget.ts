@@ -7,6 +7,9 @@ const LIMITS: Record<string, number> = {
   'index.js': 230 * KB,
   'chart.js': 125 * KB,
   'dashboard.js': 40 * KB,
+  // the Anträge page carries the official titles and Vorlagen of all ~2,900 Fraktionsanträge
+  // (src/data/antraege.json, ~57 KB gzip, 43 KB of it titles)
+  'antraege.js': 70 * KB,
   'index.css': 14 * KB,
 }
 const OTHER = 20 * KB

@@ -1,3 +1,4 @@
+import { Link } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
 
 import { Kpis } from '@/components/Shared'
@@ -242,11 +243,21 @@ export function Methodik() {
               ]}
             />
             <p>
-              Ein <b>Fraktionsantrag</b> wird an „Antrag der Fraktion(en) … vom TT.MM.JJJJ“ am Anfang eines
-              Beratungspunkts erkannt; gemeinsame Anträge zählen für jede beteiligte Fraktion (
+              <b>Fraktionsanträge</b> stammen aus den Tagesordnungen im Ratsinformationssystem: jeder öffentliche
+              Tagesordnungspunkt, dessen amtlicher Titel „Antrag der Fraktion(en) … vom TT.MM.JJJJ“ nennt. Titel und
+              Vorlage sind die des Ratsinformationssystems, das Ergebnis ist der dort vermerkte „Beschluss“: „Mit
+              Stimmenmehrheit abgelehnt“ oder „nicht empfohlen“ zählt als abgelehnt, „verwiesen“ oder „verschoben“ als
+              vertagt, „Vom Antragsteller zurückgezogen“ und „Ohne Abstimmung“ als sonstiges. Wo der Beschluss fehlt
+              oder nur „Siehe Niederschrift“ lautet, gilt das Abstimmungsergebnis aus der Niederschrift; aus ihr kommen
+              auch Thema und Seite. Anträge, die nur in der Niederschrift stehen (etwa Änderungsanträge in der Sitzung),
+              werden dort an „Antrag der … vom …“ erkannt. Gemeinsame Anträge zählen für jede beteiligte Fraktion (
               {nf.format(motions.length)} insgesamt). Die <b>Erfolgsquote</b> ist der Anteil einstimmig oder
               mehrheitlich angenommener an allen entschiedenen Anträgen. Anträge der Verwaltung und Anregungen von
-              Bürger*innen sind nicht erfasst.
+              Bürger*innen sind nicht erfasst. Alle Anträge mit Titel und Link zur Vorlage stehen in der{' '}
+              <Link to="/antraege/" className="underline underline-offset-4">
+                Liste aller Anträge
+              </Link>
+              .
             </p>
           </Part>
 

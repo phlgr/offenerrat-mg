@@ -1,4 +1,4 @@
-import { useNavigate } from '@tanstack/react-router'
+import { Link, useNavigate } from '@tanstack/react-router'
 import { useMemo, useState } from 'react'
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts'
 
@@ -20,11 +20,16 @@ import {
   WortmeldungenHead,
 } from '@/components/Shared'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import {
   DISRUPT_TYPES,
   OUTCOMES,
+  OUTCOME_GROUPS,
+  OUTCOME_GROUP_COLOR,
+  PARTY_SLUGS,
+  outcomeGroup,
   PARTIES,
   TOPICS,
   disrupt,
@@ -39,23 +44,17 @@ import {
 } from '@/data'
 import { inRange } from '@/filters'
 import { useDashboardFilters } from '@/hooks/dashboard'
-import { useUrlSearch } from '@/hooks/hydrated'
+import { useHydrated, useUrlSearch } from '@/hooks/hydrated'
 import { cn } from '@/lib/utils'
 import { fmtDate, fmtPct, focusTopic, nf, pf, spanLabel, topicCounts, yearSpan } from '@/stats'
 import { axis, labels, yearLabel } from '@/ui'
-
-const OUTCOME_GROUP = (o: number) => (o <= 1 ? 'angenommen' : o === 2 ? 'abgelehnt' : 'ohne Entscheidung')
-const GROUP_COLOR: Record<string, string> = {
-  angenommen: 'var(--o0)',
-  abgelehnt: 'var(--o1)',
-  'ohne Entscheidung': 'var(--o3)',
-}
 
 export function PartyPage({ p }: { p: number }) {
   const [f, setF] = useDashboardFilters()
   const [metric, setMetric] = useState<'speech' | 'motions'>('speech')
   const color = partyColor(p)
   const fewest = useUrlSearch('/fraktion/$slug').sortierung === 'wenigste'
+  const hydrated = useHydrated()
   const navigate = useNavigate({ from: '/fraktion/$slug' })
   const toggleSort = () =>
     void navigate({
@@ -109,7 +108,7 @@ export function PartyPage({ p }: { p: number }) {
     const decided = mo.filter(r => r[3] <= 2)
     const outcome = new Map<string, number>()
     for (const r of mo) {
-      const g = OUTCOME_GROUP(r[3])
+      const g = outcomeGroup(r[3])
       outcome.set(g, (outcome.get(g) ?? 0) + 1)
     }
     const partners = new Map<number, number>()
@@ -142,7 +141,6 @@ export function PartyPage({ p }: { p: number }) {
   const maxPartner = Math.max(1, ...d.partners.map(x => x[1]))
   const maxDis = Math.max(1, ...d.disByType)
   const outcomeTotal = [...d.outcome.values()].reduce((a, b) => a + b, 0)
-  const GROUPS = ['angenommen', 'abgelehnt', 'ohne Entscheidung']
 
   return (
     <>
@@ -261,20 +259,20 @@ export function PartyPage({ p }: { p: number }) {
             description={`Ergebnis der ${nf.format(outcomeTotal)} Anträge, an denen die Fraktion ${PARTIES[p]} beteiligt war`}
           >
             <div className="flex h-3.5 gap-0.5 overflow-hidden rounded-sm">
-              {GROUPS.map(g =>
+              {OUTCOME_GROUPS.map(g =>
                 d.outcome.get(g) ? (
                   <div
                     key={g}
-                    style={{ flex: d.outcome.get(g), background: GROUP_COLOR[g] }}
+                    style={{ flex: d.outcome.get(g), background: OUTCOME_GROUP_COLOR[g] }}
                     title={`${g}: ${d.outcome.get(g)}`}
                   />
                 ) : null,
               )}
             </div>
             <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
-              {GROUPS.map(g => (
+              {OUTCOME_GROUPS.map(g => (
                 <span key={g} className="inline-flex items-center gap-1.5">
-                  <Dot color={GROUP_COLOR[g]} />
+                  <Dot color={OUTCOME_GROUP_COLOR[g]} />
                   {g} <b className="font-medium text-foreground tabular-nums">{d.outcome.get(g) ?? 0}</b>
                 </span>
               ))}
@@ -311,7 +309,19 @@ export function PartyPage({ p }: { p: number }) {
             )}
           </Section>
         </div>
-        <Section title="Letzte Anträge" description="Datum, Thema, Ergebnis und Mitantragsteller">
+        <Section
+          title="Letzte Anträge"
+          description="Datum, Thema, Ergebnis und Mitantragsteller"
+          action={
+            <Button asChild variant="outline" size="sm">
+              {/* the filter goes on after hydration: the prerender crawler appends a slash to query strings, and
+                  with the filters retained on every link the URLs would grow without end */}
+              <Link to="/antraege/" search={prev => (hydrated ? { ...prev, fraktion: PARTY_SLUGS[p] } : prev)}>
+                Alle Anträge mit Titel
+              </Link>
+            </Button>
+          }
+        >
           <Table>
             <TableHeader>
               <TableRow>
@@ -332,7 +342,7 @@ export function PartyPage({ p }: { p: number }) {
                   </TableCell>
                   <TableCell>
                     <Badge variant="outline" className="h-auto font-normal whitespace-normal">
-                      <Dot color={GROUP_COLOR[OUTCOME_GROUP(r[3])]} className="size-2" />
+                      <Dot color={OUTCOME_GROUP_COLOR[outcomeGroup(r[3])]} className="size-2" />
                       {OUTCOMES[r[3]]}
                     </Badge>
                   </TableCell>

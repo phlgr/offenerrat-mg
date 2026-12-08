@@ -17,7 +17,7 @@ bun run preview  # liefert den Build lokal aus
 ### Statischer Build
 
 `bun run build` rendert jede Seite vorab als HTML (TanStack Start, `prerender` in `vite.config.ts`):
-Übersicht, `/mitglieder`, `/methodik`, jede Profilseite `/mitglied/<name>` und jede Fraktion `/fraktion/<name>`.
+Übersicht, `/mitglieder`, `/antraege`, `/methodik`, jede Profilseite `/mitglied/<name>` und jede Fraktion `/fraktion/<name>`.
 Der Crawler folgt dazu den Links ab `/`, neue Personen oder Fraktionen in den Daten landen also ohne
 weitere Konfiguration im Build. Jede Seite hat einen eigenen Titel und eine eigene Beschreibung für
 Suchmaschinen und Link-Vorschauen. Sie ist auch ohne JavaScript lesbar, im Browser übernimmt danach React.
@@ -50,6 +50,9 @@ Quelle: <https://ris-moenchengladbach.itk-rheinland.de/sessionnetmglbi/si0041.as
    Das Skript speichert je Gremium die Sitzungsliste (`list.html`, geparst nach `sessions.json`) und die aktuelle
    Mitgliederliste (`members.json`), lädt jede Niederschrift (`getfile.asp?id=…&type=do`) nach
    `pdfs/YYYY-MM-DD_<Sitzungsnr>.pdf` und wandelt sie mit `pdftotext -layout` nach `txt/…` um.
+   Außerdem speichert es die Tagesordnung jeder vergangenen Sitzung (`si0057.asp`), geparst nach
+   `agenda/YYYY-MM-DD_<Sitzungsnr>.json`: öffentliche Tagesordnungspunkte mit amtlichem Titel, Beschluss und Vorlage.
+   Bereits geladene Tagesordnungen werden nur erneut geladen, solange ihnen jüngst (bis ein Jahr) noch Beschlüsse fehlen.
    Es kann jederzeit erneut laufen: geladen werden nur neue oder unter neuer Dokument-ID neu veröffentlichte
    Niederschriften (`fetched.json`); fällt ein Gremium aus, behält es seine bisherigen Daten.
 2. `bun scripts/build.ts work` (`bun run data:build`) ausführen. Das Skript ordnet Redner über die
@@ -60,6 +63,9 @@ Quelle: <https://ris-moenchengladbach.itk-rheinland.de/sessionnetmglbi/si0041.as
    Ratsmitglieder ohne Wortmeldung kommen aus den Anwesenheitslisten der Ratssitzungen dazu (`silent`), sofern
    ihre Fraktion bekannt ist, damit auch sie eine Profilseite bekommen.
    Das Geschlecht ergibt sich aus der jüngsten Anrede (Ratsfrau/RF bzw. Ratsherr/RH) der Person.
+   Fraktionsanträge kommen, wo es sie gibt, aus den Tagesordnungen (amtlicher Titel, Beschluss, Vorlage), sonst aus
+   den Niederschriften; `export.ts` schreibt Titel, Seiten und Vorlagen nach `src/data/antraege.json`, das nur die
+   Seite `/antraege` lädt.
    Für jede Wortmeldung und jedes Störfeuer-Ereignis speichert es die PDF-Seite (Seitenumbrüche aus
    `pdftotext`), damit die App auf genau diese Seite der Niederschrift im Ratsinformationssystem verlinkt.
 3. `bun scripts/export.ts work/records.json src/data/rat.json` (`bun run data:export`) schreibt alle Gremien in den Datensatz der App;

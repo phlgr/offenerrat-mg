@@ -31,17 +31,19 @@ function NavLink({
   to,
   active,
   children,
+  className,
 }: {
-  to: '/' | '/mitglieder/' | '/methodik/'
+  to: '/' | '/mitglieder/' | '/antraege/' | '/methodik/'
   active: boolean
   children: ReactNode
+  className?: string
 }) {
   return (
     <Button
       asChild
       variant="ghost"
       size="sm"
-      className={cn('text-muted-foreground', active && 'bg-muted text-foreground')}
+      className={cn('text-muted-foreground', active && 'bg-muted text-foreground', className)}
     >
       <Link to={to} aria-current={active ? 'page' : undefined}>
         {children}
@@ -68,12 +70,16 @@ export function Layout() {
             <span className="hidden md:inline">Offener Rat Mönchengladbach</span>
             <span className="hidden sm:inline md:hidden">Offener Rat MG</span>
           </Link>
-          <NavLink to="/" active={path === '/'}>
+          {/* on phones the logo links to the Übersicht, which leaves room for the other sections */}
+          <NavLink to="/" active={path === '/'} className="hidden sm:inline-flex">
             Übersicht
           </NavLink>
           <NavLink to="/mitglieder/" active={membersActive}>
             <span className="hidden sm:inline">Mitglieder &amp; Fraktionen</span>
             <span className="sm:hidden">Mitglieder</span>
+          </NavLink>
+          <NavLink to="/antraege/" active={/^\/antraege\/?$/.test(path)}>
+            Anträge
           </NavLink>
           <NavLink to="/methodik/" active={/^\/methodik\/?$/.test(path)}>
             Methodik

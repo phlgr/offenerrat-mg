@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AntraegeRouteImport } from './routes/antraege'
 import { Route as MethodikRouteImport } from './routes/methodik'
 import { Route as MitgliederRouteImport } from './routes/mitglieder'
 import { Route as FraktionSlugRouteImport } from './routes/fraktion.$slug'
@@ -18,6 +19,11 @@ import { Route as MitgliedSlugRouteImport } from './routes/mitglied.$slug'
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AntraegeRoute = AntraegeRouteImport.update({
+  id: '/antraege',
+  path: '/antraege',
   getParentRoute: () => rootRouteImport,
 } as any)
 const MethodikRoute = MethodikRouteImport.update({
@@ -43,6 +49,7 @@ const MitgliedSlugRoute = MitgliedSlugRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/antraege': typeof AntraegeRoute
   '/methodik': typeof MethodikRoute
   '/mitglieder': typeof MitgliederRoute
   '/fraktion/$slug': typeof FraktionSlugRoute
@@ -50,6 +57,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/antraege': typeof AntraegeRoute
   '/methodik': typeof MethodikRoute
   '/mitglieder': typeof MitgliederRoute
   '/fraktion/$slug': typeof FraktionSlugRoute
@@ -58,6 +66,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/antraege': typeof AntraegeRoute
   '/methodik': typeof MethodikRoute
   '/mitglieder': typeof MitgliederRoute
   '/fraktion/$slug': typeof FraktionSlugRoute
@@ -66,12 +75,24 @@ export interface FileRoutesById {
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
-    '/' | '/methodik' | '/mitglieder' | '/fraktion/$slug' | '/mitglied/$slug'
+    | '/'
+    | '/antraege'
+    | '/methodik'
+    | '/mitglieder'
+    | '/fraktion/$slug'
+    | '/mitglied/$slug'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/methodik' | '/mitglieder' | '/fraktion/$slug' | '/mitglied/$slug'
+  to:
+    | '/'
+    | '/antraege'
+    | '/methodik'
+    | '/mitglieder'
+    | '/fraktion/$slug'
+    | '/mitglied/$slug'
   id:
     | '__root__'
     | '/'
+    | '/antraege'
     | '/methodik'
     | '/mitglieder'
     | '/fraktion/$slug'
@@ -80,6 +101,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AntraegeRoute: typeof AntraegeRoute
   MethodikRoute: typeof MethodikRoute
   MitgliederRoute: typeof MitgliederRoute
   FraktionSlugRoute: typeof FraktionSlugRoute
@@ -93,6 +115,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/antraege': {
+      id: '/antraege'
+      path: '/antraege'
+      fullPath: '/antraege'
+      preLoaderRoute: typeof AntraegeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/methodik': {
@@ -128,6 +157,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AntraegeRoute: AntraegeRoute,
   MethodikRoute: MethodikRoute,
   MitgliederRoute: MitgliederRoute,
   FraktionSlugRoute: FraktionSlugRoute,

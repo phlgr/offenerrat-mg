@@ -115,6 +115,17 @@ export const OTHER_PARTY = PARTIES.indexOf('Andere')
 export const MAIN_PARTIES = [0, 1, 2, 3, 4, 5, 6]
 export const partyColor = (p: number) => (MAIN_PARTIES.includes(p) ? `var(--p${p})` : 'var(--p-other)')
 
+// outcomes of a Fraktionsantrag, folded into what a reader cares about: was it adopted?
+export const OUTCOME_GROUPS = ['angenommen', 'abgelehnt', 'ohne Entscheidung'] as const
+export type OutcomeGroup = (typeof OUTCOME_GROUPS)[number]
+export const outcomeGroup = (o: number): OutcomeGroup =>
+  o <= 1 ? 'angenommen' : o === 2 ? 'abgelehnt' : 'ohne Entscheidung'
+export const OUTCOME_GROUP_COLOR: Record<OutcomeGroup, string> = {
+  angenommen: 'var(--o0)',
+  abgelehnt: 'var(--o1)',
+  'ohne Entscheidung': 'var(--o3)',
+}
+
 export const GENDERS = [1, 0] as const
 export const GENDER_LABEL: Record<number, string> = { 1: 'Frauen', 0: 'Männer' }
 export const genderColor = (g: number) => (g === 1 ? 'var(--g1)' : g === 0 ? 'var(--g0)' : 'var(--p-other)')

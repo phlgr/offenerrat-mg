@@ -3,14 +3,17 @@ import { useSyncExternalStore } from 'react'
 
 const subscribe = () => () => {}
 
-export function useUrlSearch<const From extends keyof RegisteredRouter['routesById']>(
-  from: From,
-): Partial<ReturnType<typeof useSearch<RegisteredRouter, From>>> {
-  const search = useSearch({ from })
-  const hydrated = useSyncExternalStore(
+/** false while prerendering and during hydration, true afterwards */
+export const useHydrated = () =>
+  useSyncExternalStore(
     subscribe,
     () => true,
     () => false,
   )
-  return hydrated ? search : {}
+
+export function useUrlSearch<const From extends keyof RegisteredRouter['routesById']>(
+  from: From,
+): Partial<ReturnType<typeof useSearch<RegisteredRouter, From>>> {
+  const search = useSearch({ from })
+  return useHydrated() ? search : {}
 }
