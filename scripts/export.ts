@@ -25,6 +25,7 @@ type Records = {
     (number | null)?,
     (string | null)?,
     (string | null)?,
+    ([string, string] | null)?,
   ][]
   votes: [string, string, string][]
   disrupt: [string, string, string | null, string | null, string, number][]
@@ -106,6 +107,9 @@ const pack = (rows: readonly number[][], keys: readonly string[]): Record<string
 const speechRows = speech
   .filter(([, , p]) => PARTIES.includes(p))
   .map(([d, n, p, t, pg]) => [sessionIndex(d), mi(n, p), index(T, t), pg])
+// b: the member of an antragstellende Fraktion who spoke first on the Antrag, -1 if none (before out.members, which
+// mi() still extends)
+const motionBy = motions.map(m => (m[9] && PARTIES.includes(m[9][1]) ? mi(m[9][0], m[9][1]) : -1))
 const motionsRows = motions.map(([d, ps, t, c]): [number, number[], number, number] => [
   sessionIndex(d),
   ps.filter(p => PARTIES.includes(p)).map(p => PARTIES.indexOf(p)),
@@ -149,6 +153,7 @@ const out = {
     p: motionsRows.map(row => row[1]),
     t: motionsRows.map(row => row[2]),
     o: motionsRows.map(row => row[3]),
+    b: motionBy,
   },
   votes: pack(votesRows, ['s', 'o', 't']),
   disrupt: pack(disruptRows, ['s', 'ty', 'm', 'p', 't', 'pg']),
