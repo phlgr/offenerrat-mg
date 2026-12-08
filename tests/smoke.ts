@@ -12,6 +12,13 @@ const DIST = path.resolve(process.env.DIST ?? path.join(import.meta.dirname, '..
 const PHONE = { width: 360, height: 780 }
 const DESKTOP = { width: 1280, height: 900 }
 const DESKTOP_SAMPLE = ['/', '/mitglieder/', '/methodik/', '/fraktion/spd/', '/mitglied/karl-sasserath/']
+// shared links: prerendered without a query string, so these must hydrate cleanly and then apply the URL
+const SHARED: [url: string, applied: string][] = [
+  ['/?fraktion=spd&von=2010&thema=haushalt-finanzen', '[aria-label="SPD entfernen"]'],
+  ['/fraktion/spd/?von=2010&bis=2014', '[data-slot=select-trigger]:has-text("2014")'],
+  ['/mitglieder/?suche=karl&wp=X', 'input[value="karl"]'],
+  ['/mitglied/karl-sasserath/?fraktion=gruene', 'h1'],
+]
 
 const server = Bun.serve({
   port: 0,
@@ -75,6 +82,10 @@ try {
   let current = ''
   const desktop = await newPage(DESKTOP, () => `desktop ${current}`)
   for (const url of DESKTOP_SAMPLE) await visit(desktop, (current = url), 'desktop')
+  for (const [url, applied] of SHARED) {
+    await visit(desktop, (current = url), 'desktop')
+    if (!(await desktop.locator(applied).first().isVisible())) fail(current, `URL filters not applied (${applied})`)
+  }
 
   for (const scheme of ['light', 'dark'] as const) {
     const page = await newPage(DESKTOP, () => `axe ${scheme} ${current}`, scheme)

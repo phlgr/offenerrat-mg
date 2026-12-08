@@ -1,21 +1,25 @@
 import { useNavigate, useSearch } from '@tanstack/react-router'
 import { useCallback, useMemo } from 'react'
 
-import { decodeFilters, encodeFilters, type Filters } from '@/filters'
+import { decodeFilters, encodeFilters, initialFilters, type Filters } from '@/filters'
+import { useHydrated } from '@/hooks/hydrated'
 
 export function useDashboardFilters(): [Filters, (f: Filters) => void] {
   const s = useSearch({ from: '__root__' })
+  const hydrated = useHydrated()
   const f = useMemo(
     () =>
-      decodeFilters({
-        von: s.von,
-        bis: s.bis,
-        fraktion: s.fraktion,
-        thema: s.thema,
-        geschlecht: s.geschlecht,
-        gremium: s.gremium,
-      }),
-    [s.von, s.bis, s.fraktion, s.thema, s.geschlecht, s.gremium],
+      hydrated
+        ? decodeFilters({
+            von: s.von,
+            bis: s.bis,
+            fraktion: s.fraktion,
+            thema: s.thema,
+            geschlecht: s.geschlecht,
+            gremium: s.gremium,
+          })
+        : initialFilters,
+    [hydrated, s.von, s.bis, s.fraktion, s.thema, s.geschlecht, s.gremium],
   )
   const navigate = useNavigate()
   const set = useCallback(
