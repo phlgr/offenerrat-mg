@@ -1,8 +1,10 @@
 import { Link } from '@tanstack/react-router'
+import { ArrowDown, ArrowUp } from 'lucide-react'
 import type { ReactNode } from 'react'
 
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { TableHead } from '@/components/ui/table'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { PARTIES, TOPICS, gremiumOf, partyColor, members, minutesUrl, sessions } from '@/data'
 import { cn } from '@/lib/utils'
@@ -37,19 +39,37 @@ export function PartyChip({ p, link = true, children }: { p: number; link?: bool
   )
 }
 
-export function MemberLink({ m, party = true }: { m: number; party?: boolean }) {
+export function MemberLink({ m, party = true, dot = true }: { m: number; party?: boolean; dot?: boolean }) {
   return (
     <Link
       className="inline-flex items-center gap-1.5 font-medium underline-offset-4 hover:underline"
       {...memberLink(m)}
     >
-      <Dot color={partyColor(members[m].party)} className="size-2" />
+      {dot && <Dot color={partyColor(members[m].party)} className="size-2" />}
       <span className="min-w-0">
         {members[m].name}
         {party && <span className="ml-1.5 text-xs font-normal text-muted-foreground">{PARTIES[members[m].party]}</span>}
         {members[m].sb && <SbMark className="ml-1.5" />}
       </span>
     </Link>
+  )
+}
+
+/** Sortable "Wortmeldungen" column header shared by the people tables (most first, or fewest first) */
+export function WortmeldungenHead({ fewest, onToggle }: { fewest: boolean; onToggle: () => void }) {
+  return (
+    <TableHead className="text-right" aria-sort={fewest ? 'ascending' : 'descending'}>
+      <button
+        type="button"
+        onClick={onToggle}
+        title={fewest ? 'Meiste Wortmeldungen zuerst' : 'Wenigste Wortmeldungen zuerst'}
+        className="inline-flex items-center gap-1 rounded-sm hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+      >
+        <span className="sm:hidden">Wortm.</span>
+        <span className="hidden sm:inline">Wortmeldungen</span>
+        {fewest ? <ArrowUp className="size-3.5" /> : <ArrowDown className="size-3.5" />}
+      </button>
+    </TableHead>
   )
 }
 

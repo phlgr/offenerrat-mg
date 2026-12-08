@@ -1,9 +1,9 @@
 import { Link, useNavigate, useSearch } from '@tanstack/react-router'
-import { ArrowDown, ArrowUp, Search } from 'lucide-react'
+import { Search } from 'lucide-react'
 import { useMemo, useState } from 'react'
 
 import { Council } from '@/components/Council'
-import { ChipFilter, Dot, Note, PartyChip, SbMark, Section } from '@/components/Shared'
+import { ChipFilter, Dot, Note, PartyChip, SbMark, Section, WortmeldungenHead } from '@/components/Shared'
 import { PartySwitches } from '@/components/Switches'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -27,12 +27,14 @@ import {
   speech,
 } from '@/data'
 import { useHydrated } from '@/hooks/hydrated'
+import { cn } from '@/lib/utils'
 import { focusTopic, nf, pf, spanLabel, topicCounts, yearSpan } from '@/stats'
 import { memberLink, partyLink } from '@/ui'
 
 function compute(wps: string[]) {
   const sp = wps.length ? speech.filter(r => wps.includes(sessions[r[0]].wp)) : speech
   const all = topicCounts(sp)
+  const inWps = (w: string) => !wps.length || wps.includes(w)
   const by = people.map(() => [] as typeof speech)
   for (const r of sp) by[personOf[r[1]]].push(r)
   const rows = people
@@ -40,11 +42,13 @@ function compute(wps: string[]) {
       const own = by[i]
       const n = (id: number) => own.filter(r => r[1] === id).length
       const spoke = p.ids.filter(id => n(id) > 0).sort((a, b) => n(b) - n(a))
-      const silent = p.ids.filter(id => silentWps[id].some(w => !wps.length || wps.includes(w)))
+      const silent = p.ids.filter(id => silentWps[id].some(inWps))
       return {
         p,
         ids: spoke.length ? spoke : silent,
         n: own.length,
+        // Wahlperioden without any Wortmeldung, shown in place of the active years
+        quiet: spoke.length ? [] : WPS.filter(w => silent.some(id => silentWps[id].includes(w)) && inWps(w)),
         span: yearSpan(own.map(r => r[0])),
         focus: focusTopic(topicCounts(own), all),
       }
@@ -211,18 +215,7 @@ export function MembersIndex() {
             <TableRow>
               <TableHead>Name</TableHead>
               <TableHead>Fraktion</TableHead>
-              <TableHead className="text-right" aria-sort={fewest ? 'ascending' : 'descending'}>
-                <button
-                  type="button"
-                  onClick={toggleSort}
-                  title={fewest ? 'Meiste Wortmeldungen zuerst' : 'Wenigste Wortmeldungen zuerst'}
-                  className="inline-flex items-center gap-1 rounded-sm hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
-                >
-                  <span className="sm:hidden">Wortm.</span>
-                  <span className="hidden sm:inline">Wortmeldungen</span>
-                  {fewest ? <ArrowUp className="size-3.5" /> : <ArrowDown className="size-3.5" />}
-                </button>
-              </TableHead>
+              <WortmeldungenHead fewest={fewest} onToggle={toggleSort} />
               <TableHead
                 className="hidden text-right sm:table-cell"
                 title="Anteil an den Wortmeldungen der angezeigten Personen"
@@ -254,7 +247,9 @@ export function MembersIndex() {
                     ))}
                   </div>
                 </TableCell>
-                <TableCell className="text-right tabular-nums">{nf.format(r.n)}</TableCell>
+                <TableCell className={cn('text-right tabular-nums', r.n === 0 && 'text-muted-foreground')}>
+                  {nf.format(r.n)}
+                </TableCell>
                 <TableCell className="hidden text-right text-muted-foreground tabular-nums sm:table-cell">
                   {listTotal ? pf.format(r.n / listTotal) : '–'}
                 </TableCell>
@@ -262,7 +257,7 @@ export function MembersIndex() {
                   {r.focus === null ? '–' : TOPICS[r.focus]}
                 </TableCell>
                 <TableCell className="hidden text-muted-foreground tabular-nums sm:table-cell">
-                  {spanLabel(r.span)}
+                  {r.quiet.length ? `WP ${r.quiet.join(', ')}` : spanLabel(r.span)}
                 </TableCell>
               </TableRow>
             ))}

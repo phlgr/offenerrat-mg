@@ -1,3 +1,4 @@
+import { useNavigate, useSearch } from '@tanstack/react-router'
 import { useMemo, useState } from 'react'
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts'
 
@@ -16,6 +17,7 @@ import {
   Segmented,
   SourceLink,
   TopicBars,
+  WortmeldungenHead,
 } from '@/components/Shared'
 import { Badge } from '@/components/ui/badge'
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart'
@@ -37,7 +39,9 @@ import {
 } from '@/data'
 import { inRange } from '@/filters'
 import { useDashboardFilters } from '@/hooks/dashboard'
-import { fmtDate, fmtPct, focusTopic, nf, spanLabel, topicCounts, yearSpan } from '@/stats'
+import { useHydrated } from '@/hooks/hydrated'
+import { cn } from '@/lib/utils'
+import { fmtDate, fmtPct, focusTopic, nf, pf, spanLabel, topicCounts, yearSpan } from '@/stats'
 import { axis } from '@/ui'
 
 const OUTCOME_GROUP = (o: number) => (o <= 1 ? 'angenommen' : o === 2 ? 'abgelehnt' : 'ohne Entscheidung')
@@ -51,6 +55,15 @@ export function PartyPage({ p }: { p: number }) {
   const [f, setF] = useDashboardFilters()
   const [metric, setMetric] = useState<'speech' | 'motions'>('speech')
   const color = partyColor(p)
+  const search = useSearch({ from: '/fraktion/$slug' })
+  const fewest = useHydrated() && search.sortierung === 'wenigste'
+  const navigate = useNavigate({ from: '/fraktion/$slug' })
+  const toggleSort = () =>
+    void navigate({
+      search: prev => ({ ...prev, sortierung: fewest ? undefined : 'wenigste' }),
+      replace: true,
+      resetScroll: false,
+    })
 
   const d = useMemo(() => {
     const sOk = sessions.map(s => inRange(f, s.date) && partyWps[p].has(s.wp))
@@ -80,15 +93,20 @@ export function PartyPage({ p }: { p: number }) {
         span: yearSpan(rows.map(r => r[0])),
         focus: focusTopic(topicCounts(rows), partyCounts),
         dis: dis.get(m) ?? 0,
+        quiet: [] as string[],
       }))
       .sort((a, b) => b.n - a.n)
     // Ratsmitglieder of this Fraktion without any Wortmeldung, seated in a Wahlperiode that overlaps the filter
     const silent = members
       .map((mem, m) => ({
         m,
-        wps: mem.party === p ? silentWps[m].filter(w => WP_SPAN[w][0] <= f.to && WP_SPAN[w][1] >= f.from) : [],
+        n: 0,
+        span: null,
+        focus: null,
+        dis: 0,
+        quiet: mem.party === p ? silentWps[m].filter(w => WP_SPAN[w][0] <= f.to && WP_SPAN[w][1] >= f.from) : [],
       }))
-      .filter(r => r.wps.length > 0)
+      .filter(r => r.quiet.length > 0)
       .sort((a, b) => members[a.m].name.localeCompare(members[b.m].name, 'de'))
     const decided = mo.filter(r => r[3] <= 2)
     const outcome = new Map<string, number>()
@@ -107,7 +125,7 @@ export function PartyPage({ p }: { p: number }) {
       span,
       perYear: [...perYear.values()],
       people,
-      silent,
+      list: [...people, ...silent],
       partyCounts,
       allCounts: topicCounts(allSp),
       moCounts: topicCounts(mo),
@@ -122,6 +140,7 @@ export function PartyPage({ p }: { p: number }) {
     }
   }, [p, f])
 
+  const list = fewest ? [...d.list].reverse() : d.list
   const maxPartner = Math.max(1, ...d.partners.map(x => x[1]))
   const maxDis = Math.max(1, ...d.disByType)
   const outcomeTotal = [...d.outcome.values()].reduce((a, b) => a + b, 0)
@@ -202,11 +221,10 @@ export function PartyPage({ p }: { p: number }) {
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>#</TableHead>
               <TableHead>Name</TableHead>
-              <TableHead className="text-right">
-                <span className="sm:hidden">Wortm.</span>
-                <span className="hidden sm:inline">Wortmeldungen</span>
+              <WortmeldungenHead fewest={fewest} onToggle={toggleSort} />
+              <TableHead className="hidden text-right sm:table-cell" title={`Anteil an den Wortmeldungen der Fraktion`}>
+                Anteil
               </TableHead>
               <TableHead className="hidden sm:table-cell">Schwerpunkt</TableHead>
               <TableHead className="hidden text-right sm:table-cell">Störfeuer</TableHead>
@@ -214,32 +232,24 @@ export function PartyPage({ p }: { p: number }) {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {d.people.map((r, i) => (
+            {list.map(r => (
               <TableRow key={r.m}>
-                <TableCell className="text-muted-foreground tabular-nums">{i + 1}</TableCell>
                 <TableCell className="whitespace-normal">
-                  <MemberLink m={r.m} party={false} />
+                  <MemberLink m={r.m} party={false} dot={false} />
                 </TableCell>
-                <TableCell className="text-right tabular-nums">{r.n}</TableCell>
+                <TableCell className={cn('text-right tabular-nums', r.n === 0 && 'text-muted-foreground')}>
+                  {nf.format(r.n)}
+                </TableCell>
+                <TableCell className="hidden text-right text-muted-foreground tabular-nums sm:table-cell">
+                  {d.sp.length ? pf.format(r.n / d.sp.length) : '–'}
+                </TableCell>
                 <TableCell className="hidden whitespace-normal text-muted-foreground sm:table-cell">
                   {r.focus === null ? '–' : TOPICS[r.focus]}
                 </TableCell>
                 <TableCell className="hidden text-right tabular-nums sm:table-cell">{r.dis || ''}</TableCell>
                 <TableCell className="hidden text-muted-foreground tabular-nums sm:table-cell">
-                  {spanLabel(r.span)}
+                  {r.quiet.length ? `WP ${r.quiet.join(', ')}` : spanLabel(r.span)}
                 </TableCell>
-              </TableRow>
-            ))}
-            {d.silent.map((r, i) => (
-              <TableRow key={r.m}>
-                <TableCell className="text-muted-foreground tabular-nums">{d.people.length + i + 1}</TableCell>
-                <TableCell className="whitespace-normal">
-                  <MemberLink m={r.m} party={false} />
-                </TableCell>
-                <TableCell className="text-right text-muted-foreground tabular-nums">0</TableCell>
-                <TableCell className="hidden text-muted-foreground sm:table-cell">–</TableCell>
-                <TableCell className="hidden sm:table-cell" />
-                <TableCell className="hidden text-muted-foreground sm:table-cell">WP {r.wps.join(', ')}</TableCell>
               </TableRow>
             ))}
           </TableBody>
