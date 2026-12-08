@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 
+import { partyOk, smoothSlips, wp, WP_ORDER } from './fraktion.ts'
 import { GREMIEN, RAT } from './gremien.ts'
 import {
   bisectRight,
@@ -71,20 +72,6 @@ function parties(s: string): string[] {
   if (ps.includes('Andere') && ps.length > 1) ps.splice(ps.indexOf('Andere'), 1)
   if (ps.includes('FDP') && ps.includes('Volt') && ps.length === 2) return ['FDP']
   return ps
-}
-
-function wp(iso: string): string {
-  const d = Number(iso.slice(0, 4)) * 100 + Number(iso.slice(5, 7))
-  for (const [k, v] of [
-    [202511, 'XI'],
-    [202011, 'X'],
-    [201407, 'IX'],
-    [200911, 'VIII'],
-    [200410, 'VII'],
-  ] as const) {
-    if (d >= k) return v
-  }
-  return 'VI'
 }
 
 const TOP = new Map(
@@ -405,14 +392,6 @@ function speaking(seg: string, refList: Ref[]): Ref[] {
   return rs.filter((_, x) => flags[x])
 }
 
-const WP_ORDER = ['VI', 'VII', 'VIII', 'IX', 'X', 'XI']
-const PARTY_FROM = new Map([
-  ['AfD', 'IX'],
-  ['Piraten', 'IX'],
-  ['Volt', 'X'],
-])
-const partyOk = (p: string, w: string): boolean => WP_ORDER.indexOf(w) >= WP_ORDER.indexOf(PARTY_FROM.get(p) ?? 'VI')
-
 function partyOf(k: string, w: string): string | null {
   const i = WP_ORDER.indexOf(w)
   for (let dist = 0; dist < WP_ORDER.length; dist++) {
@@ -426,20 +405,6 @@ function partyOf(k: string, w: string): string | null {
     }
   }
   return null
-}
-
-const BLIP = 2
-function smoothSlips(raw: readonly [string, string][]): [string, string][] {
-  const out = raw.map(([d, p]): [string, string] => [d, p])
-  for (let i = 0; i < raw.length;) {
-    let j = i
-    while (j < raw.length && raw[j][1] === raw[i][1]) j++
-    const around = i > 0 && j < raw.length && raw[i - 1][1] === raw[j][1] ? raw[j][1] : null
-    if (around && j - i <= BLIP && raw.slice(i, j).every(([d]) => partyOk(around, wp(d))))
-      for (let x = i; x < j; x++) out[x][1] = around
-    i = j
-  }
-  return out
 }
 
 const TL = new Map<string, [string, string][]>()
