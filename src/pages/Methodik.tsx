@@ -19,7 +19,7 @@ import {
 import { nf } from '@/stats'
 
 const RIS = 'https://ris-moenchengladbach.itk-rheinland.de/sessionnetmglbi'
-const REPO = 'https://github.com/phlgr/ratsmonitor-mg'
+const REPO = 'https://github.com/phlgr/offenerrat-mg'
 
 const withMinutes = sessions.filter(s => s.hasMinutes).length
 const sbCount = people.filter(p => p.ids.some(id => members[id].sb)).length
@@ -650,7 +650,7 @@ Bgm. Beispiel    sB Hölters (FDP)    sachkundige Bürgerin Muster`}
 
           <Part id="nachbauen" title="Selbst nachrechnen">
             <p>
-              Der gesamte Code ist offen: <Ext href={REPO}>github.com/phlgr/ratsmonitor-mg</Ext>. Die Pipeline braucht
+              Der gesamte Code ist offen: <Ext href={REPO}>github.com/phlgr/offenerrat-mg</Ext>. Die Pipeline braucht
               <Ext href="https://bun.sh">Bun</Ext> und Poppler (<Code>pdftotext</Code>); nach <Code>bun install</Code>:
             </p>
             <Example>

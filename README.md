@@ -25,8 +25,8 @@ Hochladen muss man nur den Ordner **`dist/client`**, ein Server-Prozess ist nich
 als `<pfad>/index.html` vor, das können alle gängigen Webserver ohne Zusatzkonfiguration ausliefern.
 
 Jeder Push auf `main` wird per GitHub Actions (`.github/workflows/pages.yml`) auf GitHub Pages veröffentlicht:
-<https://phlgr.github.io/ratsmonitor-mg/>. Weil Pages die Seite unter `/ratsmonitor-mg/` ausliefert, baut der
-Workflow mit `BASE_PATH=/ratsmonitor-mg/`; lokal bleibt der Pfad `/`.
+<https://phlgr.github.io/offenerrat-mg/>. Weil Pages die Seite unter `/offenerrat-mg/` ausliefert, baut der
+Workflow mit `BASE_PATH=/offenerrat-mg/`; lokal bleibt der Pfad `/`.
 
 Routen liegen dateibasiert in `src/routes/`; `src/routeTree.gen.ts` wird beim Start von `dev`/`build`
 automatisch erzeugt.
