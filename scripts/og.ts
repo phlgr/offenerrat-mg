@@ -1,6 +1,3 @@
-/** Renders public/og.png, the 1200×630 preview image that chat apps and social networks show for a shared link.
- * The chart is real: Wortmeldungen per year, stacked by Fraktion, from src/data/rat.json.
- * Run after the data changes: `bun run og` (needs `bunx playwright install chromium-headless-shell` once). */
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 

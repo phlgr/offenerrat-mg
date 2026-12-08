@@ -1,6 +1,5 @@
 import raw from './data/rat.json'
 
-// rat.json stores row data columnar with a delta-encoded session column; undo that here.
 const undoDelta = (d: number[]): number[] => {
   if (!d.length) return []
   const out = [d[0]]
@@ -23,8 +22,8 @@ export type Session = {
 export type Member = { name: string; party: number; gender: -1 | 0 | 1; sb: boolean }
 
 export const GREMIEN = raw.gremien as [number, string][]
-/** Index of the Rat itself (kgrnr 83) in GREMIEN, or -1 when the export left it out. */
-export const RAT_INDEX = GREMIEN.findIndex(([kgrnr]) => kgrnr === 83)
+export const RAT_KGRNR = 83
+export const RAT_INDEX = GREMIEN.findIndex(([kgrnr]) => kgrnr === RAT_KGRNR)
 export const GREMIUM_NAMES = GREMIEN.map(g => g[1])
 export const PARTIES: string[] = raw.parties
 export const OUTCOMES: string[] = raw.outcomes
@@ -154,8 +153,6 @@ for (const [s, m] of speech) partyWps[members[m].party].add(sessions[s].wp)
 for (const [s, ps] of motions) for (const p of ps) partyWps[p].add(sessions[s].wp)
 for (const [s, , , p] of disrupt) if (p >= 0) partyWps[p].add(sessions[s].wp)
 
-/** The current Rat, one entry per seat (Ratsmitglieder, Bürgermeister and the Oberbürgermeister).
- * `person` points into `people` when that name has a profile, i.e. at least one Wortmeldung. */
 export type Seat = { name: string; party: number; role: string; person: number | null }
 const personByName = new Map(people.map((p, i) => [p.name, i]))
 export const council: Seat[] = (raw.council as [string, number, string][]).map(([name, party, role]) => ({

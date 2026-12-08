@@ -26,10 +26,8 @@ dist-ssr
 # Rohdaten der Pipeline (groß, jederzeit neu ladbar)
 work/*/pdfs/
 work/*/txt/
-# lokale Kopie der Sitzungslisten aus dem Ratsinformationssystem (von scripts/fetch.ts)
 work/*/list.html
 work/fetch.log
-# welche Dokument-ID je PDF lokal geladen wurde (von scripts/fetch.ts)
 work/*/fetched.json
 work/*/*.part
 work/*/*/*.part
@@ -38,7 +36,6 @@ work/*/*/*.part
 .tanstack
 .output
 
-# Bun is the package manager (bun.lock); other lockfiles are accidental
 package-lock.json
 yarn.lock
 pnpm-lock.yaml

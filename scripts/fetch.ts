@@ -1,17 +1,3 @@
-/** Downloads session lists and public minutes from the Ratsinformationssystem.
- *
- *   bun scripts/fetch.ts work            # every Gremium in gremien.ts
- *   bun scripts/fetch.ts work 83 76      # only these Gremium numbers (__kgrnr)
- *
- * Per Gremium <g> in work/<g>/: list.html and sessions.json (all sessions), members.json (current members),
- * fetched.json (document id of each downloaded PDF), pdfs/<file>.pdf and txt/<file>.txt.
- *
- * Meant to be re-run at any time, e.g. on a schedule:
- * - only minutes that are new, or were republished under a new document id, are downloaded;
- * - file names (<ISO date>_<session id>) never change, whatever else appears in the list later;
- * - files are written atomically, so an interrupted run leaves nothing half-written behind;
- * - a Gremium whose pages can't be loaded keeps its previous data, the others go ahead.
- * The last line of output is a summary; the exit code is 1 only if no Gremium could be loaded at all. */
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 
 import { decodeHTML } from 'entities'
@@ -19,6 +5,8 @@ import { decodeHTML } from 'entities'
 import { BASE, GREMIEN } from './gremien.ts'
 import { finditer, re, search, strip, sub } from './lib/py.ts'
 import { minutesId, parseList, type Session } from './parse.ts'
+
+const MIN_LIST_RATIO = 0.9
 
 const DELAY = 1000
 
@@ -104,8 +92,7 @@ async function fetchGremium(root: string, g: number): Promise<[string, string][]
   const page = await get(`${BASE}/si0041.asp?__kgrnr=${g}&__cwpall=1`)
   const sess = parseList(decode(page))
   const old = readJson<Session[]>(`${d}/sessions.json`, [])
-  if (sess.length < old.length * 0.9) {
-    // a session list doesn't shrink: an error page or a changed layout
+  if (sess.length < old.length * MIN_LIST_RATIO) {
     throw new Error(`session list has ${sess.length} sessions, previously ${old.length}; keeping the old one`)
   }
   for (const x of sess) x.file = stem(x)

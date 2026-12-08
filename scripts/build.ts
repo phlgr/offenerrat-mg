@@ -26,7 +26,6 @@ if (!S) {
   process.exit(2)
 }
 
-// like Python's text mode: universal newlines
 const read = (f: string): string => readFileSync(f, 'utf8').replace(/\r\n?/g, '\n')
 
 type Sess = Session & { iso: string; g: number; sid: string; txt: string }
@@ -74,7 +73,6 @@ function parties(s: string): string[] {
   return ps
 }
 
-/** Wahlperiode ab der konstituierenden Sitzung (z. B. 15.10.2004) */
 function wp(iso: string): string {
   const d = Number(iso.slice(0, 4)) * 100 + Number(iso.slice(5, 7))
   for (const [k, v] of [
@@ -141,14 +139,16 @@ const BOIL = re(
   'i',
 )
 
-/** keyword subject of an item: the title decides, else the body (3+ hits), else 'Sonstiges'.
- * Several subjects with the same top score: one in prefer wins (the committee's), else the first listed. */
+const BODY_CHARS = 2500
+const TITLE_HITS = 1
+const BODY_HITS = 3
+
 function topic(title: string, body: string, prefer: readonly string[] = []): string {
   const tl = sub(BOIL, ' ', title.toLowerCase())
-  const bl = sub(BOIL, ' ', body.toLowerCase()).slice(0, 2500)
+  const bl = sub(BOIL, ' ', body.toLowerCase()).slice(0, BODY_CHARS)
   for (const [text, need] of [
-    [tl, 1],
-    [bl, 3],
+    [tl, TITLE_HITS],
+    [bl, BODY_HITS],
   ] as const) {
     const sc = new Map(TOPK.map(k => [k, count(TOP.get(k) as RegExp, text)]))
     const v = Math.max(...sc.values())
@@ -160,15 +160,6 @@ function topic(title: string, body: string, prefer: readonly string[] = []): str
   return 'Sonstiges'
 }
 
-// --- the committee's subject where the keywords are silent ---------------------------------------
-// Topics come from keywords. A Fachausschuss's subject only fills the gaps: in its own sessions an item without
-// a keyword match (else 'Sonstiges') takes the committee's subject, and it decides ties between subjects.
-// When an item moves on to the Rat (or Hauptausschuss, Finanzausschuss), the minutes name the committees that
-// recommended it ("Der Ausschuss für Soziales, …, der Ausschuss für Finanzen … und der Hauptausschuss empfehlen,
-// der Rat beschließt"). That is stated in the minutes, so there the first Fachausschuss in the chain gives the
-// subject even over a keyword match. Committees covering two subjects pick the one the text matches best.
-// Formal items (elections, appointments, minutes) stay 'Rat, Gremien & Personal'. Old names cover the
-// committees' earlier Wahlperioden; Finanz-, Haupt-, Rechnungsprüfungs- and Beschwerdeausschuss have no subject.
 // The Planungsausschuss also dealt with traffic until the Ausschuss für Umwelt und Mobilität (2020), the
 // Sozialausschuss with refugees until the Ausschuss für Chancengerechtigkeit und Integration (2025).
 const U = 'Umwelt, Klima & Energie'
@@ -178,8 +169,7 @@ const K = 'Kultur & Sport'
 const B = 'Stadtentwicklung & Bauen'
 const SO = 'Soziales & Gesundheit'
 const MI = 'Migration & Integration'
-// kgrnr -> subjects
-const FACH = new Map<number, string[]>([
+const SUBJECTS_BY_KGRNR = new Map<number, string[]>([
   [82, [B, V]],
   [229, [U, V]],
   [88, [U, SI]],
@@ -191,8 +181,7 @@ const FACH = new Map<number, string[]>([
   [80, [K]],
   [75, [K]],
 ])
-// (pattern on lower-case text, subjects); a committee's name as written in the minutes
-const FACHNAME: [string, string[]][] = [
+const FACHNAME: [pattern: string, subjects: string[]][] = [
   ['ausschuss für umwelt und mobilität', [U, V]],
   ['umwelt- und feuerwehrausschuss', [U, SI]],
   ['umweltausschuss|ausschuss für umwelt', [U]],
@@ -213,31 +202,30 @@ const FACHNAME: [string, string[]][] = [
   ],
 ]
 const FACHRX = re(FACHNAME.map(([p]) => `(${p})`).join('|'))
-// the recommending bodies: the clause right before "empfiehlt/empfehlen", from its sentence start
 const RECOMMEND = re(String.raw`([^.:;!?]{0,400}?)\s?(?:empfiehlt|empfehlen|empfeh- len)`, 'i')
 
-/** subjects of the first Fachausschuss that recommended this item, or null */
-function origin(body: string): string[] | null {
+const matchedAlternative = (m: RegExpExecArray): number => m.findIndex((x, i) => i > 0 && x !== undefined) - 1
+
+function recommendingSubjects(body: string): string[] | null {
   for (const m of finditer(RECOMMEND, body)) {
     const f = search(FACHRX, m[1].toLowerCase())
-    if (f) return FACHNAME[f.findLastIndex((x, i) => i > 0 && x !== undefined) - 1][1]
+    if (f) return FACHNAME[matchedAlternative(f)][1]
   }
   return null
 }
 
-/** the one of subj the text mentions most (the first listed on a tie) */
 function best(subj: readonly string[], title: string, body: string): string {
-  const t = sub(BOIL, ' ', `${title} ${body.slice(0, 2500)}`.toLowerCase())
+  const t = sub(BOIL, ' ', `${title} ${body.slice(0, BODY_CHARS)}`.toLowerCase())
   return maxBy(subj, k => count(TOP.get(k) as RegExp, t))
 }
 
 function itemTopic(g: number, title: string, body: string): string {
-  const fach = FACH.get(g)
+  const fach = SUBJECTS_BY_KGRNR.get(g)
   if (fach) {
     const tp = topic(title, body, fach)
     return tp === 'Sonstiges' ? best(fach, title, body) : tp
   }
-  const subj = origin(body)
+  const subj = recommendingSubjects(body)
   const tp = topic(title, body, subj ?? [])
   if (!subj || tp === 'Rat, Gremien & Personal' || subj.includes(tp)) return tp
   return best(subj, title, body)
@@ -427,6 +415,19 @@ function partyOf(k: string, w: string): string | null {
 }
 
 const BLIP = 2
+function smoothSlips(raw: readonly [string, string][]): [string, string][] {
+  const out = raw.map(([d, p]): [string, string] => [d, p])
+  for (let i = 0; i < raw.length;) {
+    let j = i
+    while (j < raw.length && raw[j][1] === raw[i][1]) j++
+    const around = i > 0 && j < raw.length && raw[i - 1][1] === raw[j][1] ? raw[j][1] : null
+    if (around && j - i <= BLIP && raw.slice(i, j).every(([d]) => partyOk(around, wp(d))))
+      for (let x = i; x < j; x++) out[x][1] = around
+    i = j
+  }
+  return out
+}
+
 const TL = new Map<string, [string, string][]>()
 function timeline(k: string): [string, string][] {
   let out = TL.get(k)
@@ -444,19 +445,7 @@ function timeline(k: string): [string, string][] {
     const p = last && tied.includes(last[1]) ? last[1] : maxBy(tied, q => overall.count(q))
     raw.push([d, p])
   }
-  // A Fraktion written for at most BLIP sessions in a row, between sessions that agree on another one, is a slip in the
-  // minutes rather than a switch: Baues is "(CDU)" from 2004 to 2024 but "(FDP)" on 2019-12-11 and 2020-03-11. The
-  // neighbours may lie in another Wahlperiode, since a slip at the end of one has no later session in it. A real
-  // switch doesn't flip back within two sessions, so it is kept (tests/stats.test.ts).
-  out = raw.map(([d, p]) => [d, p])
-  for (let i = 0; i < raw.length;) {
-    let j = i
-    while (j < raw.length && raw[j][1] === raw[i][1]) j++
-    const around = i > 0 && j < raw.length && raw[i - 1][1] === raw[j][1] ? raw[j][1] : null
-    if (around && j - i <= BLIP && raw.slice(i, j).every(([d]) => partyOk(around, wp(d))))
-      for (let x = i; x < j; x++) out[x][1] = around
-    i = j
-  }
+  out = smoothSlips(raw)
   TL.set(k, out)
   return out
 }
@@ -521,8 +510,8 @@ const BEGINN = re(String.raw`\bBeginn(?: der Sitzung)?:?\s*(\d{1,2})[:.](\d\d)\s
 const ENDE = re(String.raw`\bEnde(?: der Sitzung)?:?\s*(\d{1,2})[:.](\d\d)\s*Uhr`)
 const clock = (h: string, m: string) => Number(h) * 60 + Number(m)
 function duration(start: number, end: number): number | null {
-  // an evening meeting that ends after midnight
-  const minutes = end < start && start >= 12 * 60 ? end + 24 * 60 - start : end - start
+  const endsAfterMidnight = end < start && start >= 12 * 60
+  const minutes = endsAfterMidnight ? end + 24 * 60 - start : end - start
   return minutes > 0 ? minutes : null
 }
 function minutesDuration(raw: string): number | null {
@@ -657,8 +646,6 @@ const records = new Map<string, unknown>([
   ['gender', new Map([...KEYS].map(([n, k]) => [n, genderOf(k)]))],
   ['role', new Map([...KEYS].map(([n, k]) => [n, R.all.has(k) ? 'rat' : 'sb']))],
 ])
-// the current Rat (S/<RAT>/members.json): one seat per Ratsmitglied plus the Oberbürgermeister, named the way the
-// minutes name them so the app can link each seat to its profile
 const byKey = new Map<string, string>()
 for (const n of KEYS.keys()) {
   const ws = split(n).filter(w => w !== 'Dr.')

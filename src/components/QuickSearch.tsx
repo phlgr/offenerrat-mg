@@ -13,7 +13,6 @@ type Hit = { key: string; label: string; hint: string; color: string; go: () => 
 
 const LIMIT = 8
 
-/** Matches every typed word against the start of a word in the name, umlaut-insensitive (slug() folds ä → ae). */
 function matches(hit: Hit, needles: string[]) {
   return needles.every(n => hit.words.some(w => w.startsWith(n)))
 }
@@ -101,11 +100,10 @@ export function QuickSearch() {
       >
         <Search />
       </Button>
-      {/* oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions -- backdrop click closes; Esc does that for the keyboard */}
       <dialog
         ref={dialog}
         onClose={() => setOpen(false)}
-        onClick={e => e.target === dialog.current && close()}
+        closedby="any"
         aria-label="Suche"
         className="m-auto mt-[12vh] w-[min(32rem,calc(100vw-2rem))] rounded-xl border bg-popover p-0 text-popover-foreground shadow-xl backdrop:bg-black/40 backdrop:backdrop-blur-[2px]"
       >
