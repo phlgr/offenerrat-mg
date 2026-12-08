@@ -42,7 +42,7 @@ import { useDashboardFilters } from '@/hooks/dashboard'
 import { useHydrated } from '@/hooks/hydrated'
 import { cn } from '@/lib/utils'
 import { fmtDate, fmtPct, focusTopic, nf, pf, spanLabel, topicCounts, yearSpan } from '@/stats'
-import { axis } from '@/ui'
+import { axis, labels, yearLabel } from '@/ui'
 
 const OUTCOME_GROUP = (o: number) => (o <= 1 ? 'angenommen' : o === 2 ? 'abgelehnt' : 'ohne Entscheidung')
 const GROUP_COLOR: Record<string, string> = {
@@ -354,15 +354,12 @@ export function PartyPage({ p }: { p: number }) {
 
 function YearBars({ data, k, color }: { data: Record<string, number>[]; k: string; color: string }) {
   return (
-    <ChartContainer config={{ [k]: { label: k } }} className="aspect-auto h-[160px] w-full">
+    <ChartContainer config={labels([k])} className="aspect-auto h-[160px] w-full">
       <BarChart data={data} margin={{ left: 0, right: 4, top: 4 }}>
         <CartesianGrid {...axis.grid} />
         <XAxis dataKey="year" {...axis.x} interval="preserveStartEnd" />
         <YAxis {...axis.y} allowDecimals={false} />
-        <ChartTooltip
-          cursor={{ fill: 'var(--muted)' }}
-          content={<ChartTooltipContent labelFormatter={(_, p) => p[0]?.payload?.year} />}
-        />
+        <ChartTooltip cursor={{ fill: 'var(--muted)' }} content={<ChartTooltipContent labelFormatter={yearLabel} />} />
         <Bar isAnimationActive={false} dataKey={k} fill={color} radius={[4, 4, 0, 0]} />
       </BarChart>
     </ChartContainer>

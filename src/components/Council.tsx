@@ -6,6 +6,7 @@ import {
   RAT_INDEX,
   WP_LABEL,
   WPS,
+  OTHER_PARTY,
   council,
   members,
   partyColor,
@@ -17,6 +18,7 @@ import {
 import { R1, SEAT_R, W, layout } from '@/lib/seats'
 import { cn } from '@/lib/utils'
 import { fmtPct, nf } from '@/stats'
+import { personLink } from '@/ui'
 
 import { Dot, Note, Section } from './Shared'
 
@@ -71,8 +73,7 @@ function SeatMark({ seat, x, y, onHover }: { seat: Seat; x: number; y: number; o
     )
   return (
     <Link
-      to="/mitglied/$slug/"
-      params={{ slug: people[seat.person].slug }}
+      {...personLink(seat.person)}
       aria-label={label}
       className="outline-none [&:focus-visible>circle]:stroke-foreground [&:focus-visible>circle]:stroke-3"
       {...events}
@@ -145,7 +146,7 @@ export function Council() {
                     <td className="py-0.5">
                       <span className="flex items-center gap-2">
                         <Dot color={partyColor(p)} />
-                        {p === 9 ? 'Fraktionslos' : PARTIES[p]}
+                        {p === OTHER_PARTY ? 'Fraktionslos' : PARTIES[p]}
                       </span>
                     </td>
                     <td className="text-right tabular-nums">{n}</td>

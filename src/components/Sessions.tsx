@@ -6,7 +6,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { GREMIUM_NAMES, RAT_INDEX, sessions, speech } from '@/data'
 import type { Filtered } from '@/filters'
 import { fmtDate, fmtDuration, nf } from '@/stats'
-import { axis } from '@/ui'
+import { axis, yearLabel } from '@/ui'
 
 import { Legend, Note, Section, SourceLink } from './Shared'
 
@@ -67,7 +67,7 @@ export function SessionLength({ d }: { d: Filtered }) {
               <ChartTooltip
                 content={
                   <ChartTooltipContent
-                    labelFormatter={(_, p) => p[0]?.payload?.year}
+                    labelFormatter={yearLabel}
                     formatter={(v, name) => (
                       <span className="flex w-full justify-between gap-3">
                         <span className="text-muted-foreground">{name}</span>

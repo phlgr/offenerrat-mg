@@ -5,7 +5,7 @@ import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts'
 
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart'
+import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import {
@@ -24,7 +24,7 @@ import {
 import type { Filtered, Filters } from '@/filters'
 import { cn } from '@/lib/utils'
 import { fmtDate, fmtPct, focusTopic, substantive, topicCounts } from '@/stats'
-import { axis, memberLink, seqCell, seqInk } from '@/ui'
+import { axis, labels, memberLink, seqCell, seqInk, yearLabel } from '@/ui'
 
 import { BarRow, Dot, Legend, Note, SbMark, Section, Segmented, SourceLink } from './Shared'
 
@@ -34,8 +34,6 @@ const toggleTopic = (f: Filters, t: number): Filters => ({
   topics: f.topics.includes(t) ? f.topics.filter(x => x !== t) : [...f.topics, t],
 })
 const partyLegend = MAIN_PARTIES.map(p => [PARTIES[p], partyColor(p)] as [string, string])
-const labels = (keys: string[]): ChartConfig => Object.fromEntries(keys.map(k => [k, { label: k }]))
-const yearLabel = (_: unknown, p: readonly { payload?: { year?: number } }[]) => p[0]?.payload?.year
 const partyConfig = labels(MAIN_PARTIES.map(p => PARTIES[p]))
 
 const topicIdx = TOPICS.map((_, i) => i).filter(substantive)

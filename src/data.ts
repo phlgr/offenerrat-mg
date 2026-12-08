@@ -112,6 +112,7 @@ export const WP_SPAN: Record<string, [string, string]> = Object.fromEntries(
   }),
 )
 
+export const OTHER_PARTY = PARTIES.indexOf('Andere')
 export const MAIN_PARTIES = [0, 1, 2, 3, 4, 5, 6]
 export const partyColor = (p: number) => (MAIN_PARTIES.includes(p) ? `var(--p${p})` : 'var(--p-other)')
 

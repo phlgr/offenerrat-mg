@@ -20,6 +20,7 @@ import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@/components/
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import {
   DISRUPT_TYPES,
+  OTHER_PARTY,
   PARTIES,
   council,
   TOPICS,
@@ -44,11 +45,11 @@ import {
   nf,
   shares,
   spanLabel,
-  substantive,
+  substantiveTotal,
   topicCounts,
   yearSpan,
 } from '@/stats'
-import { axis } from '@/ui'
+import { axis, labels, yearLabel } from '@/ui'
 
 const MIN_FOR_SIMILAR = 25
 const speechCount = members.map(() => 0)
@@ -63,7 +64,7 @@ const profiles = (() => {
     by.set(pi, c)
   }
   return [...by.entries()]
-    .filter(([, c]) => c.reduce((a, v, i) => a + (substantive(i) ? v : 0), 0) >= MIN_FOR_SIMILAR)
+    .filter(([, c]) => substantiveTotal(c) >= MIN_FOR_SIMILAR)
     .map(([pi, c]) => ({ pi, vec: shares(c) }))
 })()
 
@@ -191,9 +192,7 @@ export function MemberPage({ person }: { person: Person }) {
             <span aria-hidden className="size-2 rounded-full bg-emerald-600 dark:bg-emerald-400" />
             Sitzt im aktuellen Rat
             {seat.role !== 'Ratsmitglied' && <> als {seat.role}</>}
-            {seat.party >= 0 && (
-              <> · {seat.party === PARTIES.indexOf('Andere') ? 'fraktionslos' : PARTIES[seat.party]}</>
-            )}
+            {seat.party >= 0 && <> · {seat.party === OTHER_PARTY ? 'fraktionslos' : PARTIES[seat.party]}</>}
           </Link>
         )}
       </PageHero>
@@ -216,7 +215,7 @@ export function MemberPage({ person }: { person: Person }) {
 function Speaking({ person, d }: { person: Person; d: ReturnType<typeof profile> }) {
   const parties = [...new Set(d.byParty.map(b => b.p))]
   const color = partyColor(d.main.p)
-  const substantiveN = d.counts.reduce((a, v, i) => a + (substantive(i) ? v : 0), 0)
+  const substantiveN = substantiveTotal(d.counts)
   return (
     <>
       <Kpis
@@ -248,17 +247,14 @@ function Speaking({ person, d }: { person: Person; d: ReturnType<typeof profile>
           description={`Zahl der Beratungspunkte, zu denen ${person.name} gesprochen hat`}
         >
           {parties.length > 1 && <Legend items={parties.map(p => [PARTIES[p], partyColor(p)])} />}
-          <ChartContainer
-            config={Object.fromEntries(parties.map(p => [PARTIES[p], { label: PARTIES[p] }]))}
-            className="aspect-auto h-[240px] w-full"
-          >
+          <ChartContainer config={labels(parties.map(p => PARTIES[p]))} className="aspect-auto h-[240px] w-full">
             <BarChart data={d.perYear} margin={{ left: 0, right: 4, top: 4 }}>
               <CartesianGrid {...axis.grid} />
               <XAxis dataKey="year" {...axis.x} interval="preserveStartEnd" />
               <YAxis {...axis.y} allowDecimals={false} />
               <ChartTooltip
                 cursor={{ fill: 'var(--muted)' }}
-                content={<ChartTooltipContent labelFormatter={(_, p) => p[0]?.payload?.year} />}
+                content={<ChartTooltipContent labelFormatter={yearLabel} />}
               />
               {parties.map((p, i) => (
                 <Bar
