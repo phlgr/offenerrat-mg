@@ -34,6 +34,7 @@ describe('re', () => {
   test('\\b sees word boundaries around umlauts', () => {
     expect(fullmatch(re('\\bBürger\\b'), 'Bürger')).toBe(true)
     expect(search(re('\\bBürger\\b'), 'Bürgerhaus')).toBeNull()
+    expect(fullmatch(re('\\bÖl\\b'), 'Öl')).toBe(true)
   })
 
   test('\\s matches non-breaking space', () => {
@@ -61,7 +62,7 @@ describe('re functions', () => {
   })
 
   test('sub replaces every match with a literal', () => {
-    expect(sub(re('\\d+'), 'X', 'a1b22c333')).toBe('aXbXcX')
+    expect(sub(re('\\d+'), '$&$&', 'a1b22')).toBe('a$&$&b$&$&')
   })
 
   test('fullmatch requires the whole string to match', () => {
@@ -123,11 +124,12 @@ describe('maxBy', () => {
 describe('Counter', () => {
   test('mostCommon keeps insertion order among equal counts', () => {
     const c = new Counter<string>()
-    for (const ch of 'abracadabra') c.add(ch)
+    for (const ch of 'xabracadabra') c.add(ch)
     expect(c.mostCommon()).toEqual([
       ['a', 5],
       ['b', 2],
       ['r', 2],
+      ['x', 1],
       ['c', 1],
       ['d', 1],
     ])
@@ -136,16 +138,6 @@ describe('Counter', () => {
       ['b', 2],
     ])
     expect(c.top()).toBe('a')
-  })
-
-  test('ties keep insertion order', () => {
-    const c = new Counter<string>()
-    c.add('x')
-    c.add('y')
-    expect(c.mostCommon()).toEqual([
-      ['x', 1],
-      ['y', 1],
-    ])
   })
 })
 
