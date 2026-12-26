@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router'
-import { Fragment } from 'react'
+import { Fragment, memo } from 'react'
 
 import { OTHER_PARTY, PARTIES, council, partyColor, people } from '@/data'
 import { partySwitches } from '@/stats'
@@ -12,7 +12,7 @@ const seatOf = new Map(council.filter(s => s.person !== null).map(s => [s.person
 const years = (from: string, to: string) =>
   from.slice(0, 4) === to.slice(0, 4) ? from.slice(0, 4) : `${from.slice(0, 4)}–${to.slice(0, 4)}`
 
-export function PartySwitches() {
+export const PartySwitches = memo(function PartySwitches() {
   if (!SWITCHES.length) return null
   return (
     <Section
@@ -76,4 +76,4 @@ export function PartySwitches() {
       </Note>
     </Section>
   )
-}
+})
