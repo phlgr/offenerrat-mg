@@ -255,15 +255,34 @@ export class Resolver {
     return ks.length === 1 ? ks[0] : null
   }
 
-  private pools(iso: string): Pool[] {
-    const w = this.wpOf(iso)
+  private bylast = new Map<Pool, Map<string, string[]>>()
+  private near = new Map<string, Pool>()
+
+  /** the people of a pool by folded surname; pools are fixed once the constructor has run */
+  private surnames(pl: Pool): Map<string, string[]> {
+    let m = this.bylast.get(pl)
+    if (!m) {
+      this.bylast.set(pl, (m = new Map()))
+      for (const [k, [, l]] of pl) getOr(m, fold(l), () => []).push(k)
+    }
+    return m
+  }
+
+  private nearPool(w: string): Pool {
+    let near = this.near.get(w)
+    if (near) return near
     const i = WP_ORDER.indexOf(w)
     if (i < 0) throw new Error(`unknown Wahlperiode ${w}`)
-    const near: Pool = new Map()
+    this.near.set(w, (near = new Map()))
     for (const j of [i - 1, i + 1]) {
       if (j >= 0 && j < WP_ORDER.length) for (const [k, v] of this.wp.get(WP_ORDER[j]) ?? []) near.set(k, v)
     }
-    return [this.sess.get(iso) ?? new Map(), this.wp.get(w) ?? new Map(), near]
+    return near
+  }
+
+  private pools(iso: string): Pool[] {
+    const w = this.wpOf(iso)
+    return [this.sess.get(iso) ?? new Map(), this.wp.get(w) ?? new Map(), this.nearPool(w)]
   }
 
   private static firstOk(tok: string, first: Set<string>): boolean {
@@ -328,8 +347,7 @@ export class Resolver {
     let found: [cands: string[], given: string[], pool: Pool] | undefined
     let fallback: [string[], string[], Pool] | undefined
     for (const pl of this.pools(iso)) {
-      const bylast = new Map<string, string[]>()
-      for (const [k, [, l]] of pl) getOr(bylast, fold(l), () => []).push(k)
+      const bylast = this.surnames(pl)
       const hits: [string[], string[]][] = []
       words.slice(0, 4).forEach((w, i) => {
         const double = i + 1 < words.length ? bylast.get(fold(`${w}-${words[i + 1]}`)) : undefined

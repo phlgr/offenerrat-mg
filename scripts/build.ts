@@ -189,13 +189,22 @@ const FACHNAME: [pattern: string, subjects: string[]][] = [
   ],
 ]
 const FACHRX = re(FACHNAME.map(([p]) => `(${p})`).join('|'))
-const RECOMMEND = re(String.raw`([^.:;!?]{0,400}?)\s?(?:empfiehlt|empfehlen|empfeh- len)`, 'i')
+const RECOMMEND = re('empfiehlt|empfehlen|empfeh- len', 'i')
+const SPACE_END = re(String.raw`\s$`)
+const RECOMMEND_CHARS = 400
 
 const matchedAlternative = (m: RegExpExecArray): number => m.findIndex((x, i) => i > 0 && x !== undefined) - 1
 
 function recommendingSubjects(body: string): string[] | null {
+  let prev = 0
   for (const m of finditer(RECOMMEND, body)) {
-    const f = search(FACHRX, m[1].toLowerCase())
+    // up to 400 characters of the same sentence before the verb. Walking back from the verb is linear; one pattern
+    // for both, `([^.:;!?]{0,400}?)\s?(?:empfiehlt|…)`, retries those 400 characters from every position
+    const end = m.index - (m.index > prev && search(SPACE_END, body.slice(m.index - 1, m.index)) ? 1 : 0)
+    let from = end
+    while (from > prev && end - from < RECOMMEND_CHARS && !'.:;!?'.includes(body[from - 1])) from--
+    prev = m.index + m[0].length
+    const f = search(FACHRX, body.slice(from, end).toLowerCase())
     if (f) return FACHNAME[matchedAlternative(f)][1]
   }
   return null
@@ -434,7 +443,35 @@ function partyAt(k: string, iso: string): string | null {
   return before.length ? before[before.length - 1] : tl[0][1]
 }
 
-for (const [iso, raw] of RAW) refs(norm(raw), iso, true)
+// the normalized text and where each page starts in it (pdftotext separates pages with \f). norm() of a page can
+// depend on its neighbours (a hyphenated word, a page number), but never across the middle of a run of six
+// lower-case letters, so the text is normalized once in pieces cut there instead of once per page from the top
+const RUN = re('[a-zäöüß]{6}')
+function lastCut(s: string): number {
+  // the last run is nearly always within the last lines of the page
+  for (const from of [Math.max(0, s.length - 400), 0]) {
+    const m = finditer(RUN, s.slice(from)).at(-1)
+    if (m) return from + m.index + 3
+  }
+  return 0
+}
+function pages(raw: string): { t: string; pstart: number[] } {
+  const pstart = [0]
+  let t = ''
+  let done = 0
+  let cut = 0
+  for (const pg of raw.split('\f').slice(0, -1)) {
+    cut += pg.length + 1
+    const c = done + lastCut(raw.slice(done, cut))
+    t += norm(raw.slice(done, c))
+    done = c
+    pstart.push(t.length + norm(raw.slice(done, cut)).length)
+  }
+  return { t: t + norm(raw.slice(done)), pstart }
+}
+const PAGES = new Map([...RAW].map(([sid, raw]) => [sid, pages(raw)]))
+
+for (const [iso, { t }] of PAGES) refs(t, iso, true)
 R.stats.clear()
 
 type SessionRecord = {
@@ -579,15 +616,8 @@ for (const x of sess) {
   }
   recs.sessions.push(srec)
   if (!prot) continue
-  const t = norm(raw)
+  const { t, pstart } = PAGES.get(iso) as { t: string; pstart: number[] }
   srec.words = split(t).length
-  // pdftotext separates pages with \f
-  const pstart = [0]
-  let cut = 0
-  for (const pg of raw.split('\f').slice(0, -1)) {
-    cut += pg.length + 1
-    pstart.push(norm(raw.slice(0, cut)).length)
-  }
   const page = (pos: number): number => bisectRight(pstart, pos)
   const [attFrom, attTo] = attendance(t)
   const segs = t.split(VOTE)
@@ -600,6 +630,8 @@ for (const x of sess) {
   segoff[0] = Math.max(0, segs[0].length - 3000)
   segs[0] = segs[0].slice(-3000)
   let lasttp: string | null = null
+  // the topic of the previous segment, which the vote opening the next one is about
+  let segtp = ''
   const mins: Minutes = { t, pstart, spk: [], votes: segoff.slice(1).map(off => off - VOTE.length) }
   MINUTES.set(iso, mins)
   for (const [i, seg] of segs.entries()) {
@@ -607,8 +639,7 @@ for (const x of sess) {
       const r = seg.slice(0, 200).toLowerCase()
       const c = outcomeOf(r)
       const prev = segs[i - 1]
-      const title = i > 1 ? prev.slice(0, 200) : prev.slice(-1200)
-      let tp = itemTopic(x.g, title, prev)
+      let tp = segtp
       if (prev.length < 400 && i > 1 && lasttp) tp = lasttp
       lasttp = tp
       recs.votes.push([iso, c, tp])
@@ -636,6 +667,7 @@ for (const x of sess) {
     if (i === segs.length - 1) continue
     const title = i > 0 ? seg.slice(0, 200) : seg.slice(-1200)
     const tp = itemTopic(x.g, title, seg)
+    segtp = tp
     const seen = new Set<string>()
     for (const [pos, k, st] of speaking(seg, refs(seg, iso))) {
       if (k === null || (segoff[i] + pos >= attFrom && segoff[i] + pos < attTo)) continue
