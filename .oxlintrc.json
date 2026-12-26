@@ -96,7 +96,7 @@
       }
     },
     {
-      "files": ["scripts/**", "tests/**"],
+      "files": ["scripts/**", "tests/**", "evals/**"],
       "env": {
         "node": true,
         "browser": false

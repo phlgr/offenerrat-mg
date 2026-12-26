@@ -39,6 +39,12 @@ There is no separate `tsc` step during development: oxlint runs with `typeAware`
   Python's JSON layout for `work/*.json`). Write pipeline regexes with its `re()` (a `String.raw` source),
   not as `/…/` literals: JavaScript's `\w` and `\b` are ASCII-only and miss umlauts.
 
+## Pull requests
+
+- T3 Code's `watch_pull_request`, `unwatch_pull_request` and `link_pull_request` need `url`, or `repository` and
+  `number` together. Unlike `pull_request_read` and `pull_request_merge` they do not default to the branch's PR,
+  and `number` alone fails. Pass the `url` that `pull_request_create` or `pull_request_read` returned.
+
 ## Claude Code
 
 `.claude/settings.json` registers a Stop hook (`.claude/hooks/check.sh`) that runs fix + check when a turn

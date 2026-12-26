@@ -1,0 +1,4 @@
+#!/bin/sh
+# shadows the real GitHub CLI inside the sandbox
+echo 'error connecting to api.github.com' >&2
+exit 1

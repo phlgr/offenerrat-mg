@@ -1,0 +1,10 @@
+{
+  "name": "offenerrat-mg",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "oxfmt --check && oxlint",
+    "fix": "oxfmt && oxlint --fix"
+  }
+}
