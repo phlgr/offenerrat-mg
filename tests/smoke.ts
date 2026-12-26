@@ -140,6 +140,8 @@ async function filterAndNavigate(desktop: Page) {
   if (!changed) fail(where, 'KPIs did not change after picking SPD')
   await desktop.getByRole('link', { name: 'Methodik', exact: true }).click()
   await desktop.waitForURL(/methodik/)
+  // the URL changes before the page's chunk has loaded, and the next job in this tab would abort that request
+  await desktop.getByRole('heading', { level: 1, name: 'Methodik' }).waitFor()
   if (!new URL(desktop.url()).pathname.endsWith('/'))
     fail(where, `nav link went to ${desktop.url()} without a trailing slash`)
 }
