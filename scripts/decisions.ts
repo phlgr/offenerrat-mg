@@ -4,7 +4,7 @@
  */
 export type Decision = {
   /** The result to show; `ris`: the minutes don't settle it, the agenda's result stands; `leaveOut`: not a motion. */
-  result?: 'Vertagt' | 'Sonstiges' | 'Abgelehnt' | 'ris' | 'leaveOut'
+  result?: 'Mehrheitlich' | 'Abgelehnt' | 'Vertagt' | 'Sonstiges' | 'ris' | 'leaveOut'
   /** The page of the minutes, if the motion isn't under the item's heading. */
   page?: number
   /** What the minutes say. */
@@ -19,6 +19,14 @@ const DECISIONS = new Map<string, Decision>([
   [
     '2007-08-22#88_1052 5 SPD',
     { page: 7, why: 'moved in the debate on the motion of the Grüne, whose heading is on page 6, and voted on there' },
+  ],
+  [
+    '2007-10-25#68_1058 5 Grüne',
+    { result: 'ris', why: 'the vote was on the motion of CDU and FDP, debated together with this one' },
+  ],
+  [
+    '2005-02-01#88_686 7 Grüne',
+    { result: 'Sonstiges', why: 'the motion was not voted on; what was adopted is a request for a report' },
   ],
   [
     '2007-03-28#83_924 26 SPD',
@@ -45,6 +53,32 @@ const DECISIONS = new Map<string, Decision>([
   [
     '2015-02-11#68_3117 6 Linke',
     { result: 'ris', why: 'the unanimous vote was on a text introduced as the motion of CDU and SPD' },
+  ],
+  [
+    '2010-02-09#82_1534 20 CDU',
+    { result: 'ris', why: 'the unanimous vote was on a check of the costs before deciding on the motion' },
+  ],
+  // the minutes do settle this one (Einstimmig), but the correction is not approved yet
+  [
+    '2011-04-13#83_1786 28 CDU',
+    { result: 'ris', why: 'adopted unanimously with changes, after an addition of the Linke was rejected' },
+  ],
+  ['2011-12-01#68_1847 6 CDU', { result: 'ris', why: 'the vote was on the motion of SPD, Grüne and FDP' }],
+  [
+    '2012-05-10#125_2123 5.4 CDU',
+    { result: 'ris', why: 'adopted 19:0; the vote after it (8:11) was on another motion of the CDU' },
+  ],
+  [
+    '2013-06-18#82_2341 22 Grüne',
+    { result: 'Abgelehnt', why: 'rejected with 2 to 16 votes; the unanimous vote was on the motion of the SPD' },
+  ],
+  [
+    '2013-11-05#82_2343 28 FWG',
+    { result: 'ris', why: 'the vote was on access to the files; the motion itself was no longer to be voted on' },
+  ],
+  [
+    '2018-11-29#80_4111 11.3 CDU+SPD',
+    { result: 'Mehrheitlich', why: 'its first point was adopted unanimously, the second with 15 to 1 votes' },
   ],
   // the agenda says "Ohne Abstimmung" or "Vom Antragsteller zurückgezogen" here, but the minutes record a vote
   [

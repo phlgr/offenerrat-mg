@@ -58,6 +58,7 @@ export function findHeading(t: string, debate: Letters, from: number, title: str
 }
 
 const HEADING_TEXT = 60
+const ELSEWHERE = re(String.raw`\b[Ss]iehe (?:Protokollierung|Ausführungen|Beratung) `)
 const MOST_JOINT = 6
 /**
  * The section that starts at a heading, given the headings of all items. Items debated together have their headings in
@@ -67,6 +68,9 @@ export function section(t: string, start: number, title: string, headings: reado
   const ends = [...headings, ...finditer(ITEM_HEADING, t).map(m => m.index)]
     .filter(h => h > start + title.length / 2)
     .sort((a, b) => a - b)
+  // "Siehe Protokollierung zu TOP 18": the item was dealt with elsewhere
+  if (ends.length && search(ELSEWHERE, t.slice(start + title.length / 2, ends[0])))
+    return { start, end: ends[0], joint: false }
   let i = 0
   let from = start
   let length = title.length + HEADING_TEXT
@@ -125,7 +129,7 @@ export function voteResult(after: string): Result | null {
   return { result, voted }
 }
 
-const OF = String.raw`(?:Antrag(?:e?s)?|Beschlussentwurf|Beschlussvorschlag|Beschluss)\s+(?:der|des|von)\s+([^.;:]{3,90})`
+const OF = String.raw`(?:\w*[Aa]ntrag(?:e?s)?|Beschlussentwurf|Beschlussvorschlag|Beschluss)\s+(?:der|des|von)\s+([^.;:]{3,90})`
 const ABOUT = re(OF)
 // a vote on the motion of certain Fraktionen: "lässt über den Antrag der … abstimmen", "Abstimmungsergebnis zum
 // Antrag der …:"
@@ -140,7 +144,7 @@ const PROCEDURE = re(
 )
 const PUTTING_OFF = String.raw`(?:Vertagung|Verweisung|Verschiebung)`
 const PUT_OFF = re(
-  String.raw`${PUTTING_OFF}santrag|stimmt der ${PUTTING_OFF}[^.]*\szu\b|(?:über|zur) (?:die )?${PUTTING_OFF}\b`,
+  String.raw`${PUTTING_OFF}santrag|stimmt der ${PUTTING_OFF}[^.]*\szu\b|(?:über|zur) (?:die )?${PUTTING_OFF}\b|\ban (?:den|die) [\w-]+ weiterzuleiten`,
 )
 // "Abstimmungsergebnis: Zu den Punkten 1 und 2: … Zum Punkt 3: …"
 const SEPARATE = re('[Gg]etrennte Abstimmung')

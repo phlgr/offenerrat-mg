@@ -87,6 +87,13 @@ describe('minutesResult finds the vote on the Antrag', () => {
   test('a vote on the text of others settles nothing', () => {
     const text = 'RH Horst stellt den Antrag der CDU vor. Abstimmungsergebnis: einstimmig'
     expect(result(text, ['Linke'])).toBeNull()
+    const joined = 'Sie lässt über den Fraktionsantrag der SPD abstimmen. Abstimmungsergebnis: einstimmig'
+    expect(result(joined, ['CDU'])).toBeNull()
+  })
+  test('passing the Antrag on puts it off', () => {
+    const text =
+      'Der Ausschuss empfiehlt, den Antrag an den Hauptausschuss weiterzuleiten. Abstimmungsergebnis: Einstimmig'
+    expect(result(text, ['FDP'])?.result).toBe('Vertagt')
   })
   test('after several headings the vote must name the Fraktion', () => {
     expect(result('Abstimmungsergebnis: Einstimmiger Beschluss', ['SPD'], true)).toBeNull()
@@ -111,6 +118,12 @@ describe('sections', () => {
     const s = section(t, at ?? 0, 'Radwege an der Hauptstraße; hier: Antrag der SPD', [at ?? 0])
     expect(s?.joint).toBe(false)
     expect(t.slice(s?.start, s?.end)).toEndWith('Einstimmiger Beschluss ')
+  })
+  test('do not take over the next item where the minutes refer elsewhere', () => {
+    const title = 'Fusion der Datenzentralen; hier: Antrag der CDU'
+    const text = `Zu Punkt ${title} Siehe Protokollierung zu TOP 18 Zu Punkt 19. Taxentarif Abstimmungsergebnis: Einstimmig`
+    const s = section(text, text.indexOf('Fusion'), title, [])
+    expect(text.slice(s?.start, s?.end)).toEndWith('TOP 18 ')
   })
   test('need the title in the debate', () => {
     expect(find('Sanierung der Turnhalle am Stadion')).toBeNull()
