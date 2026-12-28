@@ -1,9 +1,9 @@
 [
  {
   "date": "09.12.2026",
-  "start": null,
-  "end": null,
-  "text": "class=\"smc-t-r-l\"> Mi 09.12.2026 Hauptausschuss 17:00 Uhr Rathaus Abtei, Rathausplatz 1, 41061 Mönchengladbach, Ratssaal Abtei, Die Sitzung findet unmittelbar im Anschluss an die Sitzung des Ausschusses für Anregungen und Beschwerden statt. Einladung",
+  "start": "17:20",
+  "end": "18:59",
+  "text": "class=\"smc-t-r-l\"> Mi 09.12.2026 Hauptausschuss 17:20-18:59 Uhr Rathaus Abtei, Rathausplatz 1, 41061 Mönchengladbach, Ratssaal Abtei, Die Sitzung findet unmittelbar im Anschluss an die Sitzung des Ausschusses für Anregungen und Beschwerden statt. Ein",
   "docs": [
    [
     "273973",
@@ -48,6 +48,14 @@
    [
     "271020",
     "Einladung"
+   ],
+   [
+    "271707",
+    ""
+   ],
+   [
+    "271707",
+    "Niederschrift Öffentlich"
    ]
   ],
   "ksinr": "8425",
