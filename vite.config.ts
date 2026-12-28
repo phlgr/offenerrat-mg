@@ -11,7 +11,14 @@ export default defineConfig({
   plugins: [
     tailwindcss(),
     tanstackStart({
-      prerender: { enabled: true, crawlLinks: true, failOnError: true },
+      prerender: {
+        enabled: true,
+        crawlLinks: true,
+        failOnError: true,
+        // A query string is the same page. The crawler also appends a slash to it, and since filters are retained on
+        // every link, following one yields ever longer URLs and the build never ends.
+        filter: page => !page.path.includes('?'),
+      },
     }),
     react(), // must come after tanstackStart()
   ],
