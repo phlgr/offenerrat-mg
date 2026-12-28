@@ -177,7 +177,8 @@ function MultiDropdown({
 }) {
   const shown = value.length === 0 ? all : value.length === 1 ? names[value[0]] : `${value.length} ${plural}`
   return (
-    <DropdownMenu>
+    // modal would block scrolling and hide the rest from screen readers, which restyles the whole page on every open
+    <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
         {/* the accessible name starts with what is visible, so voice control ("click Alle Themen") finds it */}
         <Button
