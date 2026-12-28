@@ -39,6 +39,7 @@ describe('URL filters', () => {
   test('garbage is dropped, not thrown', () => {
     const f = decodeFilters({ von: 'gestern', bis: '20', fraktion: 'spd,nope,SPD', geschlecht: 'x', gremium: '999' })
     expect(f).toEqual({ ...initialFilters, parties: [PARTIES.indexOf('SPD')] })
+    expect(decodeFilters({ von: '20' })).toEqual(initialFilters)
   })
 
   test('an inverted range falls back to the full range', () => {
