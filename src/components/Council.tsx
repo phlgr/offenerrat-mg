@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router'
-import { useState } from 'react'
+import { memo, useState } from 'react'
 
 import {
   PARTIES,
@@ -84,7 +84,7 @@ function SeatMark({ seat, x, y, onHover }: { seat: Seat; x: number; y: number; o
   )
 }
 
-export function Council() {
+export const Council = memo(function Council() {
   const [hover, setHover] = useState<Seat | null>(null)
   if (!seated.length) return null
   return (
@@ -193,4 +193,4 @@ export function Council() {
       </div>
     </Section>
   )
-}
+})

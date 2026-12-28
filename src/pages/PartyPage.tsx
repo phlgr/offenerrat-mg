@@ -1,5 +1,5 @@
 import { Link, useNavigate } from '@tanstack/react-router'
-import { useMemo, useState } from 'react'
+import { memo, useDeferredValue, useMemo, useState } from 'react'
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts'
 
 import { TimeFilter } from '@/components/FilterBar'
@@ -42,105 +42,94 @@ import {
   speech,
   WP_SPAN,
 } from '@/data'
-import { inRange } from '@/filters'
+import { inRange, type TimeRange } from '@/filters'
 import { useDashboardFilters } from '@/hooks/dashboard'
 import { useHydrated, useUrlSearch } from '@/hooks/hydrated'
 import { cn } from '@/lib/utils'
 import { fmtDate, fmtPct, focusTopic, nf, pf, spanLabel, topicCounts, yearSpan } from '@/stats'
 import { axis, labels, yearLabel } from '@/ui'
 
+function partyStats(p: number, range: TimeRange) {
+  const sOk = sessions.map(s => inRange(range, s.date) && partyWps[p].has(s.wp))
+  const allSp = speech.filter(r => sOk[r[0]])
+  const sp = allSp.filter(r => members[r[1]].party === p)
+  const allMo = motions.filter(r => sOk[r[0]])
+  const mo = allMo.filter(r => r[1].includes(p))
+  const di = disrupt.filter(r => sOk[r[0]] && r[3] === p)
+  const span = yearSpan(sp.map(r => r[0]).concat(mo.map(r => r[0])))
+  const years = span ? Array.from({ length: span[1] - span[0] + 1 }, (_, i) => span[0] + i) : []
+  const perYear = new Map(years.map(y => [y, { year: y, Wortmeldungen: 0, Anträge: 0 }]))
+  for (const [s] of sp) perYear.get(sessions[s].year)!.Wortmeldungen++
+  for (const [s] of mo) perYear.get(sessions[s].year)!.Anträge++
+  const partyCounts = topicCounts(sp)
+  const byMember = new Map<number, typeof sp>()
+  for (const r of sp) {
+    const a = byMember.get(r[1]) ?? []
+    a.push(r)
+    byMember.set(r[1], a)
+  }
+  const dis = new Map<number, number>()
+  for (const r of di) if (r[2] >= 0) dis.set(r[2], (dis.get(r[2]) ?? 0) + 1)
+  const people = [...byMember.entries()]
+    .map(([m, rows]) => ({
+      m,
+      n: rows.length,
+      span: yearSpan(rows.map(r => r[0])),
+      focus: focusTopic(topicCounts(rows), partyCounts),
+      dis: dis.get(m) ?? 0,
+      quiet: [] as string[],
+    }))
+    .sort((a, b) => b.n - a.n)
+  const silent = members
+    .map((mem, m) => ({
+      m,
+      n: 0,
+      span: null,
+      focus: null,
+      dis: 0,
+      quiet: mem.party === p ? silentWps[m].filter(w => WP_SPAN[w][0] <= range.to && WP_SPAN[w][1] >= range.from) : [],
+    }))
+    .filter(r => r.quiet.length > 0)
+    .sort((a, b) => members[a.m].name.localeCompare(members[b.m].name, 'de'))
+  const decided = mo.filter(r => r[3] <= 2)
+  const outcome = new Map<string, number>()
+  for (const r of mo) {
+    const g = outcomeGroup(r[3])
+    outcome.set(g, (outcome.get(g) ?? 0) + 1)
+  }
+  const partners = new Map<number, number>()
+  for (const r of mo) for (const q of r[1]) if (q !== p) partners.set(q, (partners.get(q) ?? 0) + 1)
+  const disByType = DISRUPT_TYPES.map((_, i) => di.filter(r => r[1] === i).length)
+  return {
+    sp,
+    allSp,
+    mo,
+    di,
+    span,
+    perYear: [...perYear.values()],
+    people,
+    list: [...people, ...silent],
+    partyCounts,
+    allCounts: topicCounts(allSp),
+    moCounts: topicCounts(mo),
+    allMoCounts: topicCounts(allMo),
+    shareOfCouncil: allSp.length ? sp.length / allSp.length : 0,
+    rate: decided.length ? decided.filter(r => r[3] !== 2).length / decided.length : null,
+    solo: mo.filter(r => r[1].length === 1).length,
+    outcome,
+    partners: [...partners.entries()].sort((a, b) => b[1] - a[1]),
+    disByType,
+    latest: [...mo].sort((a, b) => sessions[b[0]].date.localeCompare(sessions[a[0]].date)).slice(0, 12),
+  }
+}
+
 export function PartyPage({ p }: { p: number }) {
   const [f, setF] = useDashboardFilters()
-  const [metric, setMetric] = useState<'speech' | 'motions'>('speech')
   const color = partyColor(p)
-  const fewest = useUrlSearch('/fraktion/$slug').sortierung === 'wenigste'
-  const hydrated = useHydrated()
-  const navigate = useNavigate({ from: '/fraktion/$slug' })
-  const toggleSort = () =>
-    void navigate({
-      search: prev => ({ ...prev, sortierung: fewest ? undefined : 'wenigste' }),
-      replace: true,
-      resetScroll: false,
-    })
+  const fewest = useDeferredValue(useUrlSearch('/fraktion/$slug').sortierung === 'wenigste')
+  const shown = useDeferredValue(f)
 
-  const d = useMemo(() => {
-    const sOk = sessions.map(s => inRange(f, s.date) && partyWps[p].has(s.wp))
-    const allSp = speech.filter(r => sOk[r[0]])
-    const sp = allSp.filter(r => members[r[1]].party === p)
-    const allMo = motions.filter(r => sOk[r[0]])
-    const mo = allMo.filter(r => r[1].includes(p))
-    const di = disrupt.filter(r => sOk[r[0]] && r[3] === p)
-    const span = yearSpan(sp.map(r => r[0]).concat(mo.map(r => r[0])))
-    const years = span ? Array.from({ length: span[1] - span[0] + 1 }, (_, i) => span[0] + i) : []
-    const perYear = new Map(years.map(y => [y, { year: y, Wortmeldungen: 0, Anträge: 0 }]))
-    for (const [s] of sp) perYear.get(sessions[s].year)!.Wortmeldungen++
-    for (const [s] of mo) perYear.get(sessions[s].year)!.Anträge++
-    const partyCounts = topicCounts(sp)
-    const byMember = new Map<number, typeof sp>()
-    for (const r of sp) {
-      const a = byMember.get(r[1]) ?? []
-      a.push(r)
-      byMember.set(r[1], a)
-    }
-    const dis = new Map<number, number>()
-    for (const r of di) if (r[2] >= 0) dis.set(r[2], (dis.get(r[2]) ?? 0) + 1)
-    const people = [...byMember.entries()]
-      .map(([m, rows]) => ({
-        m,
-        n: rows.length,
-        span: yearSpan(rows.map(r => r[0])),
-        focus: focusTopic(topicCounts(rows), partyCounts),
-        dis: dis.get(m) ?? 0,
-        quiet: [] as string[],
-      }))
-      .sort((a, b) => b.n - a.n)
-    const silent = members
-      .map((mem, m) => ({
-        m,
-        n: 0,
-        span: null,
-        focus: null,
-        dis: 0,
-        quiet: mem.party === p ? silentWps[m].filter(w => WP_SPAN[w][0] <= f.to && WP_SPAN[w][1] >= f.from) : [],
-      }))
-      .filter(r => r.quiet.length > 0)
-      .sort((a, b) => members[a.m].name.localeCompare(members[b.m].name, 'de'))
-    const decided = mo.filter(r => r[3] <= 2)
-    const outcome = new Map<string, number>()
-    for (const r of mo) {
-      const g = outcomeGroup(r[3])
-      outcome.set(g, (outcome.get(g) ?? 0) + 1)
-    }
-    const partners = new Map<number, number>()
-    for (const r of mo) for (const q of r[1]) if (q !== p) partners.set(q, (partners.get(q) ?? 0) + 1)
-    const disByType = DISRUPT_TYPES.map((_, i) => di.filter(r => r[1] === i).length)
-    return {
-      sp,
-      allSp,
-      mo,
-      di,
-      span,
-      perYear: [...perYear.values()],
-      people,
-      list: [...people, ...silent],
-      partyCounts,
-      allCounts: topicCounts(allSp),
-      moCounts: topicCounts(mo),
-      allMoCounts: topicCounts(allMo),
-      shareOfCouncil: allSp.length ? sp.length / allSp.length : 0,
-      rate: decided.length ? decided.filter(r => r[3] !== 2).length / decided.length : null,
-      solo: mo.filter(r => r[1].length === 1).length,
-      outcome,
-      partners: [...partners.entries()].sort((a, b) => b[1] - a[1]),
-      disByType,
-      latest: [...mo].sort((a, b) => sessions[b[0]].date.localeCompare(sessions[a[0]].date)).slice(0, 12),
-    }
-  }, [p, f])
-
-  const list = fewest ? [...d.list].reverse() : d.list
-  const maxPartner = Math.max(1, ...d.partners.map(x => x[1]))
-  const maxDis = Math.max(1, ...d.disByType)
-  const outcomeTotal = [...d.outcome.values()].reduce((a, b) => a + b, 0)
+  const d = useMemo(() => partyStats(p, shown), [p, shown])
 
   return (
     <>
@@ -164,6 +153,38 @@ export function PartyPage({ p }: { p: number }) {
         <p className="text-sm text-muted-foreground">Aktiv in den Protokollen: {spanLabel(d.span)}</p>
       </PageHero>
 
+      <Details p={p} d={d} fewest={fewest} />
+    </>
+  )
+}
+
+// memoized, so that a click on a filter repaints at once and the tables and charts follow in a deferred render
+const Details = memo(function Details({
+  p,
+  d,
+  fewest,
+}: {
+  p: number
+  d: ReturnType<typeof partyStats>
+  fewest: boolean
+}) {
+  const [metric, setMetric] = useState<'speech' | 'motions'>('speech')
+  const color = partyColor(p)
+  const hydrated = useHydrated()
+  const navigate = useNavigate({ from: '/fraktion/$slug' })
+  const toggleSort = () =>
+    void navigate({
+      search: prev => ({ ...prev, sortierung: fewest ? undefined : 'wenigste' }),
+      replace: true,
+      resetScroll: false,
+    })
+  const list = fewest ? [...d.list].reverse() : d.list
+  const maxPartner = Math.max(1, ...d.partners.map(x => x[1]))
+  const maxDis = Math.max(1, ...d.disByType)
+  const outcomeTotal = [...d.outcome.values()].reduce((a, b) => a + b, 0)
+
+  return (
+    <>
       <Kpis
         items={[
           [nf.format(d.sp.length), 'Wortmeldungen'],
@@ -363,7 +384,7 @@ export function PartyPage({ p }: { p: number }) {
       </Grid>
     </>
   )
-}
+})
 
 function YearBars({ data, k, color }: { data: Record<string, number>[]; k: string; color: string }) {
   return (
