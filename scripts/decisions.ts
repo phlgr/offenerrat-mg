@@ -42,6 +42,16 @@ const DECISIONS = new Map<string, Decision>([
       why: 'the item and all its sub-items were moved to the Finanzausschuss when the meeting began',
     },
   ],
+  [
+    '2015-02-11#68_3117 6 Linke',
+    { result: 'ris', why: 'the unanimous vote was on a text introduced as the motion of CDU and SPD' },
+  ],
+  // the agenda says "Ohne Abstimmung" or "Vom Antragsteller zurückgezogen" here, but the minutes record a vote
+  [
+    '2017-12-13#76_3758 5.14.1 FDP',
+    { result: 'Vertagt', why: 'points 1 to 4 were put off to the next round of meetings by a unanimous vote' },
+  ],
+  ['2024-11-21#229_7293 3.3 CDU', { result: 'Abgelehnt', why: 'rejected by majority' }],
 ])
 
 export const decision = (sid: string, item: string, by: readonly string[]): Decision | undefined =>

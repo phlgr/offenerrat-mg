@@ -825,7 +825,8 @@ function resultOf(
         continue
       }
       const title = agendaTitle(it.title, mm)
-      const c = risOutcome(it.beschluss, twin)
+      // only a recorded vote overrides the agenda here, not that the minutes note, withdraw or move an item
+      const c = resultOf(decided, it.beschluss, recorded?.voted ? recorded.result : undefined, twin)
       const tp = twin?.[2] ?? itemTopic(x.g, title, it.title)
       // a twin matched on the date alone may be another Antrag of other Fraktionen: its speaker doesn't count then
       const [page, by] = twin
