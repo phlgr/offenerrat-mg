@@ -2,7 +2,7 @@ import * as React from 'react'
 import * as RechartsPrimitive from 'recharts'
 import type { TooltipValueType } from 'recharts'
 
-import { cn } from '@/lib/utils'
+import { cn, edgeOf } from '@/lib/utils'
 
 // Format: { THEME_NAME: CSS_SELECTOR }
 const THEMES = { light: '', dark: '.dark' } as const
@@ -197,6 +197,7 @@ function ChartTooltipContent({
                             {
                               '--color-bg': indicatorColor,
                               '--color-border': indicatorColor,
+                              boxShadow: `inset 0 0 0 1px ${edgeOf(indicatorColor ?? '')}`,
                             } as React.CSSProperties
                           }
                         />

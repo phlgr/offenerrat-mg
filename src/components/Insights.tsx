@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 
 import { MAIN_PARTIES, PARTIES, TOPICS, partyColor, sessions } from '@/data'
 import type { Filtered, Filters } from '@/filters'
-import { cn } from '@/lib/utils'
+import { cn, edgeOf } from '@/lib/utils'
 import { fmtLift, fmtPct, nf, substantive } from '@/stats'
 import { seqCell, seqInk } from '@/ui'
 
@@ -127,22 +127,32 @@ function Spark({
                   ? 'var(--seq1)'
                   : 'color-mix(in oklab, var(--seq1) 45%, var(--seq0))'
             }
+            stroke={color && edgeOf(color)}
+            vectorEffect="non-scaling-stroke"
           >
             <title>{`${years[j]}: ${fmtPct(v)}${reference?.[j] != null ? ` (Rat gesamt ${fmtPct(reference[j])})` : ''}`}</title>
           </rect>
         ),
       )}
-      {reference && (
-        <path
-          d={reference.map((v, j) => (v === null ? '' : `M${j * bw},${H - (v / max) * H}h${bw}`)).join('')}
-          fill="none"
-          stroke="var(--foreground)"
-          strokeWidth={1.5}
-          strokeLinecap="round"
-          vectorEffect="non-scaling-stroke"
-          pointerEvents="none"
-        />
-      )}
+      {reference &&
+        // the card-colored line underneath keeps the reference visible on a black bar
+        (
+          [
+            ['var(--card)', 4],
+            ['var(--foreground)', 1.5],
+          ] as const
+        ).map(([stroke, width]) => (
+          <path
+            key={stroke}
+            d={reference.map((v, j) => (v === null ? '' : `M${j * bw},${H - (v / max) * H}h${bw}`)).join('')}
+            fill="none"
+            stroke={stroke}
+            strokeWidth={width}
+            strokeLinecap="round"
+            vectorEffect="non-scaling-stroke"
+            pointerEvents="none"
+          />
+        ))}
     </svg>
   )
 }

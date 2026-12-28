@@ -135,14 +135,27 @@
 :root {
   --g0: #5b6b7d;
   --g1: #00a3a3;
-  --p0: #ec4647;
-  --p1: #257de0;
-  --p2: #008a17;
-  --p3: #ee7fac;
-  --p4: #f2a600;
-  --p5: #6a4ce2;
-  --p6: #f47230;
-  --p-other: #9c9c9c;
+  /* Party colors, in the order of PARTIES: German Wikipedia, Vorlage:Wahldiagramm/Partei/DE.
+     -edge outlines a fill that is too pale for the background or close to another party's. */
+  --p0: #e3000f;
+  --p1: #151518;
+  --p2: #409a3c;
+  --p2-edge: #1f5c1d;
+  --p3: #be3075;
+  --p4: #ffed00;
+  --p4-edge: #8a7f00;
+  --p5: #009ee0;
+  --p6: #63b8ff;
+  --p6-edge: #1c6bb0;
+  --p7: #ff820a;
+  --p7-edge: #b35600;
+  --p8: #562883;
+  --p-other: #8f8f8f;
+  --d0: #257de0;
+  --d1: #f47230;
+  --d2: #00b894;
+  --d3: #6a4ce2;
+  --d4: #ec4647;
   --o0: #257de0;
   --o1: #f47230;
   --o2: #00b894;
@@ -154,14 +167,19 @@
 .dark {
   --g0: #8696a8;
   --g1: #2cc7c2;
-  --p0: #eb6263;
-  --p1: #338ced;
-  --p2: #0aac23;
-  --p3: #e24d8b;
-  --p4: #d28e05;
-  --p5: #9887ef;
-  --p6: #e76624;
-  --p-other: #6b6b6b;
+  /* CDU and Volt: their lighter tone in the same Wikipedia table. Parties not listed keep the light value. */
+  --p1: #cccccc;
+  --p2-edge: #a6e0a3;
+  --p4-edge: initial;
+  --p6-edge: #d6ecff;
+  --p7-edge: initial;
+  --p8: #946bbd;
+  --p-other: #858585;
+  --d0: #338ced;
+  --d1: #e76624;
+  --d2: #00a888;
+  --d3: #9887ef;
+  --d4: #eb6263;
   --o0: #338ced;
   --o1: #e76624;
   --o2: #00a888;

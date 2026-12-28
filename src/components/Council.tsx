@@ -16,7 +16,7 @@ import {
   type Seat,
 } from '@/data'
 import { R1, SEAT_R, W, layout } from '@/lib/seats'
-import { cn } from '@/lib/utils'
+import { cn, edgeOf } from '@/lib/utils'
 import { fmtPct, nf } from '@/stats'
 import { personLink } from '@/ui'
 
@@ -48,16 +48,22 @@ function SeatMark({ seat, x, y, onHover }: { seat: Seat; x: number; y: number; o
   const fresh = noSpeechBefore(seat)
   const color = seat.party < 0 ? 'var(--foreground)' : partyColor(seat.party)
   const label = `${seat.name}${seat.party >= 0 ? `, ${PARTIES[seat.party]}` : ''} · ${seat.role}${fresh ? ' · neu' : ''}`
-  const circle = (
-    <circle
-      cx={x}
-      cy={y}
-      r={fresh ? SEAT_R - 1 : SEAT_R}
-      fill={fresh ? 'var(--card)' : color}
-      stroke={color}
-      strokeWidth={fresh ? 2 : 0}
-    />
-  )
+  const edge = edgeOf(color)
+  // the mayor has no party here: a diamond, because the CDU's color is as dark as the foreground
+  const mark =
+    seat.party < 0 ? (
+      <path
+        d={`M${x} ${y - SEAT_R - 2}l${SEAT_R + 2} ${SEAT_R + 2}l${-SEAT_R - 2} ${SEAT_R + 2}l${-SEAT_R - 2} ${-SEAT_R - 2}z`}
+        fill={fresh ? 'var(--card)' : color}
+        stroke={color}
+        strokeWidth={fresh ? 2 : 0}
+      />
+    ) : (
+      <>
+        <circle cx={x} cy={y} r={SEAT_R - 0.5} fill={color} stroke={edge} />
+        {fresh && <circle cx={x} cy={y} r={SEAT_R - 2.5} fill="var(--card)" />}
+      </>
+    )
   const events = {
     onMouseEnter: () => onHover(seat),
     onMouseLeave: () => onHover(null),
@@ -68,18 +74,18 @@ function SeatMark({ seat, x, y, onHover }: { seat: Seat; x: number; y: number; o
     return (
       <g {...events} tabIndex={0} aria-label={label} role="img">
         <title>{label}</title>
-        {circle}
+        {mark}
       </g>
     )
   return (
     <Link
       {...personLink(seat.person)}
       aria-label={label}
-      className="outline-none [&:focus-visible>circle]:stroke-foreground [&:focus-visible>circle]:stroke-3"
+      className="outline-none [&:focus-visible>:nth-child(2)]:stroke-foreground [&:focus-visible>:nth-child(2)]:stroke-3"
       {...events}
     >
       <title>{label}</title>
-      {circle}
+      {mark}
     </Link>
   )
 }
@@ -166,7 +172,7 @@ export const Council = memo(function Council() {
                 <tr>
                   <td className="py-0.5">
                     <span className="flex items-center gap-2">
-                      <Dot color="var(--foreground)" />
+                      <Dot color="var(--foreground)" className="scale-90 rotate-45 rounded-none" />
                       Oberbürgermeister
                     </span>
                   </td>

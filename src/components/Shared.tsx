@@ -7,17 +7,13 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { TableHead } from '@/components/ui/table'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { PARTIES, TOPICS, gremiumOf, partyColor, members, minutesUrl, sessions } from '@/data'
-import { cn } from '@/lib/utils'
+import { cn, filled } from '@/lib/utils'
 import { fmtDate, fmtLift, fmtPct, substantive, substantiveTotal } from '@/stats'
 import { memberLink, partyLink } from '@/ui'
 
 export function Dot({ color, className }: { color: string; className?: string }) {
   return (
-    <i
-      aria-hidden
-      className={cn('inline-block size-2.5 shrink-0 rounded-[3px]', className)}
-      style={{ background: color }}
-    />
+    <i aria-hidden className={cn('inline-block size-2.5 shrink-0 rounded-[3px]', className)} style={filled(color)} />
   )
 }
 
@@ -297,7 +293,7 @@ export function TopicBars({
               <div className="relative h-3 rounded-sm bg-muted">
                 <div
                   className="h-full min-w-0.5 rounded-sm"
-                  style={{ width: `${(r.s / max) * 100}%`, background: color }}
+                  style={{ width: `${(r.s / max) * 100}%`, ...filled(color) }}
                 />
                 {r.r > 0 && (
                   <div
@@ -339,7 +335,7 @@ export function BarRow({
     <div className="grid grid-cols-[minmax(0,8rem)_1fr_auto] items-center gap-2 text-xs sm:grid-cols-[minmax(0,11rem)_1fr_auto]">
       <span className="truncate">{label}</span>
       <div className="flex h-3 gap-0.5" style={{ width: `${Math.max(share * 100, 1)}%` }}>
-        {children ?? <div className="h-full flex-1 rounded-sm" style={{ background: color }} />}
+        {children ?? <div className="h-full flex-1 rounded-sm" style={color ? filled(color) : undefined} />}
       </div>
       <span className="text-muted-foreground tabular-nums">{value}</span>
     </div>
