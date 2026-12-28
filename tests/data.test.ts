@@ -13,6 +13,7 @@ import {
   members,
   motionBy,
   motions,
+  partyColor,
   people,
   sessions,
   silentWps,
@@ -109,4 +110,16 @@ test('every Fraktionsantrag has a slot in antraege.json, most with a title and a
   // most come from the RIS agendas; a drop below these means the agenda pages or the minutes changed format
   expect(antraege.title.filter(Boolean).length / motions.length).toBeGreaterThan(0.95)
   expect(antraege.kvonr.filter(k => k !== null).length / motions.length).toBeGreaterThan(0.85)
+})
+
+test('every party has its own color in index.css, and only „Andere“ shares the neutral one', async () => {
+  const css = await Bun.file(new URL('../src/index.css', import.meta.url)).text()
+  const light = css.slice(css.indexOf(':root {\n  --g0'), css.indexOf('.dark {\n  --g0'))
+  const colors = PARTIES.map((_, p) => {
+    const name = partyColor(p).slice('var('.length, -1)
+    return light.match(new RegExp(`${name}: (#[0-9a-f]{6});`))?.[1]
+  })
+  expect(colors).not.toContain(undefined)
+  expect(new Set(colors).size).toBe(PARTIES.length)
+  expect(PARTIES.filter((_, p) => partyColor(p) === 'var(--p-other)')).toEqual(['Andere'])
 })

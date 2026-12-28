@@ -45,7 +45,7 @@ import {
 import { inRange, type TimeRange } from '@/filters'
 import { useDashboardFilters } from '@/hooks/dashboard'
 import { useHydrated, useUrlSearch } from '@/hooks/hydrated'
-import { cn } from '@/lib/utils'
+import { cn, edgeOf } from '@/lib/utils'
 import { fmtDate, fmtPct, focusTopic, nf, pf, spanLabel, topicCounts, yearSpan } from '@/stats'
 import { axis, labels, yearLabel } from '@/ui'
 
@@ -394,7 +394,7 @@ function YearBars({ data, k, color }: { data: Record<string, number>[]; k: strin
         <XAxis dataKey="year" {...axis.x} interval="preserveStartEnd" />
         <YAxis {...axis.y} allowDecimals={false} />
         <ChartTooltip cursor={{ fill: 'var(--muted)' }} content={<ChartTooltipContent labelFormatter={yearLabel} />} />
-        <Bar isAnimationActive={false} dataKey={k} fill={color} radius={[4, 4, 0, 0]} />
+        <Bar isAnimationActive={false} dataKey={k} fill={color} stroke={edgeOf(color)} radius={[4, 4, 0, 0]} />
       </BarChart>
     </ChartContainer>
   )
