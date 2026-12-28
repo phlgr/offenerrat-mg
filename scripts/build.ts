@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 
+import { type AgendaAntrag, agendaAntrag } from './antrag.ts'
 import { partyOk, smoothSlips, wp, WP_ORDER } from './fraktion.ts'
 import { GREMIEN, RAT } from './gremien.ts'
 import { LEADERS } from './leaders.ts'
@@ -663,11 +664,10 @@ recs.motions = dedupe(recs.motions, m => JSON.stringify([m[0], m[4], m[1]]))
 // official title of the agenda item, its Vorlage and the "Beschluss" the RIS records. The Antrag found in the
 // minutes for the same Antrag (same date and Fraktionen) still gives the topic, the PDF page and, where the
 // RIS has no Beschluss, the result. Sessions without an agenda keep the Anträge found in the minutes.
-const AGENDA_ANTRAG = re(String.raw`(?:Fraktions)?[Aa]ntrag (?:der|des|von) ([^;:]{3,90}?) vom (\d\d?\.\d\d?\.\d{4})`)
 const AGENDA_LEAD = re(String.raw`^[\s;,:–)-]+`)
-function agendaTitle(title: string, m: RegExpExecArray): string {
+function agendaTitle(title: string, m: AgendaAntrag): string {
   const before = sub(ITEM_TAIL, '', title.slice(0, m.index)).trim()
-  const after = sub(AGENDA_LEAD, '', title.slice(m.index + m[0].length)).trim()
+  const after = sub(AGENDA_LEAD, '', title.slice(m.index + m.length)).trim()
   return before.length >= 4 ? before : after.length >= 4 ? after : title
 }
 // where the minutes deal with an agenda item: the last place its title appears (the first is usually the table of
@@ -681,6 +681,7 @@ function placeInMinutes(sid: string, title: string, ps: string[]): [page: number
 // tolerates dates with and without leading zeros (1.6.2026 and 01.06.2026)
 const dmy = (d: string) => d.split('.').map(Number).join('.')
 const sameDate = (a: string, b: string) => dmy(a) === dmy(b)
+const sameDay = (a: string, b: string) => sameDate(a.slice(0, a.lastIndexOf('.')), b.slice(0, b.lastIndexOf('.')))
 // the RIS records a Beschluss in a fixed vocabulary ("Mit Stimmenmehrheit abgelehnt", "Einstimmiger Beschluss", "Vom
 // Antragsteller zurückgezogen", "An den Rat verwiesen" …). Where it doesn't say how the vote went ("Siehe
 // Niederschrift", "Getrennte Abstimmung", no Beschluss yet), the Antrag found in the minutes decides.
@@ -713,15 +714,25 @@ function risOutcome(beschluss: string | null, twin: Motion | undefined): string 
     if (!items.length) continue
     covered.add(x.sid)
     const pool = [...(fromMinutes.get(x.sid) ?? [])]
-    for (const it of items) {
-      const mm = search(AGENDA_ANTRAG, it.title)
-      if (!mm) continue
-      const ps = parties(mm[1])
-      if (!ps.length) continue
+    const found = items.flatMap(it => {
+      const mm = agendaAntrag(it.title, x.iso)
+      const ps = mm ? parties(mm.by) : []
+      return mm && ps.length ? [{ it, mm, ps }] : []
+    })
+    // Anträge with the usual date choose their twin first. The others only take one of the same Fraktionen: their
+    // date is less certain, and a twin taken from another Antrag would drop out of the data
+    const twins = new Map<AgendaItem, Motion>()
+    for (const { it, mm, ps } of [...found.filter(f => f.mm.usual), ...found.filter(f => !f.mm.usual)]) {
       const key = JSON.stringify(ps)
-      const exact = pool.findIndex(m => sameDate(m[4], mm[2]) && JSON.stringify(m[1]) === key)
-      const k = exact >= 0 ? exact : pool.findIndex(m => sameDate(m[4], mm[2]))
-      const twin = k >= 0 ? pool.splice(k, 1)[0] : undefined
+      const find = (same: (a: string, b: string) => boolean, anyone = false) =>
+        pool.findIndex(m => same(m[4], mm.date) && (anyone || JSON.stringify(m[1]) === key))
+      let k = find(sameDate)
+      if (k < 0 && mm.usual) k = find(sameDate, true)
+      if (k < 0 && mm.yearInferred) k = find(sameDay)
+      if (k >= 0) twins.set(it, pool.splice(k, 1)[0])
+    }
+    for (const { it, mm, ps } of found) {
+      const twin = twins.get(it)
       const title = agendaTitle(it.title, mm)
       const c = risOutcome(it.beschluss, twin)
       const tp = twin?.[2] ?? itemTopic(x.g, title, it.title)
@@ -729,7 +740,7 @@ function risOutcome(beschluss: string | null, twin: Motion | undefined): string 
       const [page, by] = twin
         ? [twin[6], twin[9] && ps.includes(twin[9][1]) ? twin[9] : null]
         : placeInMinutes(x.sid, it.title, ps)
-      official.push([x.sid, ps, tp, c, mm[2], title, page, it.vorlage, it.kvonr, by])
+      official.push([x.sid, ps, tp, c, mm.date, title, page, it.vorlage, it.kvonr, by])
     }
     // Anträge in the minutes without an agenda item of their own (Änderungsanträge, Tischvorlagen, Anträge
     // filed under a Verwaltungsvorlage) stay as the minutes have them
