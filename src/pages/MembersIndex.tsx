@@ -235,7 +235,7 @@ export function MembersIndex() {
 
       <Section
         title="Personen"
-        description={`${rows.length} Personen in Rat oder Ausschüssen, ${shown.wps.length ? `Wahlperiode ${shown.wps.join(', ')}` : '2003–2026'}: alle mit mindestens einer Wortmeldung und Ratsmitglieder ohne Wortmeldung. sB steht für sachkundige Bürgerin oder sachkundiger Bürger. Der Schwerpunkt ist das Thema, das bei der Person häufiger vorkommt als bei allen zusammen`}
+        description={`${rows.length} Personen in Rat oder Ausschüssen, ${shown.wps.length ? `Wahlperiode ${shown.wps.join(', ')}` : '2003–2026'}: alle mit mindestens einer erfassten Wortmeldung und Ratsmitglieder ohne erfasste Wortmeldung. sB steht für sachkundige Bürgerin oder sachkundiger Bürger. Der Schwerpunkt ist das Thema, das bei der Person häufiger vorkommt als bei allen zusammen`}
       >
         <div className="mb-3 flex flex-wrap items-center gap-3">
           <div className="relative w-full sm:w-64">

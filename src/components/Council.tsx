@@ -191,7 +191,7 @@ export const Council = memo(function Council() {
             <i aria-hidden className="inline-block size-2.5 shrink-0 rounded-full border-2 border-muted-foreground" />
             <span>
               Hohl: <b className="text-foreground">{nf.format(newcomers)}</b> von {votes} hatten vor dieser Wahlperiode
-              keine Wortmeldung in Rat oder Ausschüssen, sind also neu oder waren bisher still.
+              keine erfasste Wortmeldung in Rat oder Ausschüssen.
             </span>
           </Note>
           <Note>Der Oberbürgermeister (Mitte) stimmt im Rat mit, die Bürgermeister sitzen in ihren Fraktionen.</Note>

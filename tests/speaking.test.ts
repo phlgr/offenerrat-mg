@@ -189,3 +189,49 @@ test('silent gives the reason per person', () => {
     'teller',
   ])
 })
+
+// here the marks carry the person's name, as build.ts resolves it from the attendance list
+const named = (seg: string, at: string, k: string) => {
+  const pos = seg.indexOf(at)
+  return speaking(seg, [[pos, k, null, pos + at.length]])
+}
+
+test('somebody sworn in or leaving still speaks if a list of speakers names them', () => {
+  const baus =
+    'Ratsherr Baus wird verpflichtet: „Ich verpflichte mich“. Bei der anschließenden Diskussion an der sich die Ratsherren Heynckes, Dr. Brenner und Baus sowie Herr Prof. Dr. Schitthelm beteiligen, wird der Vorschlag kritisiert.'
+  expect(named(baus, 'Ratsherr Baus', 'Ralph Baus')[0]?.[0]).toBe(baus.indexOf('Baus sowie'))
+  const grimpe =
+    'Er verpflichtet die sachkundige Bürgerin Gudrun Grimpe-Christen nach folgender Formel: „Ich verpflichte mich“. An der anschließenden Diskussion beteiligen sich Beigeordneter Dr. Fischer, BM Elsen, BM Schroeren, sB’in Grimpel-Christen und Herr Dr. Hoeps Es werden folgende Anträge gestellt'
+  expect(named(grimpe, 'sachkundige Bürgerin Gudrun Grimpe-Christen', 'Gudrun Grimpe-Christen')).toHaveLength(1)
+  const stevens =
+    'Es folgen Wortmeldungen von Herrn Dr. Brenner, Herrn Krichel-Mäurer, Ratsherrn Stevens und Frau Räder. Herr Dedden verlässt die Sitzung um 18.39 Uhr. Ratsherr Stevens verlässt die Sitzung um 18.52 Uhr.'
+  expect(named(stevens, 'Ratsherr Stevens', 'Friedhelm Stevens')).toHaveLength(1)
+})
+
+test('a list of speakers restores nobody it does not name', () => {
+  const list = 'Es folgen Wortmeldungen von Herrn Dr. Brenner, Herrn Stevens und Frau Räder. '
+  // "Herrn Stevens" may be somebody else of that name
+  expect(named(`${list}Ratsherr Stevens verlässt die Sitzung.`, 'Ratsherr Stevens', 'Friedhelm Stevens')).toEqual([])
+  expect(named(`${list}Ratsherr Baus verlässt die Sitzung.`, 'Ratsherr Baus', 'Ralph Baus')).toEqual([])
+})
+
+test('13.04.2011: a precautionary bias followed by a remark is a speech, the bias alone is not', () => {
+  expect(
+    speakers(
+      'zu TOP 6 erklären sich für befangen: «RH Beine, SPD,» (tätig im Aufsichtsrat der Biosolargenossenschaft GmbH) «RH Hendricks, CDU,» (organschaftlich tätig bei einem der Gründungsmitglieder) «RH Sasserath, Grüne,» (vorsorglich) Er bezieht sich auf seine Ausführungen im Hauptausschuss «RF Brombeis, Grüne,» (vorsorglich) zu TOP 13 ',
+    ),
+  ).toEqual(['RH Sasserath, Grüne,'])
+})
+
+test.each([
+  [
+    '07.02.2007',
+    'An der Beschlussfassung nehmen nicht teil: Die Sitzungsleitung wird in Vertretung RH/Bürgermeister Schroeren übernehmen. «RH Paulus zu TOP» 18 weil er als Geschäftsführer eines Bewerbers aktiv am Ausschreibungsverfahren teilgenommen hat. «RF Yüksel zu TOP» 17 und 18, weil Sie dem Kreisvorstand angehört.',
+  ],
+  [
+    '01.10.2014',
+    'Bezüglich möglicher Befangenheiten teilt Oberbürgermeister Reiners mit, dass «RH Fegers (SPD)» in der Hauptausschusssitzung zum Tagesordnungspunkt 25 an Beratung und Beschlussfassung nicht teilgenommen habe.',
+  ],
+])('%s: announcing that one takes no part is not a speech', (_, text) => {
+  expect(speakers(text)).toEqual([])
+})

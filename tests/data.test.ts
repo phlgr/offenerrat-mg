@@ -21,6 +21,7 @@ import {
   votes,
 } from '@/data'
 import antraege from '@/data/antraege.json'
+import { memberMeta, noSpeechNote } from '@/meta'
 
 const inRange = (i: number, n: number) => Number.isInteger(i) && i >= 0 && i < n
 const badRows = <T>(rows: T[], ok: (r: T) => boolean) => rows.filter(r => !ok(r)).slice(0, 3)
@@ -122,4 +123,39 @@ test('every party has its own color in index.css, and only „Andere“ shares t
   expect(colors).not.toContain(undefined)
   expect(new Set(colors).size).toBe(PARTIES.length)
   expect(PARTIES.filter((_, p) => partyColor(p) === 'var(--p-other)')).toEqual(['Andere'])
+})
+
+const leaderOf = (date: string, title: string) => {
+  const i = motions.findIndex(([s], n) => sessions[s].date === date && antraege.title[n]?.startsWith(title))
+  expect(i).toBeGreaterThanOrEqual(0)
+  const by = motionBy[i]
+  return by === null || by < 0 ? null : members[by].name
+}
+
+test('motions placed in the table of contents have the leader their own agenda item names, or none', () => {
+  expect(leaderOf('2012-12-19', 'Kündigung Entsorgungsvertrag')).toBe('Anno Jansen-Winkeln')
+  expect(leaderOf('2012-12-19', 'Kostentransparenz bei Beschlüssen')).toBe('Karl Sasserath')
+  expect(leaderOf('2006-04-05', 'Resolution zum Kinder- und Jugendförderungsgesetz')).toBeNull()
+})
+
+test('Elke Hermanns belongs to the CDU: "RF Hermanns, über den Antrag der SPD-Fraktion" names no Fraktion of hers', () => {
+  expect(members.filter(m => m.name === 'Elke Hermanns').map(m => PARTIES[m.party])).toEqual(['CDU'])
+})
+
+const spoke = (date: string, name: string) =>
+  speech.some(([s, m]) => sessions[s].date === date && members[m].name === name)
+
+test('four speeches lost to a mention as sworn in, leaving or biased are counted', () => {
+  expect(spoke('2018-04-25', 'Ralph Baus')).toBe(true)
+  expect(spoke('2015-03-26', 'Gudrun Grimpe-Christen')).toBe(true)
+  expect(spoke('2012-09-11', 'Friedhelm Stevens')).toBe(true)
+  expect(spoke('2011-04-13', 'Karl Sasserath')).toBe(true)
+})
+
+test('a member without a recorded speech is not said to have never spoken', () => {
+  const person = people.find(p => p.name === 'Udo Blank')
+  const note = noSpeechNote('Udo Blank', ['VII', 'VIII'])
+  expect(note).toContain('keine Wortmeldung von Udo Blank erfasst')
+  expect(note).toContain('nach der letzten Abstimmung')
+  expect(person && JSON.stringify(memberMeta(person))).toContain('ohne erfasste Wortmeldung')
 })

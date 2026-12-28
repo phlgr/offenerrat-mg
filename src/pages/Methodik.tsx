@@ -219,9 +219,9 @@ export function Methodik() {
               <b>„Abstimmungsergebnis“</b>. Die Auswertung teilt den Text an jeder dieser Stellen; jeder Abschnitt davor
               gilt als ein Beratungspunkt. Ein Beratungspunkt ist also ein Textabschnitt, nicht unbedingt ein
               Tagesordnungspunkt: Punkte mit mehreren Abstimmungen zerfallen, Punkte ohne Abstimmung verschmelzen mit
-              dem folgenden. Text nach dem letzten Abstimmungsergebnis bleibt unberücksichtigt.{' '}
-              {nf.format(minutesNoVote)} Sitzungen mit Protokoll haben kein erkanntes Abstimmungsergebnis,{' '}
-              {nf.format(minutesNoSpeech)} keine Wortmeldung.
+              dem folgenden. Text nach dem letzten Abstimmungsergebnis bleibt unberücksichtigt, auch wenn dort jemand
+              spricht, etwa unter „Anfragen und Mitteilungen“. {nf.format(minutesNoVote)} Sitzungen mit Protokoll haben
+              kein erkanntes Abstimmungsergebnis, {nf.format(minutesNoSpeech)} keine Wortmeldung.
             </p>
           </Part>
 
@@ -291,7 +291,7 @@ export function Methodik() {
               nicht mit, nur Ratsmitglieder und {nf.format(sbCount)} sachkundige Bürger*innen.
             </p>
             <p>
-              Ratsmitglieder, die nie zu Wort kommen, erscheinen trotzdem mit eigener Seite: Sie stehen auf den
+              Ratsmitglieder ohne erfasste Wortmeldung erscheinen trotzdem mit eigener Seite: Sie stehen auf den
               Anwesenheitslisten der Ratssitzungen, ihre Fraktion ergibt sich wie unten aus den Protokollen der
               jeweiligen Wahlperiode, zuletzt aus der Mitgliederliste im RIS. Ohne bekannte Fraktion fehlen sie, das
               betrifft vor allem die frühen Niederschriften.

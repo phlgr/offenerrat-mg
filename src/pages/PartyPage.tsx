@@ -233,7 +233,7 @@ const Details = memo(function Details({
 
       <Section
         title="Mitglieder"
-        description={`Alle Mitglieder mit Wortmeldung für die Fraktion ${PARTIES[p]} in Rat oder Ausschüssen, danach Ratsmitglieder ohne Wortmeldung (sB: sachkundige Bürgerin oder sachkundiger Bürger). Schwerpunkt = Thema, das bei der Person deutlich häufiger vorkommt als in der Fraktion. Klick öffnet das Profil`}
+        description={`Alle Mitglieder mit erfasster Wortmeldung für die Fraktion ${PARTIES[p]} in Rat oder Ausschüssen, danach Ratsmitglieder ohne erfasste Wortmeldung (sB: sachkundige Bürgerin oder sachkundiger Bürger). Schwerpunkt = Thema, das bei der Person deutlich häufiger vorkommt als in der Fraktion. Klick öffnet das Profil`}
       >
         <Table>
           <TableHeader>

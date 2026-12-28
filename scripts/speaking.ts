@@ -1,4 +1,4 @@
-import { finditer, fullmatch, match, re, search, sub } from './lib/py.ts'
+import { finditer, fullmatch, match, ratio, re, search, split, sub } from './lib/py.ts'
 
 /** a person named in the minutes: [position, person, Fraktion given with the name, end] */
 export type Ref = [pos: number, k: string | null, stated: string | null, end: number]
@@ -66,8 +66,10 @@ const COMPANY = re(String.raw`^(?:(?:,|und|sowie)\s+(?:die\s+)?(?:Herrn?|Frau|R[
 const TURNED = re(
   String.raw`\b(?!benennt|bestellt|bleibt|beschließt|wählt|entsendet|bestimmt|vertritt|verpflichtet|${NO_VERB})[a-zäöüß]{3,}t\s+(?:sich\s+)?(?:(?:der|die)\s+)?(?:\w*[Vv]orsitzende,?\s+)?$`,
 )
-// "gratuliert RF A. Sie bedankt sich"
-const THANKS = re(String.raw`^[^.]{0,80}\.\s+(?:Sie|Er)\s+bedankt\s+sich\b`)
+// "gratuliert RF A. Sie bedankt sich", "RH A (vorsorglich) Er bezieht sich auf seine Ausführungen"
+const OWN_SENTENCE = re(
+  String.raw`^[^.]{0,80}\.\s+(?:Sie|Er)\s+bedankt\s+sich\b|^\w+\)\s+(?:Sie|Er)\s+bezieht\s+sich\s+auf\s+(?:seine|ihre)\s+Ausführungen\b`,
+)
 // "die Frage von RH A", "auf Antrag des RH A", "nach Diskussion unter Beteiligung von RH A"
 const SAID_BY = re(
   String.raw`(?:[Ff]ragen?|[Aa]ntr[aä]ge?s?|[Aa]nregung(?:en)?|[Ww]unsch|[Hh]inweise?s?|[Vv]orwurf|[Bb]itte|[Bb]eitr[aäe]\w*|(?:Ä|[Aa]n|ä)(?:ußerung|merkung)(?:en)?|[Aa]ussagen?|[Aa]usführungen|Einw[aä]nd\w*|Vortrag|Stellungnahmen?|Erklärung(?:en)?|Bemerkung(?:en)?|Beteiligung|Teilnahme|Kritik|Einlassung(?:en)?|Zwischenruf|Gegenrede|[Hh]aushaltsrede)\s+(?:von|des|der|durch)\s+(?:(?:Herrn|Frau)\s+)?(?:\w*[Vv]orsitzenden,?\s+)?$|\bHinweis\s+kam\s+[^.]{0,60}\bvon\s+$|\bAntrag,\s+den\s+$`,
@@ -81,7 +83,7 @@ function speaks(seg: string, pos: number, end: number): boolean {
     search(VERB, after) ||
     search(VERB, sub(COMPANY, '', after)) ||
     search(QUOTE, afterParty(seg.slice(end, end + 200))) ||
-    search(THANKS, after) ||
+    search(OWN_SENTENCE, after) ||
     search(TURNED, before) ||
     search(SAID_BY, before) ||
     search(CHAIRS, before)
@@ -271,9 +273,47 @@ export function silent(seg: string, rs: Ref[]): (Silent | null)[] {
   return why
 }
 
-/** the people among refList who speak in seg; those only proposed, elected, named or listed are left out */
+// "An der Diskussion beteiligen sich BM A, sB'in B und Herr Dr. C", "Es folgen Wortmeldungen von Herrn A, Ratsherrn B und
+// Frau C.", "Bei der Diskussion, an der sich die Ratsherren A, Dr. B und C beteiligen": sentences naming speakers, some
+// without a title the Resolver knows
+const IN_SENTENCE = String.raw`(?:\b(?:Dr|Prof|Ltd|Techn|Beig|stellv|Rh|Rf|Bgm)\.|[^.])`
+const SPEAKER_LIST = re(
+  String.raw`(?:\b(?:Wortmeldung(?:en)?|(?:Wort|Rede)beitr[aä]ge?)\s+(?:von|durch)|\b(?:Diskussion|Aussprache)\s+beteilig(?:en|ten)\s+sich)\s+(${IN_SENTENCE}{3,400})|\b(?:Diskussion|Aussprache),?\s+an\s+der\s+sich\s+(${IN_SENTENCE}{3,400}?)\s+beteilig`,
+)
+const LISTED = re(String.raw`(?:\b(?:Herrn?|Frau)\s+)?(?:\bDr\.\s+)?\b[A-ZÄÖÜ][\wäöüßé-]+`)
+const CIVIL = re(String.raw`^(?:Herrn?|Frau)\s`)
+// minutes misspell names: "Grimpel-Christen" for Grimpe-Christen
+const SAME_NAME = 0.9
+
+/** where seg names k (first and last name) on a list of speakers by last name, or -1 */
+function listedSpeaker(seg: string, k: string): number {
+  const last = split(k).at(-1) ?? k
+  for (const m of finditer(SPEAKER_LIST, seg)) {
+    const list = m[1] ?? m[2]
+    const from = m.index + m[0].indexOf(list)
+    for (const n of finditer(LISTED, list)) {
+      // "Herr A" may be somebody of the same name from the administration
+      if (!search(CIVIL, n[0]) && ratio(split(n[0]).at(-1) ?? '', last) >= SAME_NAME) return from + n.index
+    }
+  }
+  return -1
+}
+
+/**
+ * the people among refList who speak in seg, sorted by position; those only proposed, elected, named or listed are left
+ * out, unless seg also names them on a list of speakers
+ */
 export function speaking(seg: string, refList: Ref[]): Ref[] {
   const rs = [...refList].sort((a, b) => a[0] - b[0])
   const why = silent(seg, rs)
-  return rs.filter((_, x) => !why[x])
+  const out = rs.filter((_, x) => !why[x])
+  const speak = new Set(out.map(r => r[1]))
+  for (const [x, [, k, stated]] of rs.entries()) {
+    if (!k || speak.has(k) || why[x] !== 'done') continue
+    const at = listedSpeaker(seg, k)
+    if (at < 0) continue
+    speak.add(k)
+    out.push([at, k, stated, at])
+  }
+  return out.sort((a, b) => a[0] - b[0])
 }

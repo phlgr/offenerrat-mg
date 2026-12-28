@@ -2,6 +2,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 
 import { partyOk, smoothSlips, wp, WP_ORDER } from './fraktion.ts'
 import { GREMIEN, RAT } from './gremien.ts'
+import { LEADERS } from './leaders.ts'
 import {
   bisectRight,
   count,
@@ -267,6 +268,8 @@ function currentParty(k: string): string | null {
 const PTXT = re(
   String.raw`\s*[\(,]\s*(?!(?:sB|SB|RH|RF|Rh\.|Rf\.|Ratsherr|Ratsfrau|Herr|Frau|Bürgermeister|Oberbürgermeister|Stadt|Beigeordnete)\b)([^(),;:]{2,45})[),]`,
 )
+// "lässt RF A, über den Antrag der SPD-Fraktion, …, abstimmen": that Fraktion is not RF A's
+const MOTION_OF = re(String.raw`\bAntr[aä]g`)
 const SEATHEAD = re(
   String.raw`(?:Mitglied\w*|Stellvertret\w*|Stellv\.|Fraktion|\d+\.)\s*\(?\s*([A-ZÄÖÜ][\w/ .\-]{1,40}?)\s*\)?\s*:?\s+(?=(?:RH|RF|sB|SB|Ratsherr|Ratsfrau|Herr|Frau|[A-ZÄÖÜ]))`,
 )
@@ -301,6 +304,7 @@ function refs(seg: string, iso: string, learn = false): Ref[] {
     const cand = pm ? [pm[1]] : []
     if (consumed.includes(',')) cand.push(consumed.slice(consumed.indexOf(',') + 1))
     for (const c of cand) {
+      if (search(MOTION_OF, c)) continue
       const ps = parties(c)
       if (ps.length === 1) {
         stated = ps[0]
@@ -741,6 +745,10 @@ function risOutcome(beschluss: string | null, twin: Motion | undefined): string 
   console.log(
     `motions: ${recs.motions.length} (was ${before}), ${agenda} from ${covered.size} agendas, ${leftover.length} more from their minutes, ${recs.motions.length - agenda - leftover.length} from sessions without an agenda`,
   )
+}
+for (const m of recs.motions) {
+  const fixed = LEADERS.find(([sid, date, title]) => m[0] === sid && m[4] === date && m[5]?.startsWith(title))
+  if (fixed) m[9] = fixed[3]
 }
 recs.disrupt = dedupe(recs.disrupt, r => (r[2] ? JSON.stringify([r[0], r[1], r[2]]) : r))
 
