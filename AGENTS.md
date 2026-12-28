@@ -64,3 +64,9 @@ rsync -a --prune-empty-dirs --include='*/' --include='/*/pdfs/**' --include='/*/
 
 This leaves the checked-in `sessions.json` and `members.json` alone. After fetching new minutes in a worktree,
 copy them back the same way (swap source and target) so the main checkout stays complete.
+
+## Automatic import
+
+`.github/workflows/data-import.yml` runs the pipeline weekly once it is set up (README.md, "Automatischer Import").
+`scripts/guard.ts` holds back data that lost something compared with the committed `work/records.json`. A PR that changes
+pipeline rules must therefore include the regenerated data, or the next import is held.

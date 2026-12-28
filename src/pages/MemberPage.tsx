@@ -3,6 +3,7 @@ import { ArrowRight } from 'lucide-react'
 import { Fragment, useMemo } from 'react'
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts'
 
+import { PartyBar } from '@/components/PartyBar'
 import {
   Grid,
   Kpis,
@@ -271,8 +272,7 @@ function Speaking({ person, d }: { person: Person; d: ReturnType<typeof profile>
                   dataKey={PARTIES[p]}
                   stackId="a"
                   fill={partyColor(p)}
-                  stroke="var(--card)"
-                  strokeWidth={1}
+                  shape={PartyBar}
                   radius={i === parties.length - 1 ? [4, 4, 0, 0] : 0}
                 />
               ))}

@@ -3,6 +3,7 @@ import { ChevronDown, Info } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts'
 
+import { PartyBar } from '@/components/PartyBar'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart'
@@ -22,7 +23,7 @@ import {
   sessions,
 } from '@/data'
 import type { Filtered, Filters } from '@/filters'
-import { cn } from '@/lib/utils'
+import { cn, filled } from '@/lib/utils'
 import { fmtDate, fmtPct, focusTopic, substantive, topicCounts } from '@/stats'
 import { axis, labels, memberLink, seqCell, seqInk, yearLabel } from '@/ui'
 
@@ -71,8 +72,7 @@ export function SpeechTimeline({ d }: { d: Filtered }) {
               dataKey={PARTIES[p]}
               stackId="a"
               fill={partyColor(p)}
-              stroke="var(--card)"
-              strokeWidth={1}
+              shape={PartyBar}
               radius={i === MAIN_PARTIES.length - 1 ? [4, 4, 0, 0] : 0}
             />
           ))}
@@ -192,7 +192,7 @@ export function Disruptions({ d, set, f }: { d: Filtered; f: Filters; set: SetF 
   const attributed = d.di.filter(r => r[3] >= 0)
   const total = (p: number) => byParty[p].reduce((a, b) => a + b, 0)
   const max = Math.max(1, ...MAIN_PARTIES.map(total))
-  const colors = ['var(--o0)', 'var(--o1)', 'var(--o2)', 'var(--p5)', 'var(--p0)']
+  const colors = DISRUPT_TYPES.map((_, i) => `var(--d${i})`)
   const rows = MAIN_PARTIES.filter(p => total(p) > 0).sort((a, b) => total(b) - total(a))
   return (
     <Section
@@ -508,7 +508,7 @@ export function MotionSuccess({ d }: { d: Filtered }) {
                 <div className="flex items-center gap-1.5">
                   <div
                     className="h-2.5 min-w-1 rounded-sm"
-                    style={{ width: `${(s.n / maxN) * 100}%`, background: partyColor(s.p) }}
+                    style={{ width: `${(s.n / maxN) * 100}%`, ...filled(partyColor(s.p)) }}
                   />
                   <span className="text-xs text-muted-foreground tabular-nums">{s.n}</span>
                 </div>

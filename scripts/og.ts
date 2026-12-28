@@ -7,11 +7,20 @@ import { PARTIES, members, sessions, speech } from '../src/data.ts'
 
 const ROOT = path.resolve(import.meta.dirname, '..')
 
-const COLORS = ['#ec4647', '#257de0', '#008a17', '#ee7fac', '#f2a600', '#6a4ce2', '#f47230', '#9ca3af']
+const css = readFileSync(path.join(ROOT, 'src/index.css'), 'utf8')
+const cssColor = (name: string) => css.match(new RegExp(`--${name}: (#[0-9a-f]{6});`))?.[1] // the light theme comes first
+const NAMES = [0, 1, 2, 3, 4, 5, 6].map(p => `p${p}`).concat('p-other')
+const COLORS = NAMES.map(n => cssColor(n) ?? '')
+const EDGES = NAMES.map(n => cssColor(`${n}-edge`))
 const years = [...new Set(sessions.map(s => s.year))].sort((a, b) => a - b)
 const stacks = years.map(() => COLORS.map(() => 0))
 for (const [s, m] of speech) stacks[years.indexOf(sessions[s].year)][Math.min(members[m].party, 7)]++
 const max = Math.max(...stacks.map(r => r.reduce((a, v) => a + v, 0)))
+
+const edge = (p: number, x: number, y: number, h: number) =>
+  EDGES[p] && h > 4
+    ? `<rect x="${x + 1.25}" y="${y + 1.25}" width="${bw - 8.5}" height="${h - 2.5}" fill="none" stroke="${EDGES[p]}"/>`
+    : ''
 
 const W = 1040
 const H = 190
@@ -24,7 +33,7 @@ const bars = stacks
         const h = (v / max) * H
         y -= h
         return v
-          ? `<rect x="${i * bw + 3}" y="${y}" width="${bw - 6}" height="${h}" fill="${COLORS[p]}" stroke="#fafafa" stroke-width="1.5"/>`
+          ? `<rect x="${i * bw + 3}" y="${y}" width="${bw - 6}" height="${h}" fill="${COLORS[p]}" stroke="#fafafa" stroke-width="1.5"/>${edge(p, i * bw + 3, y, h)}`
           : ''
       })
       .join('')
@@ -34,7 +43,10 @@ const font = readFileSync(
   path.join(ROOT, 'node_modules/@fontsource-variable/geist/files/geist-latin-wght-normal.woff2'),
 ).toString('base64')
 const legend = [0, 1, 2, 3, 4, 5, 6]
-  .map(p => `<span><i style="background:${COLORS[p]}"></i>${PARTIES[p]}</span>`)
+  .map(
+    p =>
+      `<span><i style="background:${COLORS[p]};box-shadow:inset 0 0 0 1px ${EDGES[p] ?? 'transparent'}"></i>${PARTIES[p]}</span>`,
+  )
   .join('')
 
 const html = `<!doctype html><html lang="de"><head><meta charset="utf-8"><style>

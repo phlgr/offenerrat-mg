@@ -8,11 +8,20 @@ import { minutesId, parseAgenda, parseList, type AgendaItem, type Session } from
 
 const MIN_LIST_RATIO = 0.9
 
-const DELAY = 1000
+const DELAY = Number(process.env.RIS_DELAY ?? 1000)
+
+// after this many failed URLs the server is down or has changed: stop asking instead of retrying every page
+const MAX_FAILED = 5
+let failedUrls = 0
+
+/** what went wrong, for the automatic import (scripts/guard.ts): whole Gremien, and single documents */
+export type FetchReport = { failed: number[]; problems: string[] }
+const problems: string[] = []
 
 const message = (e: unknown): string => (e instanceof Error ? e.message : String(e))
 
 async function get(url: string, tries = 3): Promise<Uint8Array> {
+  if (failedUrls >= MAX_FAILED) throw new Error(`gave up after ${MAX_FAILED} failed requests`)
   for (let i = 0; ; i++) {
     try {
       const r = await fetch(url, {
@@ -22,8 +31,11 @@ async function get(url: string, tries = 3): Promise<Uint8Array> {
       if (!r.ok) throw new Error(`HTTP ${r.status} ${r.statusText}`)
       return new Uint8Array(await r.arrayBuffer())
     } catch (e) {
-      if (i === tries - 1) throw e
-      await Bun.sleep(5000 * (i + 1))
+      if (i === tries - 1) {
+        failedUrls++
+        throw e
+      }
+      await Bun.sleep(5 * DELAY * (i + 1))
     }
   }
 }
@@ -98,20 +110,23 @@ async function fetchAgendas(d: string, g: number, sess: Session[]): Promise<numb
   for (const x of sess) {
     if (iso(x) > today) continue
     const file = `${d}/agenda/${x.file}.json`
+    const old = readJson<AgendaItem[]>(file, [])
     if (existsSync(file)) {
-      const items = readJson<AgendaItem[]>(file, [])
       // an old agenda no longer changes, even an empty one (only non-public items); a recent one is done once
       // every item has its Beschluss
-      const settled = daysSince(iso(x)) > AGENDA_SETTLES_DAYS || (items.length > 0 && items.every(i => i.beschluss))
+      const settled = daysSince(iso(x)) > AGENDA_SETTLES_DAYS || (old.length > 0 && old.every(i => i.beschluss))
       if (settled) continue
     }
     await Bun.sleep(DELAY)
     try {
       const items = parseAgenda(decode(await get(`${BASE}/si0057.asp?__ksinr=${x.ksinr}`)).replace(/\r\n?/g, '\n'))
+      // an error page parses as an agenda without items
+      if (old.length && !items.length) throw new Error(`no items, previously ${old.length}; keeping the old one`)
       write(file, JSON.stringify(items, null, 1))
       n++
     } catch (e) {
       console.log(`  ${g} ${x.date}: agenda not loaded (${message(e)})`)
+      problems.push(`${GREMIEN.get(g) ?? g} ${x.date}: Tagesordnung nicht geladen`)
     }
   }
   return n
@@ -137,6 +152,7 @@ async function fetchGremium(root: string, g: number): Promise<[string, string][]
     if (mem.length) write(`${d}/members.json`, JSON.stringify(mem, null, 1))
   } catch (e) {
     console.log(`  ${g}: member list not loaded (${message(e)}), keeping the previous one`)
+    problems.push(`${GREMIEN.get(g) ?? g}: Mitgliederliste nicht geladen`)
   }
   const fetched = readJson<Record<string, string>>(`${d}/fetched.json`, {})
   const done: [string, string][] = []
@@ -157,10 +173,12 @@ async function fetchGremium(root: string, g: number): Promise<[string, string][]
       data = await get(`${BASE}/getfile.asp?id=${doc}&type=do`)
     } catch (e) {
       console.log(`  ${g} ${x.date}: ${message(e)}`)
+      problems.push(`${GREMIEN.get(g) ?? g} ${x.date}: Niederschrift nicht geladen`)
       continue
     }
     if (!PDF.every((b, i) => data[i] === b)) {
       console.log(`  ${g} ${x.date}: not a PDF yet`)
+      problems.push(`${GREMIEN.get(g) ?? g} ${x.date}: Niederschrift verlinkt, aber noch kein PDF`)
       continue
     }
     write(pdf, data)
@@ -206,5 +224,6 @@ if (import.meta.main) {
     `fetch: ${done.length} minutes downloaded, ${failed.length} of ${gs.length} Gremien failed` +
       (failed.length ? ` (${failed.join(', ')})` : ''),
   )
+  write(`${root}/fetch-report.json`, JSON.stringify({ failed, problems } satisfies FetchReport, null, 1))
   process.exit(failed.length && failed.length === gs.length ? 1 : 0)
 }
