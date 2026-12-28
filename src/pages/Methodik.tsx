@@ -285,8 +285,9 @@ export function Methodik() {
             </p>
             <p>
               Jede Nennung einer Person in einem Beratungspunkt zählt als Wortmeldung, <b>höchstens einmal pro Punkt</b>
-              . Ausgenommen sind Namenslisten ohne Rednerüberschrift sowie Nennungen bei Wahlen, Besetzungen,
-              Anwesenheit oder Befangenheit. Länge und Inhalt eines Beitrags werden nicht bewertet. Die Verwaltung zählt
+              . Ausgenommen sind Namenslisten ohne Rednerüberschrift sowie Personen, die nur{' '}
+              <b>vorgeschlagen, gewählt, entsandt oder verpflichtet</b> werden, Stimmen zählen, fehlen, den Raum
+              verlassen oder befangen sind. Länge und Inhalt eines Beitrags werden nicht bewertet. Die Verwaltung zählt
               nicht mit, nur Ratsmitglieder und {nf.format(sbCount)} sachkundige Bürger*innen.
             </p>
             <p>
@@ -349,7 +350,8 @@ export function Methodik() {
                 Niederschrift, darunter die konstituierende Ratssitzung 2020.
               </li>
               <li>
-                <b>Nennung ist nicht Rede.</b> Auch eine bloße Erwähnung kann als Wortmeldung zählen.
+                <b>Nennung ist nicht Rede.</b> Vorschläge, Wahlen und Besetzungen werden aussortiert, doch auch eine
+                bloße Erwähnung kann noch als Wortmeldung zählen, etwa die Übergabe der Sitzungsleitung.
               </li>
               <li>
                 <b>Themen sind Stichwort-Treffer</b>, keine inhaltliche Einordnung.
