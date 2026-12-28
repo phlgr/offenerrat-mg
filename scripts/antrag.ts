@@ -1,4 +1,4 @@
-import { re, search } from './lib/py.ts'
+import { re, search, sub } from './lib/py.ts'
 
 export type AgendaAntrag = {
   index: number
@@ -65,3 +65,10 @@ export function agendaAntrag(title: string, session: string): AgendaAntrag | nul
     yearInferred,
   }
 }
+
+// "…; hier: Mündlicher [Antrag der …]", "… hier. Ergänzungs[antrag der …]": what is left of the Antrag's name
+const CUT = re(
+  String.raw`(?:^|[\s;,:–-]+)(?:(?:hier|Hier|HIER)\s*[:.]?\s*(?:(?:[Gg]emeinsam|[Mm]ündlich|[Ii]nterfraktionell)er|Ergänzungs|Änderungs)?|(?:[Gg]emeinsam|[Mm]ündlich)er|[\s;,:–-]+)\s*$`,
+)
+/** An agenda title without the remains of the Antrag's name at its end; empty if there is nothing else. */
+export const trimTitle = (title: string): string => sub(CUT, '', title).trim()

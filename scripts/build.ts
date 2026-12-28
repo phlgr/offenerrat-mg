@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 
-import { type AgendaAntrag, agendaAntrag } from './antrag.ts'
+import { type AgendaAntrag, agendaAntrag, trimTitle } from './antrag.ts'
+import { type Decision, decision } from './decisions.ts'
 import { partyOk, smoothSlips, wp, WP_ORDER } from './fraktion.ts'
 import { GREMIEN, RAT } from './gremien.ts'
 import { LEADERS } from './leaders.ts'
@@ -19,6 +20,7 @@ import {
   split,
   sub,
 } from './lib/py.ts'
+import { debateStart, findHeading, letters, notSpeaking, minutesResult, type Section, section } from './minutes.ts'
 import { fold, GENDER, type Gender, isSb, Resolver, roster, spelling, TITLE } from './names.ts'
 import { type AgendaItem, minutesId, type Session } from './parse.ts'
 import { type Ref, speaking } from './speaking.ts'
@@ -670,6 +672,9 @@ function agendaTitle(title: string, m: AgendaAntrag): string {
   const after = sub(AGENDA_LEAD, '', title.slice(m.index + m.length)).trim()
   return before.length >= 4 ? before : after.length >= 4 ? after : title
 }
+/** The title of an agenda item without the Antrag; empty if the item has no title of its own. */
+const itemTitle = (title: string, m: AgendaAntrag | null): string =>
+  m ? trimTitle(title.slice(0, m.index)) || trimTitle(sub(AGENDA_LEAD, '', title.slice(m.index + m.length))) : title
 // where the minutes deal with an agenda item: the last place its title appears (the first is usually the table of
 // contents), as page and the first speaker of the antragstellende Fraktionen there
 function placeInMinutes(sid: string, title: string, ps: string[]): [page: number | null, by: [string, string] | null] {
@@ -677,6 +682,28 @@ function placeInMinutes(sid: string, title: string, ps: string[]): [page: number
   const head = norm(title).slice(0, 60)
   const at = m && head.length >= 12 ? m.t.lastIndexOf(head) : -1
   return m && at >= 0 ? [bisectRight(m.pstart, at), firstSpeaker(m, at, ps)] : [null, null]
+}
+// the sections of a session's agenda items in its minutes
+function sections(sid: string, items: readonly AgendaItem[]): Map<AgendaItem, Section> {
+  const out = new Map<AgendaItem, Section>()
+  const m = MINUTES.get(sid)
+  if (!m) return out
+  const from = debateStart(m.t)
+  const debate = letters(m.t.slice(from))
+  const at = items.flatMap(it => {
+    const h = findHeading(m.t, debate, from, it.title)
+    return h === null ? [] : [{ it, h }]
+  })
+  const headings = at.map(a => a.h)
+  for (const { it, h } of at) {
+    const s = section(m.t, h, it.title, headings)
+    if (s) out.set(it, s)
+  }
+  return out
+}
+function leader(m: Minutes, s: Section, ps: string[]): [string, string] | null {
+  const hit = m.spk.find(([pos, , p]) => pos > s.start && pos < s.end && ps.includes(p) && !notSpeaking(m.t, s, pos))
+  return hit ? [hit[1], hit[2]] : null
 }
 // tolerates dates with and without leading zeros (1.6.2026 and 01.06.2026)
 const dmy = (d: string) => d.split('.').map(Number).join('.')
@@ -693,25 +720,56 @@ const RIS_OUTCOMES: [RegExp, string][] = [
   [re('vertagt|verschoben|geschoben|verwiesen|verweisung|zurückgestellt'), 'Vertagt'],
   [re('zurückgezogen|ohne abstimmung|ohne beschluss|zusage|beantwortung'), 'Sonstiges'],
 ]
+const risSaid = (b: string): string | undefined => RIS_OUTCOMES.find(([r]) => search(r, b))?.[1]
 function risOutcome(beschluss: string | null, twin: Motion | undefined): string {
   const b = (beschluss ?? '').toLowerCase()
-  const said = RIS_OUTCOMES.find(([r]) => search(r, b))?.[1]
+  const said = risSaid(b)
   if (said) return said
   // "Mit Änderung beschlossen": adopted, the minutes tell whether unanimously
   if (b.includes('beschlossen')) return twin?.[3] === 'Einstimmig' ? 'Einstimmig' : 'Mehrheitlich'
   return twin?.[3] ?? 'Sonstiges'
 }
+// The RIS's Beschluss can contradict the vote in the minutes: some meetings have "Zur Kenntnis genommen" on nearly
+// every item, and "Einfache Mehrheit" doesn't say for or against. The recorded vote wins then, unless the RIS says the
+// Antrag was put off or withdrawn: what was voted on in such a section may be just that.
+function resultOf(
+  decided: Decision['result'] | undefined,
+  beschluss: string | null,
+  recorded: string | undefined,
+  twin: Motion | undefined,
+): string {
+  if (decided && decided !== 'ris') return decided
+  const said = risSaid((beschluss ?? '').toLowerCase())
+  return recorded && said !== 'Vertagt' && said !== 'Sonstiges' ? recorded : risOutcome(beschluss, twin)
+}
 {
+  const agendas = new Map<Sess, AgendaItem[]>()
+  // the date the agendas give each Antrag, by its Vorlage
+  const dates = new Map<string, string>()
+  for (const x of sess) {
+    const file = `${S}/${x.g}/agenda/${x.iso}_${x.ksinr}.json`
+    if (!existsSync(file)) continue
+    const items = JSON.parse(read(file)) as AgendaItem[]
+    if (items.length) agendas.set(x, items)
+    for (const it of items) {
+      const mm = it.kvonr ? agendaAntrag(it.title, x.iso) : null
+      if (it.kvonr && mm?.usual) dates.set(`${it.kvonr} ${parties(mm.by).join()}`, mm.date)
+    }
+  }
+  // when an Antrag was filed: another agenda may have the date this one garbles ("09.04.208"), and in January the old
+  // year slips in, which shows where other Anträge on the agenda have the same day a year later
+  const filedOn = (it: AgendaItem, mm: AgendaAntrag, ps: string[], others: string[]): string => {
+    const elsewhere = mm.yearInferred && dates.get(`${it.kvonr} ${ps.join()}`)
+    if (elsewhere) return elsewhere
+    const next = `${mm.date.slice(0, -4)}${Number(mm.date.slice(-4)) + 1}`
+    return next.slice(3, 5) === '01' && others.some(d => sameDate(d, next)) ? next : mm.date
+  }
   const fromMinutes = new Map<string, Motion[]>()
   for (const m of recs.motions) getOr(fromMinutes, m[0], () => []).push(m)
   const official: Motion[] = []
   const leftover: Motion[] = []
   const covered = new Set<string>()
-  for (const x of sess) {
-    const file = `${S}/${x.g}/agenda/${x.iso}_${x.ksinr}.json`
-    if (!existsSync(file)) continue
-    const items = JSON.parse(read(file)) as AgendaItem[]
-    if (!items.length) continue
+  for (const [x, items] of agendas) {
     covered.add(x.sid)
     const pool = [...(fromMinutes.get(x.sid) ?? [])]
     const found = items.flatMap(it => {
@@ -731,8 +789,41 @@ function risOutcome(beschluss: string | null, twin: Motion | undefined): string 
       if (k < 0 && mm.yearInferred) k = find(sameDay)
       if (k >= 0) twins.set(it, pool.splice(k, 1)[0])
     }
+    const m = MINUTES.get(x.sid)
+    const placed = sections(x.sid, items)
     for (const { it, mm, ps } of found) {
       const twin = twins.get(it)
+      const at = placed.get(it)
+      const byHand = decision(x.sid, it.nr, ps)
+      const decided = byHand?.result
+      if (decided === 'leaveOut') continue
+      const recorded = decided !== 'ris' && m && at ? minutesResult(m.t, at, ps, parties) : null
+      if (!mm.usual) {
+        const page = m && at ? bisectRight(m.pstart, at.start) : null
+        // a twin from another place (the preamble) has the topic of that place
+        const last = m && at ? bisectRight(m.pstart, at.end) : null
+        const near = twin?.[6] && page && last && twin[6] >= page && twin[6] <= last
+        const above = items.find(i => i.nr === it.nr.slice(0, it.nr.lastIndexOf('.')))
+        const title = itemTitle(it.title, mm) || itemTitle(above?.title ?? '', agendaAntrag(above?.title ?? '', x.iso))
+        official.push([
+          x.sid,
+          ps,
+          near ? twin[2] : itemTopic(x.g, title, it.title),
+          resultOf(decided, it.beschluss, recorded?.result, twin),
+          filedOn(
+            it,
+            mm,
+            ps,
+            found.map(f => f.mm.date),
+          ),
+          title,
+          byHand?.page ?? page,
+          it.vorlage,
+          it.kvonr,
+          m && at ? leader(m, at, ps) : null,
+        ])
+        continue
+      }
       const title = agendaTitle(it.title, mm)
       const c = risOutcome(it.beschluss, twin)
       const tp = twin?.[2] ?? itemTopic(x.g, title, it.title)
