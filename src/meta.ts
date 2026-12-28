@@ -27,6 +27,10 @@ export function meta(title: string, description: string) {
   ]
 }
 
+/** for council members without a recorded speech: what the pipeline doesn't read, they may have said there */
+export const noSpeechNote = (name: string, wps: string[]) =>
+  `In den ausgewerteten Teilen der Niederschriften von Rat und Ausschüssen ist keine Wortmeldung von ${name} erfasst. Das heißt nicht, dass ${name} nie gesprochen hat: Was nach der letzten Abstimmung einer Sitzung protokolliert ist, etwa Anfragen und Mitteilungen, und Sitzungen ohne Abstimmung werden nicht ausgewertet. Als Ratsmitglied steht ${name} auf den Anwesenheitslisten der Ratssitzungen in Wahlperiode ${wps.join(', ')}.`
+
 export function memberMeta(person: Person) {
   const rows = speech.filter(r => person.ids.includes(r[1]))
   const order = [
@@ -41,7 +45,7 @@ export function memberMeta(person: Person) {
   if (!rows.length)
     return meta(
       `${person.name} · ${SITE}`,
-      `${person.name} (${parties}), Ratsmitglied der Stadt Mönchengladbach ohne Wortmeldung in den öffentlichen Niederschriften von Rat und Ausschüssen.`,
+      `${person.name} (${parties}), Ratsmitglied der Stadt Mönchengladbach ohne erfasste Wortmeldung in den öffentlichen Niederschriften von Rat und Ausschüssen.`,
     )
   return meta(
     `${person.name} · ${SITE}`,

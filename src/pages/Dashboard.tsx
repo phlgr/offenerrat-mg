@@ -14,13 +14,18 @@ import { ActiveFilters, FilterBar } from '@/components/FilterBar'
 import { Alliances, TopicTrends } from '@/components/Insights'
 import { SessionLength } from '@/components/Sessions'
 import { Grid, Kpis, Section } from '@/components/Shared'
-import { GREMIEN, members, sessions } from '@/data'
+import { GREMIEN, members, RAT_INDEX, sessions } from '@/data'
 import { activeFilters, initialFilters, useFiltered, type Filters } from '@/filters'
 import { useDashboardFilters } from '@/hooks/dashboard'
 import { cn } from '@/lib/utils'
-import { nf } from '@/stats'
+import { fmtDate, nf } from '@/stats'
 
 const withMinutes = sessions.filter(s => s.hasMinutes).length
+const rat = sessions.filter(s => s.gremium === RAT_INDEX).sort((a, b) => b.date.localeCompare(a.date))
+const awaitingMinutes = rat.slice(
+  0,
+  rat.findIndex(s => s.hasMinutes),
+)
 
 export function Dashboard() {
   const [f, set] = useDashboardFilters()
@@ -37,6 +42,13 @@ export function Dashboard() {
           Wer im Rat und in {GREMIEN.length - 1} Ausschüssen wie oft spricht, worüber und mit welchem Ergebnis.
           Ausgewertet aus den öffentlichen Niederschriften von {nf.format(sessions.length)} Sitzungen seit 2003.
         </p>
+        {awaitingMinutes.length > 0 && (
+          <p className="text-sm text-muted-foreground">
+            Noch ohne Niederschrift: Ratssitzung vom {awaitingMinutes.map(s => fmtDate(s.date)).join(', ')}. Anträge aus
+            der Tagesordnung sind schon enthalten, Wortmeldungen und Abstimmungen folgen, sobald die Stadt sie
+            veröffentlicht.
+          </p>
+        )}
       </div>
       <FilterBar f={f} set={set} reset={() => set(initialFilters)} count={active.length} />
       <ActiveFilters active={active} set={set} />

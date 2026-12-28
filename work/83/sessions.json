@@ -1,9 +1,27 @@
 [
  {
+  "date": "16.12.2026",
+  "start": "15:00",
+  "end": "18:29",
+  "text": "class=\"smc-t-r-l\"> Mi 16.12.2026 Rat 15:00-18:29 Uhr Verwaltungsgebäude Rheydt, Markt 10, 41236 Mönchengladbach, Interims-Ratssaal Einladung",
+  "docs": [
+   [
+    "274252",
+    ""
+   ],
+   [
+    "274252",
+    "Einladung"
+   ]
+  ],
+  "ksinr": "8431",
+  "file": "2026-12-16_8431"
+ },
+ {
   "date": "14.10.2026",
   "start": "15:00",
   "end": "17:43",
-  "text": "class=\"smc-t-r-l\"> Mi 14.10.2026 Rat 15:00-17:43 Uhr Verwaltungsgebäude Rheydt, Markt 10, 41236 Mönchengladbach, 2. Obergeschoss, Interims-Ratssaal Einladung",
+  "text": "class=\"smc-t-r-l\"> Mi 14.10.2026 Rat 15:00-17:43 Uhr Verwaltungsgebäude Rheydt, Markt 10, 41236 Mönchengladbach, 2. Obergeschoss, Interims-Ratssaal Einladung NÖ Niederschrift Öffentlich",
   "docs": [
    [
     "271555",
@@ -12,6 +30,14 @@
    [
     "271555",
     "Einladung"
+   ],
+   [
+    "272076",
+    ""
+   ],
+   [
+    "272076",
+    "Niederschrift Öffentlich"
    ]
   ],
   "ksinr": "8430",

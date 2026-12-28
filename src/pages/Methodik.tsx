@@ -219,9 +219,9 @@ export function Methodik() {
               <b>„Abstimmungsergebnis“</b>. Die Auswertung teilt den Text an jeder dieser Stellen; jeder Abschnitt davor
               gilt als ein Beratungspunkt. Ein Beratungspunkt ist also ein Textabschnitt, nicht unbedingt ein
               Tagesordnungspunkt: Punkte mit mehreren Abstimmungen zerfallen, Punkte ohne Abstimmung verschmelzen mit
-              dem folgenden. Text nach dem letzten Abstimmungsergebnis bleibt unberücksichtigt.{' '}
-              {nf.format(minutesNoVote)} Sitzungen mit Protokoll haben kein erkanntes Abstimmungsergebnis,{' '}
-              {nf.format(minutesNoSpeech)} keine Wortmeldung.
+              dem folgenden. Text nach dem letzten Abstimmungsergebnis bleibt unberücksichtigt, auch wenn dort jemand
+              spricht, etwa unter „Anfragen und Mitteilungen“. {nf.format(minutesNoVote)} Sitzungen mit Protokoll haben
+              kein erkanntes Abstimmungsergebnis, {nf.format(minutesNoSpeech)} keine Wortmeldung.
             </p>
           </Part>
 
@@ -285,12 +285,13 @@ export function Methodik() {
             </p>
             <p>
               Jede Nennung einer Person in einem Beratungspunkt zählt als Wortmeldung, <b>höchstens einmal pro Punkt</b>
-              . Ausgenommen sind Namenslisten ohne Rednerüberschrift sowie Nennungen bei Wahlen, Besetzungen,
-              Anwesenheit oder Befangenheit. Länge und Inhalt eines Beitrags werden nicht bewertet. Die Verwaltung zählt
+              . Ausgenommen sind Namenslisten ohne Rednerüberschrift sowie Personen, die nur{' '}
+              <b>vorgeschlagen, gewählt, entsandt oder verpflichtet</b> werden, Stimmen zählen, fehlen, den Raum
+              verlassen oder befangen sind. Länge und Inhalt eines Beitrags werden nicht bewertet. Die Verwaltung zählt
               nicht mit, nur Ratsmitglieder und {nf.format(sbCount)} sachkundige Bürger*innen.
             </p>
             <p>
-              Ratsmitglieder, die nie zu Wort kommen, erscheinen trotzdem mit eigener Seite: Sie stehen auf den
+              Ratsmitglieder ohne erfasste Wortmeldung erscheinen trotzdem mit eigener Seite: Sie stehen auf den
               Anwesenheitslisten der Ratssitzungen, ihre Fraktion ergibt sich wie unten aus den Protokollen der
               jeweiligen Wahlperiode, zuletzt aus der Mitgliederliste im RIS. Ohne bekannte Fraktion fehlen sie, das
               betrifft vor allem die frühen Niederschriften.
@@ -349,7 +350,8 @@ export function Methodik() {
                 Niederschrift, darunter die konstituierende Ratssitzung 2020.
               </li>
               <li>
-                <b>Nennung ist nicht Rede.</b> Auch eine bloße Erwähnung kann als Wortmeldung zählen.
+                <b>Nennung ist nicht Rede.</b> Vorschläge, Wahlen und Besetzungen werden aussortiert, doch auch eine
+                bloße Erwähnung kann noch als Wortmeldung zählen, etwa die Übergabe der Sitzungsleitung.
               </li>
               <li>
                 <b>Themen sind Stichwort-Treffer</b>, keine inhaltliche Einordnung.

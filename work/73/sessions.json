@@ -1,9 +1,9 @@
 [
  {
   "date": "09.12.2026",
-  "start": null,
-  "end": null,
-  "text": "class=\"smc-t-r-l\"> Mi 09.12.2026 Ausschuss für Anregungen und Beschwerden 17:00 Uhr Rathaus Abtei, Rathausplatz 1, 41061 Mönchengladbach, Ratssaal Einladung",
+  "start": "17:00",
+  "end": "17:20",
+  "text": "class=\"smc-t-r-l\"> Mi 09.12.2026 Ausschuss für Anregungen und Beschwerden 17:00-17:20 Uhr Rathaus Abtei, Rathausplatz 1, 41061 Mönchengladbach, Ratssaal Einladung",
   "docs": [
    [
     "273578",
@@ -21,7 +21,7 @@
   "date": "07.10.2026",
   "start": "17:00",
   "end": "17:32",
-  "text": "class=\"smc-t-r-l\"> Mi 07.10.2026 Ausschuss für Anregungen und Beschwerden 17:00-17:32 Uhr Rathaus Abtei, Rathausplatz 1, 41061 Mönchengladbach, Ratssaal Einladung",
+  "text": "class=\"smc-t-r-l\"> Mi 07.10.2026 Ausschuss für Anregungen und Beschwerden 17:00-17:32 Uhr Rathaus Abtei, Rathausplatz 1, 41061 Mönchengladbach, Ratssaal Einladung NÖ Niederschrift Öffentlich",
   "docs": [
    [
     "270931",
@@ -30,6 +30,14 @@
    [
     "270931",
     "Einladung"
+   ],
+   [
+    "271704",
+    ""
+   ],
+   [
+    "271704",
+    "Niederschrift Öffentlich"
    ]
   ],
   "ksinr": "9151",

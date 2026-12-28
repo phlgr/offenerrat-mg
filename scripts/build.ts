@@ -2,13 +2,13 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 
 import { partyOk, smoothSlips, wp, WP_ORDER } from './fraktion.ts'
 import { GREMIEN, RAT } from './gremien.ts'
+import { LEADERS } from './leaders.ts'
 import {
   bisectRight,
   count,
   Counter,
   dumps,
   finditer,
-  fullmatch,
   getOr,
   match,
   maxBy,
@@ -20,6 +20,7 @@ import {
 } from './lib/py.ts'
 import { fold, GENDER, type Gender, isSb, Resolver, roster, spelling, TITLE } from './names.ts'
 import { type AgendaItem, minutesId, type Session } from './parse.ts'
+import { type Ref, speaking } from './speaking.ts'
 
 const S = process.argv[2]
 if (!S) {
@@ -267,6 +268,8 @@ function currentParty(k: string): string | null {
 const PTXT = re(
   String.raw`\s*[\(,]\s*(?!(?:sB|SB|RH|RF|Rh\.|Rf\.|Ratsherr|Ratsfrau|Herr|Frau|Bürgermeister|Oberbürgermeister|Stadt|Beigeordnete)\b)([^(),;:]{2,45})[),]`,
 )
+// "lässt RF A, über den Antrag der SPD-Fraktion, …, abstimmen": that Fraktion is not RF A's
+const MOTION_OF = re(String.raw`\bAntr[aä]g`)
 const SEATHEAD = re(
   String.raw`(?:Mitglied\w*|Stellvertret\w*|Stellv\.|Fraktion|\d+\.)\s*\(?\s*([A-ZÄÖÜ][\w/ .\-]{1,40}?)\s*\)?\s*:?\s+(?=(?:RH|RF|sB|SB|Ratsherr|Ratsfrau|Herr|Frau|[A-ZÄÖÜ]))`,
 )
@@ -283,8 +286,6 @@ function genderOf(k: string): Gender | null {
   if (c && c.count('f') !== c.count('m')) return c.count('f') > c.count('m') ? 'f' : 'm'
   return null
 }
-
-type Ref = [pos: number, k: string | null, stated: string | null, end: number]
 
 function refs(seg: string, iso: string, learn = false): Ref[] {
   const out: Ref[] = []
@@ -303,6 +304,7 @@ function refs(seg: string, iso: string, learn = false): Ref[] {
     const cand = pm ? [pm[1]] : []
     if (consumed.includes(',')) cand.push(consumed.slice(consumed.indexOf(',') + 1))
     for (const c of cand) {
+      if (search(MOTION_OF, c)) continue
       const ps = parties(c)
       if (ps.length === 1) {
         stated = ps[0]
@@ -333,69 +335,6 @@ function refs(seg: string, iso: string, learn = false): Ref[] {
     out.push([mt.index, k, stated, end])
   }
   return out
-}
-
-const LISTGAP = re(
-  String.raw`[\s,;/.\-–]*(?:und|sowie)?[\s,;]*(?:\d+\.?)?[\s,;]*(?:(?:Bisherige[sr]?|Neue[sr]?|persönlich(?:e[sr]?)?|[Ss]tellv(?:ertretende[sr]?)?\.?|Stellvertr(?:eter(?:in)?)?\.?|Vertreter(?:in)?|Mitglied(?:er)?|bisher|neu)\s*:?\s*)*[\s,;]*`,
-)
-const SPEAKERHEAD = re(
-  String.raw`(Diskussionsteilnehm\w*(?:\*innen)?|Wortmeldung\w*|(?:Wort|Rede|Diskussions)beitr[äa]g\w*|Redner(?:liste|innen)?|Es sprechen|beteiligen sich|Zu (?:Tagesordnungs)?[Pp]unkt [\d.]+\s*:)\s*:?`,
-)
-const SENTENCE = re(
-  String.raw`\b(beschlie\w*|beschlossen|Beschluss\w*|Abstimmung\w*|erklärt|fragt|bittet|teilt|stellt|führt|weist|verweist|regt)\b`,
-)
-
-function speakerHead(seg: string, pos: number): boolean {
-  const win = seg.slice(Math.max(0, pos - 400), pos)
-  const ms = finditer(SPEAKERHEAD, win)
-  if (!ms.length) return false
-  const last = ms[ms.length - 1]
-  return !search(SENTENCE, win.slice(last.index + last[0].length))
-}
-const NOSPEECH_BEFORE = re(
-  String.raw`(Mitglied(?:er)?|Stellvertret\w*|Stellvertr\.|stellv\.|Vertreter\w*|bisher\w*|anstelle|anstatt|Nachfolge\w*|[Ff]ür|neu\w*|gewählt\w*|benannt\w*|vorgeschlagen\w*|Kandidat\w*|Anwesend\w*|Entschuldigt\w*|Abwesend\w*)\s*:?\s*(?:\d+\.\s*)?$`,
-)
-const NOSPEECH_AFTER = re(
-  String.raw`^[^.]{0,70}?(nicht teil|befangen|=\s*\d+\s*Stimmen|\d+\s*Stimmen|gewählt|benannt|bestellt|entsandt)`,
-)
-// "RH A schlägt RH B und RF C vor.": the people proposed stand right before "vor" ("schlägt RH A vor, dass …"
-// has RH A make the proposal)
-const PROPOSES = re(String.raw`\bschl[äa]g\w*\b`)
-const PROPOSED = re(String.raw`^\s*vor\b(?!\s*,)`)
-const ENUM_BEFORE = re(String.raw`(?:^|\s)\d{1,2}\.\s*$`)
-const ENUM_AFTER = re(String.raw`^\s*\d{1,2}\.\s+\S`)
-function speaking(seg: string, refList: Ref[]): Ref[] {
-  const rs = [...refList].sort((a, b) => a[0] - b[0])
-  const flags = rs.map(() => true)
-  let i = 0
-  let prevhead = false
-  while (i < rs.length) {
-    let j = i
-    while (j + 1 < rs.length && rs[j + 1][0] - rs[j][3] < 60 && fullmatch(LISTGAP, seg.slice(rs[j][3], rs[j + 1][0])))
-      j++
-    const head: boolean = speakerHead(seg, rs[i][0]) || (i > 0 && prevhead && rs[i][0] - rs[i - 1][3] < 80)
-    if (j - i + 1 >= 3 && !head) {
-      for (let x = i; x <= j; x++) flags[x] = false
-    } else if (!head) {
-      const proposed =
-        search(PROPOSED, seg.slice(rs[j][3], rs[j][3] + 10)) &&
-        search(PROPOSES, seg.slice(Math.max(0, rs[i][0] - 120), rs[i][0]))
-      for (let x = i; x <= j; x++) {
-        const before = seg.slice(Math.max(0, rs[x][0] - 40), rs[x][0])
-        const after = seg.slice(rs[x][3], rs[x][3] + 90)
-        if (
-          proposed ||
-          search(NOSPEECH_BEFORE, before) ||
-          search(NOSPEECH_AFTER, after) ||
-          (search(ENUM_BEFORE, before) && search(ENUM_AFTER, after))
-        )
-          flags[x] = false
-      }
-    }
-    prevhead = head
-    i = j + 1
-  }
-  return rs.filter((_, x) => flags[x])
 }
 
 function partyOf(k: string, w: string): string | null {
@@ -806,6 +745,10 @@ function risOutcome(beschluss: string | null, twin: Motion | undefined): string 
   console.log(
     `motions: ${recs.motions.length} (was ${before}), ${agenda} from ${covered.size} agendas, ${leftover.length} more from their minutes, ${recs.motions.length - agenda - leftover.length} from sessions without an agenda`,
   )
+}
+for (const m of recs.motions) {
+  const fixed = LEADERS.find(([sid, date, title]) => m[0] === sid && m[4] === date && m[5]?.startsWith(title))
+  if (fixed) m[9] = fixed[3]
 }
 recs.disrupt = dedupe(recs.disrupt, r => (r[2] ? JSON.stringify([r[0], r[1], r[2]]) : r))
 

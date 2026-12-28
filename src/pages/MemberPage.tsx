@@ -43,6 +43,7 @@ import {
   type Person,
 } from '@/data'
 import { useHydrated } from '@/hooks/hydrated'
+import { noSpeechNote } from '@/meta'
 import {
   cosine,
   fmtDate,
@@ -207,12 +208,8 @@ export function MemberPage({ person }: { person: Person }) {
       </PageHero>
 
       {d.sp.length === 0 ? (
-        <Section title="Keine Wortmeldung">
-          <Note>
-            In den ausgewerteten Niederschriften von Rat und Ausschüssen ist keine Wortmeldung von {person.name}{' '}
-            verzeichnet. Als Ratsmitglied steht {person.name} auf den Anwesenheitslisten der Ratssitzungen in
-            Wahlperiode {[...new Set(ids.flatMap(id => silentWps[id]))].join(', ')}.
-          </Note>
+        <Section title="Keine erfasste Wortmeldung">
+          <Note>{noSpeechNote(person.name, [...new Set(ids.flatMap(id => silentWps[id]))])}</Note>
         </Section>
       ) : (
         <Speaking person={person} d={d} />
