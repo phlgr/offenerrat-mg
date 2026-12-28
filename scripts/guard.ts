@@ -1,4 +1,4 @@
-/** Compares freshly built records with the published ones and decides whether the automatic import may publish them.
+/** Compares freshly built records with the published ones and decides whether the automatic import may propose them.
  * It sees missing data and implausible counts, not wrong readings with plausible counts, such as a speech credited to
  * someone the minutes only name. */
 import { createHash } from 'node:crypto'
@@ -20,9 +20,9 @@ export type Records = {
 export type Verdict = {
   /** what is new, for the commit message and the summary */
   changes: string[]
-  /** suspicious: nothing is published until someone accepts exactly these */
+  /** suspicious: nothing is proposed until someone accepts exactly these */
   holds: string[]
-  /** single documents the RIS did not deliver: the rest is published, the next run tries them again */
+  /** single documents the RIS did not deliver: the rest is proposed, the next run tries them again */
   warnings: string[]
 }
 
@@ -162,27 +162,18 @@ if (import.meta.main) {
     console.error('usage: bun scripts/guard.ts <published records.json> <new records.json> <fetch-report.json>')
     process.exit(2)
   }
-  const { ACCEPT, APPROVAL, DRY_RUN, CHANGED, GITHUB_OUTPUT, GITHUB_STEP_SUMMARY } = process.env
+  const { ACCEPT, CHANGED, GITHUB_OUTPUT, GITHUB_STEP_SUMMARY } = process.env
   const changed = CHANGED !== 'false'
   const { changes, holds, warnings } = judge(
     json(oldPath) as Records,
     json(nextPath) as Records,
     json(reportPath) as FetchReport,
   )
-  // names the dataset, so the approval covers this one and not whatever a later run finds
-  if (APPROVAL === 'always' && changed)
-    holds.push(`Freigabe für jede Änderung verlangt (Datenstand ${code([readFileSync(nextPath, 'utf8')])})`)
   const accepted = holds.length > 0 && ACCEPT === code(holds)
   const held = holds.length > 0 && !accepted
-  const publish = changed && !held && DRY_RUN !== 'true'
+  const propose = changed && !held
 
-  const status = held
-    ? 'Zurückgehalten: Es wurde nichts veröffentlicht.'
-    : DRY_RUN === 'true'
-      ? 'Probelauf: Es wurde nichts veröffentlicht.'
-      : publish
-        ? 'Die neuen Daten werden veröffentlicht.'
-        : 'Keine neuen Daten.'
+  const status = held ? 'Zurückgehalten.' : propose ? 'Neue Daten liegen bereit.' : 'Keine neuen Daten.'
   const text = [
     status,
     '',
@@ -191,11 +182,8 @@ if (import.meta.main) {
     ...list('Neu', changes),
     ...(held
       ? [
-          'Wenn die Auffälligkeiten in Ordnung sind, genau diese freigeben:',
-          '',
-          '```sh',
-          `gh workflow run data-import.yml -f accept=${code(holds)}`,
-          '```',
+          `Wenn das in Ordnung ist: unter Actions → data-import → „Run workflow“ den Code \`${code(holds)}\` eingeben. ` +
+            'Er gilt nur für genau diese Befunde.',
           '',
         ]
       : []),
@@ -207,11 +195,11 @@ if (import.meta.main) {
   if (GITHUB_STEP_SUMMARY) appendFileSync(GITHUB_STEP_SUMMARY, text)
   if (GITHUB_OUTPUT) {
     const minutes = changes.filter(c => c.includes('Niederschrift')).length
-    const alert = held || warnings.length > 0 || DRY_RUN === 'true' ? text : ''
+    const report = held || warnings.length > 0 || propose ? text : ''
     appendFileSync(
       GITHUB_OUTPUT,
-      `publish=${publish}\nsubject=chore(data): import council data (${minutes} new or updated minutes)\n` +
-        `alert<<END_OF_ALERT\n${alert}\nEND_OF_ALERT\n`,
+      `propose=${propose}\nsubject=chore(data): import council data (${minutes} new or updated minutes)\n` +
+        `report<<END_OF_REPORT\n${report}\nEND_OF_REPORT\n`,
     )
   }
 }

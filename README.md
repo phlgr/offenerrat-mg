@@ -75,60 +75,41 @@ Quelle: <https://ris-moenchengladbach.itk-rheinland.de/sessionnetmglbi/si0041.as
 
 ### Automatischer Import
 
-`.github/workflows/data-import.yml` lädt jeden Samstag gegen 04:17 Uhr UTC neue Daten und veröffentlicht sie. Der Workflow
-tut nichts, solange die Repository-Variable `DATA_ARCHIVE_REPO` fehlt.
+`.github/workflows/data-import.yml` lädt jeden Samstag gegen 04:17 Uhr UTC neue Daten und bietet sie als Pull Request an.
+Veröffentlicht wird erst, wenn du ihn mergst. Schlüssel, Secrets oder ein zweites Repository braucht er nicht.
 
-1. Er holt die Texte aller bisherigen Niederschriften aus einem privaten Archiv-Repository. `build.ts` braucht sie alle,
-   und so muss das Ratsinformationssystem sie nicht jede Woche neu ausliefern. Fehlen dort mehr als 50 Dateien, bricht er
-   ab, bevor er etwas lädt.
-2. `fetch.ts` lädt, was neu ist, auch später veröffentlichte Niederschriften älterer Sitzungen: etwa 100 Anfragen je
-   Lauf mit 1 s Pause. Nach 5 gescheiterten Adressen gibt es auf. Neue Texte kommen ins Archiv.
-3. `scripts/guard.ts` vergleicht den neuen Datensatz mit dem veröffentlichten. Es hält ihn zurück, wenn ein Gremium nicht
-   geladen wurde, Sitzungen oder Niederschriften verschwinden, bei unverändertem Dokument Wortmeldungen, Abstimmungen,
-   Anträge oder Störfeuer-Ereignisse fehlen oder neue Zahlen unplausibel sind. Die Grenzwerte stehen oben in der Datei.
-   Nicht erkennen kann es falsch gelesene Niederschriften mit plausiblen Zahlen, etwa eine Wortmeldung für jemanden, der
-   nur vorgeschlagen wurde.
-4. Unauffällige neue Daten gehen als Commit auf einen Branch `data-import/…`. Erst wenn dort `check` bestanden ist, kommt
-   derselbe Commit auf `main`, und `pages.yml` veröffentlicht ihn.
+- **Einschalten:** `gh variable set DATA_IMPORT -b on` oder auf GitHub unter Settings → Secrets and variables → Actions →
+  Variables die Variable `DATA_IMPORT` mit dem Wert `on` anlegen. Ohne sie tut der Zeitplan nichts.
+- **Ausschalten:** `gh variable delete DATA_IMPORT` oder die Variable dort löschen.
+- **Sofort oder einmalig ausführen**, auch ausgeschaltet: Actions → data-import → „Run workflow“.
 
-Bei Abbruch, zurückgehaltenen Daten oder einzelnen nicht ladbaren Dokumenten öffnet der Workflow das Issue „Datenimport:
-bitte ansehen“ und weist es dem Eigentümer des Repositorys zu. GitHub benachrichtigt ihn darüber. Solange das Problem
-besteht, kommt je Lauf ein Kommentar dazu, der nächste unauffällige Lauf schließt das Issue. Scheitert
-`check`, bleibt der Branch `data-import/…` zum Nachsehen stehen. Zurückgehaltene Daten gibt der
-Befehl aus dem Issue frei (`gh workflow run data-import.yml -f accept=<Code>`). Der Code gilt nur für genau diese Befunde.
-Liegt im Archiv ein kaputter Text, dort die Datei `<kgrnr>/txt/….txt` löschen, dann lädt der nächste Lauf sie neu.
+Gibt es etwas zu tun, öffnet oder kommentiert der Workflow das Issue „Datenimport: bitte ansehen“ und weist es dem
+Eigentümer des Repositorys zu, der dann eine Nachricht von GitHub bekommt:
 
-Einmalig einrichten (als Eigentümer, aus dem Checkout mit den vollständigen Daten in `work/`):
+- **Neue Daten:** Auf „Pull Request öffnen“ und dann „Create pull request“ klicken, ansehen, nach bestandenem `check`
+  mergen. Ist der Pull Request beim nächsten Import noch offen, enthält er danach den neuen Stand; dann dort einmal
+  „Approve workflows to run“ klicken, damit `check` läuft. Der Branch `data-import` wird bei jedem Import überschrieben,
+  eigene Commits darauf gehen verloren.
+- **Zurückgehalten:** `scripts/guard.ts` hat etwas Auffälliges gefunden, etwa ein nicht geladenes Gremium, verschwundene
+  Niederschriften oder unplausible Zahlen (Grenzwerte oben in der Datei). Es gibt dann keine neuen Daten zum Mergen. Ist
+  doch alles in Ordnung, den Code aus dem Issue bei „Run workflow“ eingeben. Er gilt nur für genau diese Befunde.
+- **Abgebrochen:** Nichts tun, der nächste Lauf versucht es erneut.
 
-```sh
-gh repo create phlgr/offenerrat-archiv --private
-tmp=$(mktemp -d)
-mkdir "$tmp/archiv"
-rsync -am --include='*/' --include='/*/txt/**' --include='/*/agenda/**' --include='/*/fetched.json' --exclude='*' work/ "$tmp/archiv/"
-git -C "$tmp/archiv" init -b main
-git -C "$tmp/archiv" add -A
-git -C "$tmp/archiv" commit -qm 'data: initial archive'
-git -C "$tmp/archiv" push https://github.com/phlgr/offenerrat-archiv.git main
+Der nächste Lauf ohne offene Punkte schließt das Issue. Falsch gelesene Niederschriften mit plausiblen Zahlen, etwa eine
+Wortmeldung für jemanden, der nur vorgeschlagen wurde, erkennt keine dieser Prüfungen. Deshalb vor dem Mergen hineinsehen.
 
-ssh-keygen -q -t ed25519 -N '' -C data-import -f "$tmp/archive-key"
-ssh-keygen -q -t ed25519 -N '' -C data-import -f "$tmp/push-key"
-gh repo deploy-key add "$tmp/archive-key.pub" -R phlgr/offenerrat-archiv -t data-import -w
-gh repo deploy-key add "$tmp/push-key.pub" -R phlgr/offenerrat-mg -t data-import -w
-gh secret set DATA_ARCHIVE_KEY -R phlgr/offenerrat-mg < "$tmp/archive-key"
-gh secret set DATA_PUSH_KEY -R phlgr/offenerrat-mg < "$tmp/push-key"
-rm "$tmp"/*-key "$tmp"/*-key.pub
+So kommt er ohne die alten Texte aus (`bun run data:new`): `fetch.ts --new` lädt nur Niederschriften, die in
+`work/records.json` fehlen oder dort eine andere Dokument-ID haben, auch solche älterer Sitzungen, und die Tagesordnungen
+des letzten Jahres, in denen noch etwas offen ist. Das sind rund 90 Anfragen je Lauf mit 1 s Pause, höchstens 60
+Niederschriften auf einmal. `build.ts --new` liest nur diese und übernimmt alle anderen Zeilen unverändert. Wer wer ist,
+weiß es aus den bereits veröffentlichten Namen, Fraktionen und Anreden.
 
-gh variable set DATA_ARCHIVE_REPO -R phlgr/offenerrat-mg -b phlgr/offenerrat-archiv
-gh workflow run data-import.yml -R phlgr/offenerrat-mg -f dry_run=true
-```
+Deshalb verbessern neue Anwesenheitslisten ältere Niederschriften erst beim nächsten vollständigen Durchlauf mit
+`bun run data`. Der braucht alle Texte in `work/` (fehlende lädt er nach) und ist nach jeder Änderung der Regeln in
+`scripts/` nötig, sonst gilt die neue Regel nur für neue Niederschriften.
 
-Der vorletzte Befehl schaltet den Import ein. Der letzte startet einen Probelauf: Er veröffentlicht nichts und öffnet
-immer das Issue, prüft also auch die Benachrichtigung.
-
-- Jede Änderung von Hand freigeben: `gh variable set DATA_IMPORT_APPROVAL -b always`, zurück mit
-  `gh variable delete DATA_IMPORT_APPROVAL`
-- Abschalten: `gh workflow disable data-import.yml`, wieder einschalten mit `gh workflow enable data-import.yml`
-- GitHub schaltet Zeitpläne in öffentlichen Repositorys nach 60 Tagen ohne Aktivität ab. Dann hilft derselbe `enable`-Befehl.
+GitHub schaltet Zeitpläne in öffentlichen Repositorys nach 60 Tagen ohne Aktivität ab. Dann unter Actions → data-import auf
+„Enable workflow“ klicken; der nächste Lauf holt alles nach.
 
 Alle Werte sind per Textmuster extrahierte Näherungen; die ausführliche Methodik steht in der App unter `/methodik` (`src/pages/Methodik.tsx`).
 Ändert sich eine Regel in `scripts/`, bitte dort mitpflegen.

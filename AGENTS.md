@@ -67,6 +67,8 @@ copy them back the same way (swap source and target) so the main checkout stays 
 
 ## Automatic import
 
-`.github/workflows/data-import.yml` runs the pipeline weekly once it is set up (README.md, "Automatischer Import").
-`scripts/guard.ts` holds back data that lost something compared with the committed `work/records.json`. A PR that changes
-pipeline rules must therefore include the regenerated data, or the next import is held.
+`.github/workflows/data-import.yml` runs `bun run data:new` weekly once it is switched on (README.md, "Automatischer
+Import"). It has no texts of older minutes: `--new` reads only new minutes and copies every other row from the committed
+`work/records.json`. A PR that changes pipeline rules must therefore include the data regenerated from all texts with
+`bun run data` (not `data:build` alone: minutes the import loaded are missing from your `work/`). Otherwise the new rule
+applies to new minutes only. `tests/import.test.ts` checks that `--new` leaves the published rows as they are.

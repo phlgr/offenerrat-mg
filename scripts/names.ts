@@ -65,6 +65,13 @@ export type Person = [first: string[], last: string, dr: boolean]
 
 export const spelling = (first: readonly string[], last: string): string => `${first.join(' ')}\u0000${last}`
 
+/** splits a name from records.json the way roster() split it */
+export function person(name: string): Person {
+  const m = match(NAME, name)
+  if (!m) throw new Error(`not a name: ${name}`)
+  return [split(m[2]), m[3], false]
+}
+
 export function roster(raw: string, only?: 'council' | 'sb', sal?: Map<string, Gender>): Person[] {
   const found = [raw.indexOf('Anwesend'), raw.indexOf('Vorsitz')].filter(j => j >= 0)
   if (!found.length) return []
@@ -160,8 +167,16 @@ export class Resolver {
   stats = new Counter<string>()
   status: Status = 'none'
 
-  constructor(rosters: Map<string, Person[]>, wpOf: (iso: string) => string) {
+  /** known: people already told apart, who keep exactly this spelling
+   * listed: further spellings to match to people, such as a member list; being listed is not attendance */
+  constructor(
+    rosters: Map<string, Person[]>,
+    wpOf: (iso: string) => string,
+    known: readonly Person[] = [],
+    listed: readonly Person[] = [],
+  ) {
     this.wpOf = wpOf
+    const fixed = new Set(known.map(([f, l]) => spelling(f, l)))
     const seen = new Counter<string>()
     const names = new Map<string, [string[], string]>()
     const together = new Map<string, Set<string>>()
@@ -174,19 +189,25 @@ export class Resolver {
         for (const x of ks) s.add(x)
       }
     }
+    for (const [f, l] of [...known, ...listed]) names.set(spelling(f, l), [f, l])
     const canonical: string[] = []
-    for (const k of [...seen.keys()].sort((a, b) => seen.count(b) - seen.count(a))) {
+    const byCount = [...new Set([...seen.keys(), ...listed.map(([f, l]) => spelling(f, l)), ...fixed])].sort(
+      (a, b) => seen.count(b) - seen.count(a),
+    )
+    for (const k of [...byCount.filter(x => fixed.has(x)), ...byCount.filter(x => !fixed.has(x))]) {
       const [kf, kl] = names.get(k) as [string[], string]
-      const c = canonical.find(other => {
-        const [cf, cl] = names.get(other) as [string[], string]
-        const gk = givenSet(kf)
-        const gc = givenSet(cf)
-        return (
-          sameSurname(cl, kl) &&
-          !(together.get(other) as Set<string>).has(k) &&
-          (isSubset(gk, gc) || isSubset(gc, gk) || kf[0] === cf[0])
-        )
-      })
+      const c = fixed.has(k)
+        ? undefined
+        : canonical.find(other => {
+            const [cf, cl] = names.get(other) as [string[], string]
+            const gk = givenSet(kf)
+            const gc = givenSet(cf)
+            return (
+              sameSurname(cl, kl) &&
+              !together.get(other)?.has(k) &&
+              (isSubset(gk, gc) || isSubset(gc, gk) || kf[0] === cf[0])
+            )
+          })
       if (c === undefined) canonical.push(k)
       this.canon.set(k, names.get(c ?? k) as [string[], string])
     }
@@ -225,6 +246,15 @@ export class Resolver {
 
   partyIn(k: string, wp: string): Counter<string> {
     return getOr(this.party, `${k}\u0000${wp}`, () => new Counter())
+  }
+
+  observeParty(k: string, iso: string, party: string): void {
+    this.partyIn(k, this.wpOf(iso)).add(party)
+    getOr(
+      getOr(this.dated, k, () => new Map()),
+      iso,
+      () => new Counter(),
+    ).add(party)
   }
 
   genderOf(k: string): Counter<Gender> {
@@ -418,14 +448,7 @@ export class Resolver {
     const k = c[0]
     if (learn && cands.filter(filters[0]).length === 1) {
       if (g) this.genderOf(k).add(g)
-      if (party) {
-        this.partyIn(k, wp).add(party)
-        getOr(
-          getOr(this.dated, k, () => new Map()),
-          iso,
-          () => new Counter(),
-        ).add(party)
-      }
+      if (party) this.observeParty(k, iso, party)
     }
     this.stats.add('resolved')
     this.status = 'resolved'

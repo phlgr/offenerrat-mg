@@ -12,6 +12,7 @@
     "lint": "oxlint",
     "format": "oxfmt",
     "data": "bun run data:fetch && bun run data:build && bun run data:export",
+    "data:new": "bun scripts/fetch.ts work --new && bun scripts/build.ts work --new && bun run data:export",
     "data:fetch": "bun scripts/fetch.ts work",
     "data:build": "bun scripts/build.ts work",
     "data:export": "bun scripts/export.ts work/records.json src/data/rat.json",

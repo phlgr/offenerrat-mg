@@ -1,5 +1,5 @@
-# Loads new council data from the city's RIS and publishes it. Setup, alerts and how to switch it off: README.md,
-# "Automatischer Import". Does nothing until the repository variable DATA_ARCHIVE_REPO is set.
+# Loads new council data from the city's RIS and offers it as a branch to open a pull request from. It never publishes
+# by itself. The schedule does nothing until the repository variable DATA_IMPORT is "on": README.md, "Automatischer Import".
 name: data-import
 
 on:
@@ -9,11 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       accept:
-        description: Code from the alert, publishes the data despite exactly these findings
-      dry_run:
-        description: Load and check only, publish nothing, and send the result as an alert
-        type: boolean
-        default: false
+        description: Code from the issue, to accept exactly the findings listed there
 
 permissions: {}
 
@@ -26,162 +22,117 @@ defaults:
     shell: bash
 
 jobs:
+  # reads the city's documents, so it gets no write access
   import:
-    if: vars.DATA_ARCHIVE_REPO != '' && github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || vars.DATA_IMPORT == 'on')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
       contents: read
     outputs:
-      publish: ${{ steps.guard.outputs.publish }}
+      propose: ${{ steps.guard.outputs.propose }}
       subject: ${{ steps.guard.outputs.subject }}
-      alert: ${{ steps.guard.outputs.alert }}
+      report: ${{ steps.guard.outputs.report }}
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      # the texts of all minutes since 2003, which the build needs and the city's server should not deliver every week
-      - uses: actions/checkout@v4
-        with:
-          repository: ${{ vars.DATA_ARCHIVE_REPO }}
-          ssh-key: ${{ secrets.DATA_ARCHIVE_KEY }}
-          path: archive
       - uses: jdx/mise-action@v2
       - run: bun install --frozen-lockfile
       - run: sudo apt-get update -qq && sudo apt-get install -yqq poppler-utils
-
-      - name: Unpack the archive
-        run: |
-          cp -R archive/[0-9]* work/
-          missing=$(jq -r '.sessions[] | select(.prot) | (.d + "_" + (.id | split("_")[1])) as $f
-              | "work/\(.g)/txt/\($f).txt", "work/\(.g)/agenda/\($f).json"' work/records.json |
-            while read -r f; do [ -e "$f" ] || echo "$f"; done | wc -l)
-          if [ "$missing" -gt 50 ]; then
-            echo "::error::The archive lacks $missing files. Not loading them all from the city's server again."
-            exit 1
-          fi
-
-      - name: Load new data from the RIS
-        run: bun run data:fetch
-
-      - name: Save new texts to the archive
-        run: |
-          rsync -am --include='*/' --include='/*/txt/**' --include='/*/agenda/**' --include='/*/fetched.json' \
-            --exclude='*' work/ archive/
-          cd archive
-          git add -A
-          git diff --cached --quiet && exit 0
-          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
-            commit -qm "data: $(date -u +%F)"
-          git push
-
-      - name: Build the dataset
-        run: bun run data:build && bun run data:export
-
+      - name: Load and read what is new
+        run: bun run data:new
       - name: Compare with the published data
         id: guard
         env:
           ACCEPT: ${{ inputs.accept }}
-          DRY_RUN: ${{ inputs.dry_run }}
-          APPROVAL: ${{ vars.DATA_IMPORT_APPROVAL }}
         run: |
           git show HEAD:work/records.json > "$RUNNER_TEMP/published.json"
           CHANGED=true
           if git diff --quiet -- src/data; then CHANGED=false; fi
           export CHANGED
           bun scripts/guard.ts "$RUNNER_TEMP/published.json" work/records.json work/fetch-report.json
-
       - name: Render the preview image
-        if: steps.guard.outputs.publish == 'true'
+        if: steps.guard.outputs.propose == 'true'
         run: bunx playwright install chromium-headless-shell && bun run og
       - name: Pack the changed files
-        if: steps.guard.outputs.publish == 'true'
-        run: git diff --binary > data.patch
+        if: steps.guard.outputs.propose == 'true'
+        run: git diff --binary -- work src/data public/og.png > data.patch
       - uses: actions/upload-artifact@v4
-        if: steps.guard.outputs.publish == 'true'
+        if: steps.guard.outputs.propose == 'true'
         with:
           name: data
           path: data.patch
           retention-days: 7
 
-  publish:
+  report:
     needs: import
-    if: needs.import.outputs.publish == 'true'
+    if: always() && needs.import.result != 'skipped'
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 10
     permissions:
-      actions: read
-      contents: read
+      contents: write
+      issues: write
     steps:
       - uses: actions/checkout@v4
+        if: needs.import.outputs.propose == 'true'
         with:
-          # a push with GITHUB_TOKEN would start neither check.yml nor pages.yml
-          ssh-key: ${{ secrets.DATA_PUSH_KEY }}
+          # the commit the import started from, so that the patch applies
+          ref: ${{ github.sha }}
       - uses: actions/download-artifact@v4
+        if: needs.import.outputs.propose == 'true'
         with:
           name: data
           path: ${{ runner.temp }}
-      - name: Check on a branch, then publish the same commit
+      - name: Push the data to the branch data-import
+        id: push
+        if: needs.import.outputs.propose == 'true'
         env:
-          GH_TOKEN: ${{ github.token }}
           SUBJECT: ${{ needs.import.outputs.subject }}
-          BRANCH: data-import/${{ github.run_id }}-${{ github.run_attempt }}
         run: |
-          passed() {
-            for _ in $(seq 80); do
-              state=$(gh run list --workflow "$1" --commit "$sha" --json status,conclusion \
-                --jq '.[0] | .status + " " + .conclusion' || true)
-              case "$state" in
-                'completed success') return 0 ;;
-                completed*) break ;;
-              esac
-              sleep 15
-            done
-            echo "::error::$1 did not pass for $sha: ${state:-no run found}"
-            return 1
-          }
           git apply --index "$RUNNER_TEMP/data.patch"
+          if git fetch -q --depth=2 origin data-import && git diff --cached --quiet FETCH_HEAD &&
+            [ "$(git rev-parse FETCH_HEAD^)" = "$(git rev-parse HEAD)" ]; then
+            echo 'The branch already has exactly this data.'
+            echo 'same=true' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
             commit -qm "$SUBJECT"
-          sha=$(git rev-parse HEAD)
-          git push origin "HEAD:refs/heads/$BRANCH"
-          passed check.yml
-          # rejected if main has moved on in the meantime: the next run starts from there
-          git push origin HEAD:refs/heads/main
-          git push origin --delete "$BRANCH"
-          passed pages.yml
-
-  alert:
-    needs: [import, publish]
-    if: always() && needs.import.result != 'skipped'
-    runs-on: ubuntu-latest
-    permissions:
-      issues: write
-    steps:
-      - name: Open, update or close the alert issue
+          # holds only what the last import found, always on top of main
+          git push --force origin HEAD:refs/heads/data-import
+      - name: Open, update or close the issue
+        if: always()
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           TITLE: 'Datenimport: bitte ansehen'
-          ALERT: ${{ needs.import.outputs.alert }}
+          REPORT: ${{ needs.import.outputs.report }}
+          SUBJECT: ${{ needs.import.outputs.subject }}
           IMPORT: ${{ needs.import.result }}
-          PUBLISH: ${{ needs.publish.result }}
+          PROPOSE: ${{ needs.import.outputs.propose }}
+          PUSH: ${{ steps.push.outcome }}
+          SAME: ${{ steps.push.outputs.same }}
+          REPO_URL: ${{ github.server_url }}/${{ github.repository }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           issue=$(gh api "repos/$GH_REPO/issues?state=open&creator=github-actions%5Bbot%5D&per_page=100" \
             --jq 'map(select(.title == env.TITLE))[0].number // empty')
           if [ "$IMPORT" != success ]; then
-            ALERT="Der Import ist abgebrochen ($IMPORT). Es wurde nichts veröffentlicht."
-          elif [ "$PUBLISH" != success ] && [ "$PUBLISH" != skipped ]; then
-            ALERT="Die neuen Daten sind geladen, aber die Prüfung oder Veröffentlichung ist gescheitert ($PUBLISH)."$'\n\n'"$ALERT"
+            REPORT="Der Import ist abgebrochen ($IMPORT). Die Website bleibt, wie sie ist."
+          elif [ "$PROPOSE" = true ] && [ "$PUSH" != success ]; then
+            REPORT="Die neuen Daten sind geladen, ließen sich aber nicht auf den Branch schreiben."$'\n\n'"$REPORT"
+          elif [ "$PROPOSE" = true ]; then
+            title=$(jq -rn '$ENV.SUBJECT | @uri')
+            REPORT="**[Pull Request öffnen]($REPO_URL/compare/main...data-import?quick_pull=1&title=$title)**, ansehen und mergen. Erst das veröffentlicht die Daten. Ist schon einer offen, enthält er jetzt diesen Stand."$'\n\n'"$REPORT"
           fi
-          if [ -n "$ALERT" ]; then
-            body="$ALERT"$'\n\n'"[Protokoll des Laufs]($RUN_URL)"
-            if [ -n "$issue" ]; then
-              gh issue comment "$issue" --body "$body"
-            else
+          if [ -n "$REPORT" ]; then
+            body="$REPORT"$'\n\n'"[Protokoll des Laufs]($RUN_URL)"
+            if [ -z "$issue" ]; then
               gh issue create --title "$TITLE" --body "$body" --assignee "$GITHUB_REPOSITORY_OWNER"
+            elif [ "$SAME" != true ]; then
+              gh issue comment "$issue" --body "$body"
             fi
           elif [ -n "$issue" ]; then
-            gh issue close "$issue" --comment "Der letzte Import lief ohne Auffälligkeiten. [Protokoll]($RUN_URL)"
+            gh issue close "$issue" --comment "Der letzte Import fand nichts Offenes. [Protokoll]($RUN_URL)"
           fi

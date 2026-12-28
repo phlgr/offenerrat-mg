@@ -21,13 +21,16 @@ import {
   sub,
 } from './lib/py.ts'
 import { debateStart, findHeading, letters, notSpeaking, minutesResult, type Section, section } from './minutes.ts'
-import { fold, GENDER, type Gender, isSb, Resolver, roster, spelling, TITLE } from './names.ts'
+import { fold, GENDER, type Gender, isSb, type Person, person, Resolver, roster, spelling, TITLE } from './names.ts'
 import { type AgendaItem, minutesId, type Session } from './parse.ts'
 import { type Ref, speaking } from './speaking.ts'
 
 const S = process.argv[2]
+// for the automatic import, which has no archive of texts: read only the minutes whose text is there and keep the
+// rows of records.json for all others. Without it every text is read, which a changed rule needs
+const ONLY_NEW = process.argv[3] === '--new'
 if (!S) {
-  console.error('usage: bun scripts/build.ts <work dir>')
+  console.error('usage: bun scripts/build.ts <work dir> [--new]')
   process.exit(2)
 }
 
@@ -233,14 +236,84 @@ function itemTopic(g: number, title: string, body: string): string {
 
 const RAW = new Map(sess.filter(x => existsSync(x.txt)).map(x => [x.sid, read(x.txt)]))
 const GOF = new Map(sess.map(x => [x.sid, x.g]))
+
+type Published = {
+  sessions: SessionRecord[]
+  speech: Speech[]
+  motions: Motion[]
+  votes: Vote[]
+  disrupt: Disrupt[]
+  gender: Record<string, Gender | null>
+  role: Record<string, 'rat' | 'sb'>
+  silent: [name: string, party: string, wp: string][]
+}
+const OLD = ONLY_NEW ? (JSON.parse(read(`${S}/records.json`)) as Published) : null
+/** published minutes without a text here, by session: they keep their rows */
+const KEPT = new Map(OLD?.sessions.filter(s => s.prot && GOF.has(s.id) && !RAW.has(s.id)).map(s => [s.id, s]))
+const rowsOf = <T extends readonly [string, ...unknown[]]>(rows: readonly T[] = []): Map<string, T[]> =>
+  Map.groupBy(rows, row => row[0])
+const OLD_SPEECH = rowsOf(OLD?.speech)
+const OLD_MOTIONS = rowsOf(OLD?.motions)
+const OLD_VOTES = rowsOf(OLD?.votes)
+const OLD_DISRUPT = rowsOf(OLD?.disrupt)
+// the people in the published rows stand in for the attendance lists of the kept minutes: [name, party] by session. Members who
+// never spoke are added to the last Rat session of their Wahlperiode
+const SEEN = new Map(
+  [...KEPT.keys()].map(sid => [
+    sid,
+    [
+      ...(OLD_SPEECH.get(sid) ?? []).map(([, n, p]) => [n, p]),
+      ...(OLD_DISRUPT.get(sid) ?? []).map(([, , n, p]) => [n, p]),
+    ].filter((x): x is [string, string] => !!x[0] && !!x[1]),
+  ]),
+)
+for (const [n, p, w] of OLD?.silent ?? []) {
+  const last = sess.find(x => x.g === RAT && wp(x.sid) === w && KEPT.has(x.sid))
+  if (last) SEEN.get(last.sid)?.push([n, p])
+}
+const publishedPeople = (names: Iterable<string>, role: 'rat' | 'sb'): Person[] =>
+  [...new Set(names)].filter(n => OLD?.role[n] === role).map(person)
+function rosters(role: 'rat' | 'sb', fromText: (raw: string, g: number) => Person[]): Map<string, Person[]> {
+  const out = new Map<string, Person[]>()
+  for (const { sid, g } of sess) {
+    if (role === 'sb' && g === RAT) continue
+    const raw = RAW.get(sid)
+    const seen = SEEN.get(sid)
+    if (raw !== undefined) out.set(sid, fromText(raw, g))
+    else if (seen) {
+      out.set(
+        sid,
+        publishedPeople(
+          seen.map(([n]) => n),
+          role,
+        ),
+      )
+    }
+  }
+  return out
+}
+/** the council's member list (kp0040.asp): members and mayors, no staff */
+function councilMembers(): [first: string[], last: string, fraktion: string, role: string][] {
+  const file = `${S}/${RAT}/members.json`
+  if (!existsSync(file)) return []
+  return (JSON.parse(read(file)) as [string, string, string][]).flatMap(([n, fr, role]) => {
+    const ws = split(n).filter(w => w !== 'Dr.')
+    const elected = role === 'Ratsmitglied' || role.endsWith('rgermeister') || role.endsWith('rgermeisterin')
+    return ws.length >= 2 && elected ? [[ws.slice(0, -1), ws[ws.length - 1], fr, role]] : []
+  })
+}
+const PUBLISHED_NAMES = Object.keys(OLD?.role ?? {})
 const R = new Resolver(
-  new Map([...RAW].map(([sid, r]) => [sid, roster(r, GOF.get(sid) === RAT ? undefined : 'council')])),
+  rosters('rat', (raw, g) => roster(raw, g === RAT ? undefined : 'council')),
   wp,
+  publishedPeople(PUBLISHED_NAMES, 'rat'),
+  OLD ? councilMembers().map(([first, last]) => [first, last, false]) : [],
 )
 const SAL = new Map<string, Gender>()
 const RS = new Resolver(
-  new Map([...RAW].filter(([sid]) => GOF.get(sid) !== RAT).map(([sid, r]) => [sid, roster(r, 'sb', SAL)])),
+  rosters('sb', raw => roster(raw, 'sb', SAL)),
   wp,
+  publishedPeople(PUBLISHED_NAMES, 'sb'),
 )
 RS.gender = R.gender
 RS.party = R.party
@@ -380,7 +453,8 @@ function timeline(k: string): [string, string][] {
 function partyAt(k: string, iso: string): string | null {
   const w = wp(iso)
   const tl = timeline(k).filter(([d]) => wp(d) === w)
-  if (!tl.length) return partyOf(k, w)
+  // without the older texts, a member who comes back with another Fraktion is known only from the member lists
+  if (!tl.length) return (OLD && w === WP_ORDER[WP_ORDER.length - 1] ? currentParty(k) : null) ?? partyOf(k, w)
   const before = tl.filter(([d]) => d <= iso).map(([, p]) => p)
   return before.length ? before[before.length - 1] : tl[0][1]
 }
@@ -413,6 +487,17 @@ function pages(raw: string): { t: string; pstart: number[] } {
 }
 const PAGES = new Map([...RAW].map(([sid, raw]) => [sid, pages(raw)]))
 
+// a published person's key is the name itself. Party and gender count as observed where the published rows have them,
+// the gender in the last of these sessions, so that a later form of address in new minutes takes precedence
+for (const [sid, people] of [...SEEN].sort(([a], [b]) => (a < b ? 1 : -1))) {
+  for (const [n, p] of people) {
+    R.observeParty(n, sid, p)
+    const g = OLD?.gender[n]
+    if (!g || OBS.has(n)) continue
+    R.genderOf(n).add(g)
+    OBS.set(n, new Map([[sid, new Counter([[g, 1]])]]))
+  }
+}
 for (const [iso, { t }] of PAGES) refs(t, iso, true)
 R.stats.clear()
 
@@ -557,6 +642,17 @@ for (const x of sess) {
     pdf: minutesId(x.docs),
   }
   recs.sessions.push(srec)
+  const kept = KEPT.get(iso)
+  if (kept) {
+    // the document the rows come from, also when a newer one could not be loaded: the next import tries it again
+    Object.assign(srec, { dur: kept.dur, prot: true, pdf: srec.pdf && kept.pdf, words: kept.words })
+    const speech = OLD_SPEECH.get(iso) ?? []
+    const disrupt = OLD_DISRUPT.get(iso) ?? []
+    recs.speech.push(...speech)
+    recs.votes.push(...(OLD_VOTES.get(iso) ?? []))
+    recs.disrupt.push(...disrupt)
+    for (const n of [...speech.map(row => row[1]), ...disrupt.map(row => row[2])]) if (n) KEYS.set(n, n)
+  }
   if (!prot) continue
   const { t, pstart } = PAGES.get(iso) as { t: string; pstart: number[] }
   srec.words = split(t).length
@@ -720,6 +816,10 @@ const RIS_OUTCOMES: [RegExp, string][] = [
   [re('vertagt|verschoben|geschoben|verwiesen|verweisung|zurückgestellt'), 'Vertagt'],
   [re('zurückgezogen|ohne abstimmung|ohne beschluss|zusage|beantwortung'), 'Sonstiges'],
 ]
+const agendaOf = (x: Sess): AgendaItem[] => {
+  const file = `${S}/${x.g}/agenda/${x.iso}_${x.ksinr}.json`
+  return existsSync(file) ? (JSON.parse(read(file)) as AgendaItem[]) : []
+}
 const risSaid = (b: string): string | undefined => RIS_OUTCOMES.find(([r]) => search(r, b))?.[1]
 function risOutcome(beschluss: string | null, twin: Motion | undefined): string {
   const b = (beschluss ?? '').toLowerCase()
@@ -742,14 +842,20 @@ function resultOf(
   const said = risSaid((beschluss ?? '').toLowerCase())
   return recorded && said !== 'Vertagt' && said !== 'Sonstiges' ? recorded : risOutcome(beschluss, twin)
 }
+// Published Anträge stand in where the agenda is not loaded and, for kept minutes, always: their results come from the
+// text of the minutes
+for (const x of OLD ? sess : []) {
+  const old = OLD_MOTIONS.get(x.sid) ?? []
+  if (!old.length || (!KEPT.has(x.sid) && agendaOf(x).length)) continue
+  const same = (a: Motion, b: Motion) => sameDate(a[4], b[4]) && a[1].join() === b[1].join()
+  recs.motions = [...recs.motions.filter(m => m[0] !== x.sid || !old.some(o => same(o, m))), ...old]
+}
 {
   const agendas = new Map<Sess, AgendaItem[]>()
   // the date the agendas give each Antrag, by its Vorlage
   const dates = new Map<string, string>()
   for (const x of sess) {
-    const file = `${S}/${x.g}/agenda/${x.iso}_${x.ksinr}.json`
-    if (!existsSync(file)) continue
-    const items = JSON.parse(read(file)) as AgendaItem[]
+    const items = agendaOf(x)
     if (items.length) agendas.set(x, items)
     for (const it of items) {
       const mm = it.kvonr ? agendaAntrag(it.title, x.iso) : null
@@ -770,6 +876,17 @@ function resultOf(
   const leftover: Motion[] = []
   const covered = new Set<string>()
   for (const [x, items] of agendas) {
+    if (KEPT.has(x.sid)) {
+      // the RIS may have recorded a result since, for an Antrag whose minutes give none
+      recs.motions = recs.motions.map((m): Motion => {
+        if (m[0] !== x.sid || m[3] !== 'Sonstiges' || !m[8]) return m
+        const [it, another] = items.filter(i => i.kvonr === m[8])
+        if (!it || another) return m
+        const c = resultOf(decision(x.sid, it.nr, m[1])?.result, it.beschluss, undefined, m)
+        return m.with(3, c) as Motion
+      })
+      continue
+    }
     covered.add(x.sid)
     const pool = [...(fromMinutes.get(x.sid) ?? [])]
     const found = items.flatMap(it => {
@@ -877,6 +994,15 @@ const silent: [name: string, party: string, wp: string][] = []
   }
 }
 
+if (OLD) {
+  // new names first, as in a full build, which goes from the newest session to the oldest
+  const all = [...KEYS]
+  const old = new Map(PUBLISHED_NAMES.map((n, i) => [n, i]))
+  all.sort(([a], [b]) => (old.get(a) ?? -1) - (old.get(b) ?? -1))
+  KEYS.clear()
+  for (const [n, k] of all) KEYS.set(n, k)
+}
+
 const records = new Map<string, unknown>([
   ['sessions', recs.sessions],
   ['speech', recs.speech],
@@ -895,18 +1021,13 @@ for (const n of KEYS.keys()) {
   if (ws.length >= 2) byKey.set(spelling([ws[0]], fold(ws[ws.length - 1])), n)
 }
 const council: [name: string, party: string | null, role: string][] = []
-if (existsSync(`${S}/${RAT}/members.json`)) {
-  for (const [n, fr, role] of JSON.parse(read(`${S}/${RAT}/members.json`)) as [string, string, string][]) {
-    const ws = split(n).filter(w => w !== 'Dr.')
-    if (ws.length < 2 || !(role === 'Ratsmitglied' || role.endsWith('rgermeister') || role.endsWith('rgermeisterin')))
-      continue
-    const ps = search(AFD, fr) ? ['AfD'] : parties(fr)
-    const c = R.canon.get(spelling(ws.slice(0, -1), ws[ws.length - 1]))
-    const known = c && NAME(Resolver.key(c))
-    const name =
-      (known && KEYS.has(known) ? known : byKey.get(spelling([ws[0]], fold(ws[ws.length - 1])))) ?? ws.join(' ')
-    council.push([name, ps.length === 1 ? ps[0] : null, role])
-  }
+for (const [first, last, fr, role] of councilMembers()) {
+  const ps = search(AFD, fr) ? ['AfD'] : parties(fr)
+  const c = R.canon.get(spelling(first, last))
+  const known = c && NAME(Resolver.key(c))
+  const name =
+    (known && KEYS.has(known) ? known : byKey.get(spelling([first[0]], fold(last)))) ?? [...first, last].join(' ')
+  council.push([name, ps.length === 1 ? ps[0] : null, role])
 }
 records.set('council', council)
 const nm = new Map<string, Map<string, string | Counter<string>>>()
@@ -915,7 +1036,8 @@ for (const [n, w, c] of members.values()) {
   e.set(w, c.top())
   ;(getOr(e, '_all', () => new Counter<string>()) as Counter<string>).update(c)
 }
-writeFileSync(`${S}/namemap.json`, dumps(nm))
+// for looking things up by hand; it needs every text
+if (!OLD) writeFileSync(`${S}/namemap.json`, dumps(nm))
 writeFileSync(`${S}/records.json`, dumps(records))
 
 function tally<T>(xs: Iterable<T>, n?: number): string {

@@ -14,6 +14,24 @@ const DELAY = Number(process.env.RIS_DELAY ?? 1000)
 const MAX_FAILED = 5
 let failedUrls = 0
 
+// More new minutes than half a year brings. If the RIS gave every document a new ID, or records.json were incomplete,
+// --new must not load all minutes since 2003 at once
+const MAX_NEW = 60
+let newMinutes = 0
+let postponed = 0
+
+type Published = {
+  d: string
+  g: number
+  id: string
+  prot: boolean
+  pdf: string | null
+  /** whether the RIS may still add something: there are no minutes yet, or an Antrag has no result */
+  open?: boolean
+}
+/** --new: records.json by Gremium and file, which tells what is published although no text is there */
+let published: Map<string, Published> | null = null
+
 /** what went wrong, for the automatic import (scripts/guard.ts): whole Gremien, and single documents */
 export type FetchReport = { failed: number[]; problems: string[] }
 const problems: string[] = []
@@ -103,8 +121,9 @@ const AGENDA_SETTLES_DAYS = 365
 const today = new Date().toISOString().slice(0, 10)
 const daysSince = (date: string): number => (Date.parse(today) - Date.parse(date)) / 86_400_000
 
-/** saves the parsed agenda (si0057.asp) of every past session to agenda/<stem>.json; returns how many were loaded */
-async function fetchAgendas(d: string, g: number, sess: Session[]): Promise<number> {
+/** saves the parsed agenda (si0057.asp) of every past session to agenda/<stem>.json; returns how many were loaded.
+ * With --new, only of sessions that are new, recent and still open, or in loaded (their minutes are new) */
+async function fetchAgendas(d: string, g: number, sess: Session[], loaded: ReadonlySet<string>): Promise<number> {
   mkdirSync(`${d}/agenda`, { recursive: true })
   let n = 0
   for (const x of sess) {
@@ -116,6 +135,12 @@ async function fetchAgendas(d: string, g: number, sess: Session[]): Promise<numb
       // every item has its Beschluss
       const settled = daysSince(iso(x)) > AGENDA_SETTLES_DAYS || (old.length > 0 && old.every(i => i.beschluss))
       if (settled) continue
+    } else if (
+      published?.has(`${g}/${x.file}`) &&
+      (daysSince(iso(x)) > AGENDA_SETTLES_DAYS || !published.get(`${g}/${x.file}`)?.open) &&
+      !loaded.has(x.file as string)
+    ) {
+      continue
     }
     await Bun.sleep(DELAY)
     try {
@@ -156,17 +181,25 @@ async function fetchGremium(root: string, g: number): Promise<[string, string][]
   }
   const fetched = readJson<Record<string, string>>(`${d}/fetched.json`, {})
   const done: [string, string][] = []
+  const loaded = new Set<string>()
   for (const x of sess) {
     const doc = minutesId(x.docs)
     const file = x.file as string
     const pdf = `${d}/pdfs/${file}.pdf`
     const txt = `${d}/txt/${file}.txt`
     if (!doc) continue
+    const known = published?.get(`${g}/${file}`)
     const have = existsSync(txt)
     if (have && (fetched[file] === undefined || fetched[file] === doc)) {
       fetched[file] = doc
       continue
     }
+    if (!have && known?.prot && known.pdf === doc) continue
+    if (published && newMinutes >= MAX_NEW) {
+      postponed++
+      continue
+    }
+    newMinutes++
     await Bun.sleep(DELAY)
     let data: Uint8Array
     try {
@@ -186,11 +219,12 @@ async function fetchGremium(root: string, g: number): Promise<[string, string][]
     if (!r.success) throw new Error(`pdftotext failed for ${pdf} (exit code ${r.exitCode})`)
     renameSync(`${txt}.part`, txt)
     fetched[file] = doc
-    done.push([x.date, have ? 'updated' : 'new'])
+    loaded.add(file)
+    done.push([x.date, have || known?.prot ? 'updated' : 'new'])
     write(`${d}/fetched.json`, JSON.stringify(fetched, null, 1))
   }
   write(`${d}/fetched.json`, JSON.stringify(fetched, null, 1))
-  const agendas = await fetchAgendas(d, g, sess)
+  const agendas = await fetchAgendas(d, g, sess, loaded)
   const n = sess.filter(x => existsSync(`${d}/txt/${x.file}.txt`)).length
   console.log(
     `${g} ${GREMIEN.get(g) ?? '?'}: ${sess.length} sessions, ${n} with minutes, ${done.length} downloaded now, ${agendas} agendas loaded`,
@@ -204,10 +238,21 @@ if (import.meta.main) {
     console.error('pdftotext not found: install poppler (brew install poppler / apt install poppler-utils)')
     process.exit(1)
   }
-  const [root, ...args] = process.argv.slice(2)
+  const argv = process.argv.slice(2)
+  const [root, ...args] = argv.filter(a => a !== '--new')
   if (!root) {
-    console.error('usage: bun scripts/fetch.ts <work dir> [kgrnr …]')
+    console.error('usage: bun scripts/fetch.ts <work dir> [--new] [kgrnr …]')
     process.exit(2)
+  }
+  if (argv.includes('--new')) {
+    const { sessions, motions } = JSON.parse(readFileSync(`${root}/records.json`, 'utf8')) as {
+      sessions: Published[]
+      motions: [sid: string, parties: string[], topic: string, outcome: string][]
+    }
+    const undecided = new Set(motions.filter(m => m[3] === 'Sonstiges').map(m => m[0]))
+    published = new Map(
+      sessions.map(s => [`${s.g}/${s.d}_${s.id.split('_').at(-1)}`, { ...s, open: !s.prot || undecided.has(s.id) }]),
+    )
   }
   const gs = args.length ? args.map(Number) : [...GREMIEN.keys()]
   const done: [string, string][] = []
@@ -224,6 +269,7 @@ if (import.meta.main) {
     `fetch: ${done.length} minutes downloaded, ${failed.length} of ${gs.length} Gremien failed` +
       (failed.length ? ` (${failed.join(', ')})` : ''),
   )
+  if (postponed) problems.push(`${postponed} weitere Niederschriften, weil es mehr als ${MAX_NEW} neue sind`)
   write(`${root}/fetch-report.json`, JSON.stringify({ failed, problems } satisfies FetchReport, null, 1))
   process.exit(failed.length && failed.length === gs.length ? 1 : 0)
 }
