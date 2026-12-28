@@ -2,7 +2,8 @@ name: check
 
 on:
   push:
-    branches: [main]
+    # data-import.yml pushes new data to data-import/… first and to main only once this check has passed
+    branches: [main, 'data-import/**']
   pull_request:
 
 concurrency:
