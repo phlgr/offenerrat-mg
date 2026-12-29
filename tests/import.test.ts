@@ -110,7 +110,11 @@ test('published minutes and settled agendas are not loaded from the city again',
       )
     },
   })
-  await run('scripts/fetch.ts', work, { RIS_BASE: server.url.origin, RIS_DELAY: '0' })
+  // fetch.ts insists on pdftotext, which CI lacks and nothing here needs
+  mkdirSync(`${dir}/bin`)
+  writeFileSync(`${dir}/bin/pdftotext`, '#!/bin/sh\nexit 1\n', { mode: 0o755 })
+  const PATH = `${dir}/bin:${process.env.PATH}`
+  await run('scripts/fetch.ts', work, { RIS_BASE: server.url.origin, RIS_DELAY: '0', PATH })
   await server.stop(true)
 
   const wanted = [...lists.values()].flat().filter(s => {
