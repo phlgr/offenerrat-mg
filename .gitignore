@@ -29,7 +29,6 @@ work/*/txt/
 work/*/agenda/
 work/*/list.html
 work/fetch.log
-work/fetch-report.json
 work/*/fetched.json
 work/*/*.part
 work/*/*/*.part
