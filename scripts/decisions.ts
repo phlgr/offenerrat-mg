@@ -105,10 +105,7 @@ const DECISIONS = new Map<string, Decision>([
     '2017-07-05#83_3743 40 Grüne',
     { result: 'Sonstiges', why: 'withdrawn, to be moved again in the next round of meetings' },
   ],
-  [
-    '2018-08-29#83_4513 9 Grüne+FDP+Linke',
-    { result: 'Sonstiges', why: 'withdrawn after the report the motion asked for was given in the meeting' },
-  ],
+  ['2018-08-29#83_4513 9 Grüne+FDP+Linke', { result: 'Sonstiges', why: 'withdrawn after an oral report' }],
   ['2019-03-07#82_4680 2.3.1 Grüne', { result: 'Sonstiges', why: 'withdrawn' }],
   ['2019-03-07#82_4680 2.9.1 Grüne', { result: 'Sonstiges', why: 'withdrawn' }],
   ['2019-10-02#83_4566 34 Grüne', { result: 'Sonstiges', why: 'withdrawn after the Verwaltung announced a report' }],

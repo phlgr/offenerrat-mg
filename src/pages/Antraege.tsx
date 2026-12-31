@@ -122,7 +122,7 @@ export function Antraege() {
 
         <Section
           title="Alle Anträge"
-          description="Neueste zuerst. Die Titel stammen aus der Tagesordnung im Ratsinformationssystem, die Ergebnisse aus der Niederschrift, wenn sie eine Abstimmung über den Antrag festhält, sonst aus der Tagesordnung; das Datum verlinkt die Stelle in der Niederschrift, sofern es eine gibt. Wortführung ist, wer aus den antragstellenden Fraktionen dort als Erste*r zum Antrag spricht."
+          description="Neueste zuerst. Titel und Ergebnis stammen in der Regel aus der Tagesordnung im Ratsinformationssystem. Hält die Niederschrift eine Abstimmung über den Antrag fest oder fehlt das Ergebnis in der Tagesordnung, gilt die Niederschrift; ist auch dort keines zu finden, steht hier „Sonstiges“. Einzelne Fälle sind von Hand entschieden. Das Datum verlinkt die Stelle in der Niederschrift, sofern es eine gibt. Wortführung ist, wer aus den antragstellenden Fraktionen dort als Erste*r zum Antrag spricht."
         >
           <div className="mb-4 flex flex-wrap items-center gap-3">
             <div className="relative w-full sm:w-72">
