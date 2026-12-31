@@ -4,7 +4,7 @@
  */
 export type Decision = {
   /** The result to show; `ris`: the minutes don't settle it, the agenda's result stands; `leaveOut`: not a motion. */
-  result?: 'Mehrheitlich' | 'Abgelehnt' | 'Vertagt' | 'Sonstiges' | 'ris' | 'leaveOut'
+  result?: 'Einstimmig' | 'Mehrheitlich' | 'Abgelehnt' | 'Vertagt' | 'Sonstiges' | 'ris' | 'leaveOut'
   /** The page of the minutes, if the motion isn't under the item's heading. */
   page?: number
   /** What the minutes say. */
@@ -19,6 +19,10 @@ const DECISIONS = new Map<string, Decision>([
   [
     '2007-08-22#88_1052 5 SPD',
     { page: 7, why: 'moved in the debate on the motion of the Grüne, whose heading is on page 6, and voted on there' },
+  ],
+  [
+    '2007-10-25#68_1058 4 CDU+FDP',
+    { result: 'Einstimmig', why: 'a text following this motion was adopted unanimously, debated together with item 5' },
   ],
   [
     '2007-10-25#68_1058 5 Grüne',
@@ -58,10 +62,9 @@ const DECISIONS = new Map<string, Decision>([
     '2010-02-09#82_1534 20 CDU',
     { result: 'ris', why: 'the unanimous vote was on a check of the costs before deciding on the motion' },
   ],
-  // the minutes do settle this one (Einstimmig), but the correction is not approved yet
   [
     '2011-04-13#83_1786 28 CDU',
-    { result: 'ris', why: 'adopted unanimously with changes, after an addition of the Linke was rejected' },
+    { result: 'Einstimmig', why: 'adopted unanimously with changes, after an addition of the Linke was rejected' },
   ],
   ['2011-12-01#68_1847 6 CDU', { result: 'ris', why: 'the vote was on the motion of SPD, Grüne and FDP' }],
   [
@@ -86,6 +89,31 @@ const DECISIONS = new Map<string, Decision>([
     { result: 'Vertagt', why: 'points 1 to 4 were put off to the next round of meetings by a unanimous vote' },
   ],
   ['2024-11-21#229_7293 3.3 CDU', { result: 'Abgelehnt', why: 'rejected by majority' }],
+  [
+    '2021-12-15#83_5391 15.1 Linke',
+    { result: 'Vertagt', why: 'put off to the next Hauptausschuss by a unanimous vote under item 15' },
+  ],
+  // the agenda has no Beschluss for these or only "Siehe Niederschrift"; the minutes say what happened to the motion
+  [
+    '2019-07-03#83_4565 25.1 Grüne',
+    {
+      result: 'Vertagt',
+      why: 'referred to the committee that will discuss the Wohnungsmarktbericht, by a unanimous vote under item 25',
+    },
+  ],
+  [
+    '2017-07-05#83_3743 40 Grüne',
+    { result: 'Sonstiges', why: 'withdrawn, to be moved again in the next round of meetings' },
+  ],
+  [
+    '2018-08-29#83_4513 9 Grüne+FDP+Linke',
+    { result: 'Sonstiges', why: 'withdrawn after the report the motion asked for was given in the meeting' },
+  ],
+  ['2019-03-07#82_4680 2.3.1 Grüne', { result: 'Sonstiges', why: 'withdrawn' }],
+  ['2019-03-07#82_4680 2.9.1 Grüne', { result: 'Sonstiges', why: 'withdrawn' }],
+  ['2019-10-02#83_4566 34 Grüne', { result: 'Sonstiges', why: 'withdrawn after the Verwaltung announced a report' }],
+  // the agenda says "Vertagt (s. Niederschrift)", the minutes say withdrawn
+  ['2012-06-27#76_2014 29 CDU', { result: 'Sonstiges', why: 'withdrawn when the agenda was settled' }],
 ])
 
 export const decision = (sid: string, item: string, by: readonly string[]): Decision | undefined =>
