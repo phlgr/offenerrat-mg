@@ -55,6 +55,7 @@ Quelle: <https://ris-moenchengladbach.itk-rheinland.de/sessionnetmglbi/si0041.as
    Bereits geladene Tagesordnungen werden nur erneut geladen, solange ihnen jüngst (bis ein Jahr) noch Beschlüsse fehlen.
    Es kann jederzeit erneut laufen: geladen werden nur neue oder unter neuer Dokument-ID neu veröffentlichte
    Niederschriften (`fetched.json`); fällt ein Gremium aus, behält es seine bisherigen Daten.
+   Nach 5 gescheiterten Adressen fragt es den Server in diesem Lauf nicht weiter an.
 2. `bun scripts/build.ts work` (`bun run data:build`) ausführen. Das Skript ordnet Redner über die
    Anwesenheitsliste jeder Niederschrift Personen zu (`scripts/names.ts`), Gleichnamige bleiben getrennt.
    In Ausschüssen zählen auch sachkundige Bürgerinnen und Bürger (sB). Ihre Fraktion stammt aus der Angabe im
@@ -72,63 +73,6 @@ Quelle: <https://ris-moenchengladbach.itk-rheinland.de/sessionnetmglbi/si0041.as
    mit angehängten Nummern (`… 83 76`) nur diese.
 4. `bun run og` rendert das Vorschaubild für geteilte Links (`public/og.png`, 1200×630) mit dem aktuellen Datenstand neu
    (einmalig `bunx playwright install chromium-headless-shell`).
-
-### Automatischer Import
-
-`.github/workflows/data-import.yml` lädt jeden Samstag gegen 04:17 Uhr UTC neue Daten und veröffentlicht sie. Der Workflow
-tut nichts, solange die Repository-Variable `DATA_ARCHIVE_REPO` fehlt.
-
-1. Er holt die Texte aller bisherigen Niederschriften aus einem privaten Archiv-Repository. `build.ts` braucht sie alle,
-   und so muss das Ratsinformationssystem sie nicht jede Woche neu ausliefern. Fehlen dort mehr als 50 Dateien, bricht er
-   ab, bevor er etwas lädt.
-2. `fetch.ts` lädt, was neu ist, auch später veröffentlichte Niederschriften älterer Sitzungen: etwa 100 Anfragen je
-   Lauf mit 1 s Pause. Nach 5 gescheiterten Adressen gibt es auf. Neue Texte kommen ins Archiv.
-3. `scripts/guard.ts` vergleicht den neuen Datensatz mit dem veröffentlichten. Es hält ihn zurück, wenn ein Gremium nicht
-   geladen wurde, Sitzungen oder Niederschriften verschwinden, bei unverändertem Dokument Wortmeldungen, Abstimmungen,
-   Anträge oder Störfeuer-Ereignisse fehlen oder neue Zahlen unplausibel sind. Die Grenzwerte stehen oben in der Datei.
-   Nicht erkennen kann es falsch gelesene Niederschriften mit plausiblen Zahlen, etwa eine Wortmeldung für jemanden, der
-   nur vorgeschlagen wurde.
-4. Unauffällige neue Daten gehen als Commit auf einen Branch `data-import/…`. Erst wenn dort `check` bestanden ist, kommt
-   derselbe Commit auf `main`, und `pages.yml` veröffentlicht ihn.
-
-Bei Abbruch, zurückgehaltenen Daten oder einzelnen nicht ladbaren Dokumenten öffnet der Workflow das Issue „Datenimport:
-bitte ansehen“ und weist es dem Eigentümer des Repositorys zu. GitHub benachrichtigt ihn darüber. Solange das Problem
-besteht, kommt je Lauf ein Kommentar dazu, der nächste unauffällige Lauf schließt das Issue. Scheitert
-`check`, bleibt der Branch `data-import/…` zum Nachsehen stehen. Zurückgehaltene Daten gibt der
-Befehl aus dem Issue frei (`gh workflow run data-import.yml -f accept=<Code>`). Der Code gilt nur für genau diese Befunde.
-Liegt im Archiv ein kaputter Text, dort die Datei `<kgrnr>/txt/….txt` löschen, dann lädt der nächste Lauf sie neu.
-
-Einmalig einrichten (als Eigentümer, aus dem Checkout mit den vollständigen Daten in `work/`):
-
-```sh
-gh repo create phlgr/offenerrat-archiv --private
-tmp=$(mktemp -d)
-mkdir "$tmp/archiv"
-rsync -am --include='*/' --include='/*/txt/**' --include='/*/agenda/**' --include='/*/fetched.json' --exclude='*' work/ "$tmp/archiv/"
-git -C "$tmp/archiv" init -b main
-git -C "$tmp/archiv" add -A
-git -C "$tmp/archiv" commit -qm 'data: initial archive'
-git -C "$tmp/archiv" push https://github.com/phlgr/offenerrat-archiv.git main
-
-ssh-keygen -q -t ed25519 -N '' -C data-import -f "$tmp/archive-key"
-ssh-keygen -q -t ed25519 -N '' -C data-import -f "$tmp/push-key"
-gh repo deploy-key add "$tmp/archive-key.pub" -R phlgr/offenerrat-archiv -t data-import -w
-gh repo deploy-key add "$tmp/push-key.pub" -R phlgr/offenerrat-mg -t data-import -w
-gh secret set DATA_ARCHIVE_KEY -R phlgr/offenerrat-mg < "$tmp/archive-key"
-gh secret set DATA_PUSH_KEY -R phlgr/offenerrat-mg < "$tmp/push-key"
-rm "$tmp"/*-key "$tmp"/*-key.pub
-
-gh variable set DATA_ARCHIVE_REPO -R phlgr/offenerrat-mg -b phlgr/offenerrat-archiv
-gh workflow run data-import.yml -R phlgr/offenerrat-mg -f dry_run=true
-```
-
-Der vorletzte Befehl schaltet den Import ein. Der letzte startet einen Probelauf: Er veröffentlicht nichts und öffnet
-immer das Issue, prüft also auch die Benachrichtigung.
-
-- Jede Änderung von Hand freigeben: `gh variable set DATA_IMPORT_APPROVAL -b always`, zurück mit
-  `gh variable delete DATA_IMPORT_APPROVAL`
-- Abschalten: `gh workflow disable data-import.yml`, wieder einschalten mit `gh workflow enable data-import.yml`
-- GitHub schaltet Zeitpläne in öffentlichen Repositorys nach 60 Tagen ohne Aktivität ab. Dann hilft derselbe `enable`-Befehl.
 
 Alle Werte sind per Textmuster extrahierte Näherungen; die ausführliche Methodik steht in der App unter `/methodik` (`src/pages/Methodik.tsx`).
 Ändert sich eine Regel in `scripts/`, bitte dort mitpflegen.

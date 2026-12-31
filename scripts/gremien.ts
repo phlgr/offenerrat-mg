@@ -22,5 +22,4 @@ export const GREMIEN: ReadonlyMap<number, string> = new Map([
   [84, 'Rechnungsprüfungsausschuss'],
 ])
 
-// RIS_BASE points tests at a local stand-in for the city's server
-export const BASE = process.env.RIS_BASE ?? 'https://ris-moenchengladbach.itk-rheinland.de/sessionnetmglbi'
+export const BASE = 'https://ris-moenchengladbach.itk-rheinland.de/sessionnetmglbi'
